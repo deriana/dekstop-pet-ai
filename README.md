@@ -1,19 +1,21 @@
 # Live2D AI Desktop Companion — Monorepo (`dekstop-pet-ai`)
 
-Monorepo berbasis **pnpm workspace** yang memuat **dua source aplikasi** dalam satu repositori agar pengembangan dan pengujian berjalan cepat sekaligus terstruktur untuk produksi:
+Monorepo berbasis **pnpm workspace** yang memuat **dua source aplikasi** dalam satu repositori (`git@github.com:deriana/dekstop-pet-ai.git`):
 
-1. **`apps/live2d-prototype`** — *Quick Live2D Web Renderer Prototype* (Vite + React 18 + TypeScript + PIXI.js v7 + `pixi-live2d-display-lipsyncpatch`) untuk langsung memverifikasi rendering model Live2D, tracking mata, ekspresi, dan `ParamMouthOpenY` di browser dalam hitungan detik tanpa perlu menunggu kompilasi Rust/Tauri.
-2. **`apps/live2d-ai-companion`** — *Production-Structured Live2D AI Desktop Companion* lengkap dengan **Tauri v2**, **Rust**, **React 18**, **TypeScript strict**, **PIXI.js v7**, **Live2D Cubism 4**, dan **Ollama local LLM (`qwen2.5:3b`)**.
+1. **`apps/live2d-prototype`** — *Quick Live2D Web Renderer Prototype* (Vite + React 18 + TypeScript + PIXI.js v7 + `pixi-live2d-display-lipsyncpatch`) untuk langsung memverifikasi rendering model Live2D, tracking mata, ekspresi, dan `ParamMouthOpenY` di browser dalam hitungan detik.
+2. **`apps/live2d-ai-companion`** — *Production-Structured Live2D AI Desktop Companion* menggunakan **Tauri v2**, **Rust**, **React 18**, **TypeScript strict**, **PIXI.js v7**, **Live2D Cubism 4/5/6 Core**, dan fondasi integrasi **Ollama (`qwen2.5:3b`)**.
 
-Kedua source berbagi satu direktori aset publik (`apps/live2d-ai-companion/public/`), sehingga file `live2dcubismcore.min.js` dan model karakter cukup ditempatkan sekali saja.
+> **Status saat ini**: Mode default di `apps/live2d-ai-companion/src/App.tsx` berjalan sebagai **Pure Live2D Desktop Pet** (fokus render karakter transparan di desktop tanpa AI chat aktif). Seluruh service dan komponen AI (`src/services/ollama.ts`, `src/hooks/useChat.ts`, `ChatInput.tsx`, `SpeechBubble.tsx`) sudah tersedia dan siap diaktifkan kapan saja.
+
+Kedua source berbagi satu direktori aset publik (`apps/live2d-ai-companion/public/`), sehingga `live2dcubismcore.min.js` dan model karakter cukup ditempatkan sekali saja.
 
 ---
 
 ## 1. Struktur Monorepo & Arsitektur
 
 ```text
-D:\dekstop-pet-ai\
-├── package.json                                  # Root monorepo scripts
+dekstop-pet-ai/
+├── package.json                                  # Root workspace scripts
 ├── pnpm-workspace.yaml                           # pnpm workspace config (apps/*)
 ├── pnpm-lock.yaml
 ├── .gitignore
@@ -32,13 +34,14 @@ D:\dekstop-pet-ai\
         ├── public/
         │   ├── cubism/
         │   │   ├── README.md
-        │   │   └── live2dcubismcore.min.js       # (Manual — Live2D Official SDK)
+        │   │   └── live2dcubismcore.min.js       # (Manual — Live2D Official SDK, di-ignore Git)
         │   ├── models/character/
-        │   │   ├── character.model3.json         # Manifest model + 8 ekspresi terdaftar
-        │   │   ├── 面饼0.moc3                     # (Lokal dari arsip Kamiyahakuko)
-        │   │   ├── 面饼0.4096/texture_00..03.png
-        │   │   ├── 面饼0.physics3.json
-        │   │   └── *.exp3.json
+        │   │   ├── character.model3.json         # Manifest model aktif (12 ekspresi + Idle motion)
+        │   │   ├── *.moc3                        # (Lokal, di-ignore Git)
+        │   │   ├── *.8192/ atau *.4096/          # (Tekstur lokal, di-ignore Git)
+        │   │   ├── *.physics3.json
+        │   │   ├── *.exp3.json
+        │   │   └── *.motion3.json
         │   └── icons/
         ├── src/
         │   ├── components/
@@ -52,8 +55,8 @@ D:\dekstop-pet-ai\
         │   │   ├── useChat.ts
         │   │   └── useWindowInteraction.ts
         │   ├── services/
-        │   │   ├── live2d.ts
-        │   │   └── ollama.ts
+        │   │   ├── live2d.ts                     # PIXI v7 engine + Cubism Core 6.x adapter
+        │   │   └── ollama.ts                     # Ollama NDJSON streaming service
         │   ├── types/
         │   │   ├── character.ts
         │   │   └── chat.ts
@@ -67,10 +70,11 @@ D:\dekstop-pet-ai\
             ├── capabilities/default.json
             ├── icons/
             ├── src/
-            │   ├── lib.rs
+            │   ├── lib.rs                        # Native commands + System Tray click-through unlock
             │   └── main.rs
             ├── build.rs
             ├── Cargo.toml
+            ├── Cargo.lock
             └── tauri.conf.json
 ```
 
@@ -78,40 +82,42 @@ D:\dekstop-pet-ai\
 
 | Package | Versi | Alasan Pemilihan |
 | --- | --- | --- |
-| `pixi.js` | `7.4.3` | Rilis akhir paling stabil di jalur PIXI v7 dengan WebGL alpha transparency solid. |
-| `pixi-live2d-display-lipsyncpatch` | `0.5.0-ls-8` | Build `pixi-live2d-display` yang secara eksplisit memiliki `peerDependencies: { "pixi.js": "^7.0.0" }`, ekspor ESM `./cubism4` resmi, dan dukungan masa depan untuk audio lip-sync. (Paket asli `pixi-live2d-display@0.4.0` menargetkan PIXI v6). |
-| `react` / `react-dom` | `18.3.1` | Stabil, kompatibel dengan ekosistem Vite + TypeScript strict. |
+| `pixi.js` | `7.4.3` | Rilis akhir paling stabil di jalur PIXI v7 dengan transparansi WebGL alpha yang solid. |
+| `pixi-live2d-display-lipsyncpatch` | `0.5.0-ls-8` | Build `pixi-live2d-display` dengan `peerDependencies: { "pixi.js": "^7.0.0" }`, ekspor ESM `./cubism4`, dan arsitektur siap lip-sync. (Paket asli `pixi-live2d-display@0.4.0` menargetkan PIXI v6). |
+| **Cubism Core 6.x Adapter** | Built-in (`live2d.ts`) | Live2D Cubism SDK for Web `5-r.5+` membawa **Cubism Core 6.0.1** yang memindahkan `renderOrders` dari `model.drawables.renderOrders` ke `model.renderOrders`. `ensureCubismCoreCompatibility()` meng-alias properti ini secara otomatis sehingga model Cubism 4 & 5 langsung ter-render mulus. |
+| `react` / `react-dom` | `18.3.1` | Stabil, kompatibel dengan Vite + TypeScript strict mode. |
 | `typescript` | `5.7.2` | Strict mode (`strict: true`, `noUnusedLocals`, `noUnusedParameters`). |
 | `vite` | `6.0.7` | Cepat, dukungan ESM penuh, konfigurasi Tauri v2 native. |
-| `@tauri-apps/api` & `@tauri-apps/cli` | `2.13.0` | Tauri v2 murni (tidak mencampur API v1). |
-| `tauri` (Rust crate) | `2` (`macos-private-api`, `tray-icon`) | Mendukung transparansi lintas OS dan System Tray untuk safety unlock click-through. |
+| `@tauri-apps/api` & `@tauri-apps/cli` | `2.13.0` | Tauri v2 murni (tanpa campuran API Tauri v1). |
+| `tauri` (Rust crate) | `2` (`macos-private-api`, `tray-icon`) | Transparansi lintas OS dan System Tray untuk membuka kunci click-through kapan saja. |
 
 ---
 
-## 2. Perbedaan Platform (Transparansi, Click-Through & Taskbar)
+## 2. Fitur Utama
+
+- **Transparent Floating Desktop Pet** (`450x550`, tanpa border, tanpa shadow, always-on-top, background transparan penuh).
+- **Dynamic Click-Through Aman**: Command Rust `set_ignore_cursor(window, ignore)` + menu **System Tray → Toggle Click-Through (Unlock)** sehingga window tidak pernah terkunci permanen.
+- **Drag & Tap Tanpa Bentrok**: Pointer threshold memisahkan klik ekspresi dari drag window native Tauri v2.
+- **Live2D Natural Motion**:
+  - Smooth cursor tracking (mata & kepala) berbasis exponential damping di PIXI ticker (tanpa React `setState` per frame).
+  - Natural blinking, breathing, idle sway ringan, serta `Live2DParameterManager` yang mengecek ketersediaan parameter sebelum mengubah nilai.
+  - Auto-pause PIXI ticker saat window tersembunyi (`visibilitychange`).
+- **Model Aktif (`魔女 / Witch`, Cubism 5)**: Terdaftar di `character.model3.json` dengan 12 ekspresi (`StarEyes`, `HeartEyes`, `Angry`, `Cry`, `DarkFace`, `HatToggle`, `GlassesToggle`, `RibbonToggle`, `GhostToggle`, `StaffSummon`, `GamingPose`, `MicPose`) + motion `Scene1.motion3.json`.
+- **AI Chat Service Ready (Ollama)**: Streaming NDJSON ke `http://localhost:11434/api/chat` (`qwen2.5:3b`), pembatalan request (`AbortController`), offline fallback ramah, dan `SpeechMouthSimulator` (`ParamMouthOpenY`) siap diaktifkan saat dibutuhkan.
+
+---
+
+## 3. Perbedaan Platform (Transparansi, Click-Through & Taskbar)
 
 | Fitur | Windows 10/11 | macOS | Linux (X11 / Wayland) |
 | --- | --- | --- | --- |
-| **Window Transparan** | Didukung penuh (`transparent: true`, `shadow: false`, WebView2 alpha). | Wajib `macOSPrivateApi: true` di `tauri.conf.json` & feature `macos-private-api` di `Cargo.toml` (sudah diaktifkan). | Membutuhkan compositor (Picom/KWin/Mutter). |
-| **Click-Through (`set_ignore_cursor_events`)** | Menggunakan Win32 `WS_EX_TRANSPARENT`. Saat aktif, seluruh klik tembus ke aplikasi belakang; gunakan **ikon System Tray -> Toggle Click-Through (Unlock)** agar window tidak pernah terkunci permanen. | Menggunakan `NSWindow.ignoresMouseEvents`; dapat dibuka kembali lewat Tray Menu. | Berjalan baik di X11; beberapa compositor Wayland membatasi input pass-through. |
-| **Taskbar Behavior** | `skipTaskbar: false` secara default agar companion mudah dipulihkan dari taskbar maupun System Tray. Dapat diubah ke `true` di `tauri.conf.json` jika ingin murni hidup di System Tray. | Mengikuti kebijakan app window + menu bar tray. | Tergantung desktop environment (GNOME/KDE). |
+| **Window Transparan** | Didukung penuh (`transparent: true`, `shadow: false`, WebView2 alpha). | Membutuhkan `macOSPrivateApi: true` di `tauri.conf.json` & feature `macos-private-api` di `Cargo.toml` (sudah aktif). | Membutuhkan compositor (Picom/KWin/Mutter). |
+| **Click-Through** | Win32 `WS_EX_TRANSPARENT`. Buka kembali melalui **ikon System Tray → Toggle Click-Through (Unlock)**. | `NSWindow.ignoresMouseEvents`; buka kembali lewat menu tray. | Didukung di X11; bervariasi pada compositor Wayland. |
+| **Taskbar** | `skipTaskbar: false` secara default agar mudah dipulihkan dari taskbar & tray. | Mengikuti kebijakan window + menu bar tray. | Tergantung desktop environment. |
 
 ---
 
-## 3. Keamanan Tauri v2 & Komunikasi Ollama
-
-- **Capabilities Minimal** (`src-tauri/capabilities/default.json`): hanya mengizinkan `core:default`, `start-dragging`, `set-always-on-top`, `is-always-on-top`, `set-ignore-cursor-events`, `minimize`, dan `close` pada window `main`.
-- **Content Security Policy (CSP)** di `tauri.conf.json`:
-  - `script-src 'self' 'unsafe-eval'` dibutuhkan oleh runtime WebAssembly/Emscripten milik Live2D Cubism 4 Core.
-  - `connect-src` dibatasi hanya ke `'self'`, `http://localhost:11434`, `http://127.0.0.1:11434`, serta Vite dev HMR websocket.
-- **Development vs Production**:
-  - **Development**: Frontend memanggil `http://localhost:11434/api/chat` langsung melalui `fetch` streaming NDJSON. Pastikan Ollama mengizinkan origin dev jika menjalankan dari browser (`OLLAMA_ORIGINS=*` hanya untuk dev lokal, hindari wildcard di jaringan publik).
-  - **Production**: Window Tauri berjalan di origin `tauri://localhost` / `http://tauri.localhost`. Jika Ollama menolak CORS dari origin Tauri, set environment `OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost` atau gunakan `@tauri-apps/plugin-http` dengan scope eksplisit hanya ke `http://localhost:11434/**` dan `http://127.0.0.1:11434/**`.
-  - **Catatan keamanan localhost**: Jangan pernah mengekspos Ollama ke `0.0.0.0` tanpa firewall/autentikasi karena proses lokal atau situs jahat (DNS rebinding) dapat memanggil API localhost.
-
----
-
-## 4. Panduan Instalasi & Menjalankan Aplikasi
+## 4. Panduan Instalasi & Menjalankan
 
 ### Prerequisites
 
@@ -122,98 +128,103 @@ D:\dekstop-pet-ai\
   - Windows: Microsoft Visual Studio C++ Build Tools (*Desktop development with C++*) & WebView2 Runtime.
   - macOS: Xcode Command Line Tools.
   - Linux: `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`.
-- **Ollama** (https://ollama.com)
+- *(Opsional untuk mode AI)* **Ollama** (https://ollama.com)
 
-### Langkah 1 — Install Dependency Monorepo
+### 1. Clone & Install Dependency
 
 ```bash
+git clone git@github.com:deriana/dekstop-pet-ai.git
+cd dekstop-pet-ai
 pnpm install
 ```
 
-### Langkah 2 — Pasang Live2D Cubism Core (Manual sesuai Lisensi Live2D)
+### 2. Pasang Live2D Cubism Core (Manual sesuai Lisensi Live2D)
 
-Aplikasi **tidak mengunduh atau mendistribusikan** Cubism Core secara otomatis demi mematuhi lisensi Live2D.
+File `live2dcubismcore.min.js` tidak disertakan di repositori demi mematuhi lisensi Live2D SDK.
 
-1. Unduh **Live2D Cubism SDK for Web** resmi dari: https://www.live2d.com/en/sdk/download/web/
-2. Salin file `Core/live2dcubismcore.min.js` ke:
+1. Unduh **Live2D Cubism SDK for Web** resmi (mendukung Cubism 4 / 5 / `5-r.5` Core 6.x) dari: https://www.live2d.com/en/sdk/download/web/
+2. Salin `Core/live2dcubismcore.min.js` ke:
    ```text
    apps/live2d-ai-companion/public/cubism/live2dcubismcore.min.js
    ```
-3. Model karakter Kamiyahakuko sudah diekstrak ke:
-   ```text
-   apps/live2d-ai-companion/public/models/character/character.model3.json
-   ```
-   Jika ingin mengganti model, pastikan `character.model3.json` merujuk dengan path relatif yang benar ke file `.moc3`, folder tekstur `.4096/`, `.physics3.json`, `.exp3.json`, dan `.motion3.json`.
 
-### Langkah 3 — Jalankan Ollama Lokal
+### 3. Pasang Aset Binary Model Live2D
+
+Karena file `.moc3` dan tekstur `4096`/`8192` berukuran besar dan di-ignore oleh Git, pastikan file `.moc3` serta folder tekstur model kamu berada di:
+
+```text
+apps/live2d-ai-companion/public/models/character/
+```
+
+dan path di `character.model3.json` cocok dengan nama file `.moc3` dan tekstur tersebut.
+
+### 4. Jalankan Aplikasi
+
+**Mode Desktop Pet (Tauri v2 — Transparan di Desktop):**
+
+```bash
+pnpm dev:tauri
+```
+
+**Mode Prototype Cepat di Browser (Source 1):**
+
+```bash
+pnpm dev:proto
+```
+Lalu buka `http://localhost:5173`.
+
+**Production Build (`.exe` / Installer):**
+
+```bash
+pnpm build:tauri
+```
+Hasil build Windows tersedia di `apps/live2d-ai-companion/src-tauri/target/release/` serta installer di `.../bundle/msi/` dan `.../bundle/nsis/`.
+
+### 5. Setup Ollama (Opsional — Saat Mengaktifkan Mode AI)
 
 ```bash
 ollama pull qwen2.5:3b
 ollama serve
 ```
 
-Verifikasi API Ollama aktif:
-
-```bash
-curl http://localhost:11434/api/tags
-```
-
-### Langkah 4 — Jalankan Aplikasi
-
-**Opsi A — Prototype Cepat di Browser (Source 1, cek render Live2D dulu):**
-
-```bash
-pnpm dev:proto
-```
-
-Buka `http://localhost:5173`.
-
-**Opsi B — Full Live2D AI Desktop Companion (Source 2, Tauri v2 Desktop App):**
-
-```bash
-pnpm dev:tauri
-```
-
-### Langkah 5 — Production Build
-
-```bash
-pnpm build:tauri
-```
-
-Lokasi hasil build:
-- **Windows**: `apps/live2d-ai-companion/src-tauri/target/release/bundle/msi/` dan `.../nsis/` (serta binary langsung di `target/release/live2d-ai-companion.exe`).
-- **macOS**: `apps/live2d-ai-companion/src-tauri/target/release/bundle/dmg/` & `.../macos/`.
-- **Linux**: `apps/live2d-ai-companion/src-tauri/target/release/bundle/appimage/` & `.../deb/`.
+> Untuk production Tauri jika Ollama memblokir CORS origin, jalankan dengan:
+> `OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost,http://localhost:1420 ollama serve`
 
 ---
 
-## 5. Error Handling & Troubleshooting
+## 5. Keamanan Tauri v2
+
+- **Capabilities Minimal** (`src-tauri/capabilities/default.json`): hanya membuka permission window yang benar-benar diperlukan pada window `main`.
+- **CSP Ketat** (`tauri.conf.json`): `script-src 'self' 'unsafe-eval'` (wajib untuk runtime WASM Cubism Core) dan `connect-src` dibatasi ke `localhost:11434` / `127.0.0.1:11434`.
+- Jangan ekspos Ollama ke `0.0.0.0` tanpa firewall/autentikasi.
+
+---
+
+## 6. Error Handling & Troubleshooting
 
 | Masalah | Penyebab Umum | Solusi |
 | --- | --- | --- |
-| **Live2D Cubism Core not found** | File `live2dcubismcore.min.js` belum ditempatkan di `public/cubism/` atau gagal dimuat di `index.html`. | Unduh dari Live2D SDK for Web resmi dan salin ke `apps/live2d-ai-companion/public/cubism/live2dcubismcore.min.js`, lalu klik *Coba Muat Ulang*. |
-| **Model3 JSON failed to load** | Path `/models/character/character.model3.json` tidak ada, JSON tidak valid, atau tekstur/MOC3 di dalam `FileReferences` hilang. | Pastikan `character.model3.json`, `.moc3`, dan folder tekstur berada di `public/models/character/` dengan nama file yang cocok persis. |
-| **PIXI renderer initialization failed** | WebGL tidak tersedia di GPU/driver atau context WebGL habis. | Perbarui driver GPU, pastikan akselerasi hardware aktif, dan tutup aplikasi WebGL lain yang berlebihan. |
-| **Model appears too large or too small** | Kanvas model `.moc3` memiliki bounding box berbeda dari standar. | Sesuaikan slider **Skala Karakter** di Settings Panel (`0.5x – 1.6x`) atau atur faktor `fitX/fitY` di `src/utils/animation.ts`. |
-| **Transparent window displays black background** | `transparent: true` belum aktif di Tauri, `backgroundAlpha` PIXI tidak `0`, atau CSS `html/body/#root` memiliki background solid. | Pastikan `index.css` menggunakan `background: transparent !important;`, `tauri.conf.json` mengaktifkan `transparent: true`, dan di macOS `macOSPrivateApi: true`. |
-| **Click-through does not work / window terkunci** | Capability `core:window:allow-set-ignore-cursor-events` hilang, atau Wayland compositor tidak mendukung; atau mode aktif lalu tidak bisa klik tombol UI. | Verifikasi `src-tauri/capabilities/default.json`. Untuk membuka kunci di Windows/macOS, klik **ikon System Tray → Toggle Click-Through (Unlock)**. |
-| **Tauri command not found** | Command Rust belum didaftarkan di `tauri::generate_handler![...]` atau aplikasi dijalankan di browser biasa (bukan `pnpm dev:tauri`). | Jalankan dengan `pnpm dev:tauri` dan pastikan nama command di `invoke(...)` sama persis dengan fungsi `#[tauri::command]` di `src-tauri/src/lib.rs`. |
-| **Ollama connection refused** | Service Ollama belum berjalan di port `11434`. | Jalankan `ollama serve` lalu klik **Cek Ulang** di Settings Panel. Aplikasi tetap berjalan dengan respons fallback ramah saat offline. |
-| **CORS atau permission error** | Origin Tauri (`http://tauri.localhost` / `tauri://localhost`) diblokir Ollama atau CSP memblokir endpoint custom. | Set `OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost,http://localhost:1420` sebelum `ollama serve`, dan perbarui `connect-src` di `tauri.conf.json` jika memakai port selain `11434`. |
-| **Model does not have expected parameters** | Tidak semua model Live2D memiliki `ParamBodyAngleX`, `ParamBreath`, dll. | `Live2DParameterManager` otomatis memeriksa eksistensi parameter sebelum menulis nilai sehingga tidak menyebabkan crash. |
-| **Motion atau expression tidak ditemukan** | Nama file `.exp3.json` belum didaftarkan di `FileReferences.Expressions` pada `character.model3.json` atau model tidak memiliki `.motion3.json`. | Daftarkan file `.exp3.json` di `character.model3.json`. Jika tidak ada, engine otomatis melewati secara aman tanpa error. |
-| **Character animation stutters** | Frame rate tinggi pada GPU lemah, atau `setState` React dipanggil setiap frame. | Semua animasi berjalan murni di PIXI ticker (`maxFPS = 60`, `powerPreference: "low-power"`), berhenti otomatis saat window tersembunyi (`visibilitychange`), dan tidak memicu React re-render per frame. |
+| **Live2D Cubism Core not found** | `live2dcubismcore.min.js` belum ditempatkan di `public/cubism/`. | Salin dari Live2D SDK for Web resmi ke `apps/live2d-ai-companion/public/cubism/live2dcubismcore.min.js`. |
+| **Window tampil tapi model kosong (Cubism Core 6.x)** | `CubismSdkForWeb-5-r.5+` memindahkan `renderOrders` ke `model.renderOrders`. | Sudah ditangani otomatis oleh `ensureCubismCoreCompatibility()` di `live2d.ts`. |
+| **Model3 JSON failed to load** | File `.moc3` atau folder tekstur hilang/salah nama. | Pastikan path di `character.model3.json` sama persis dengan file di `public/models/character/`. |
+| **PIXI renderer initialization failed** | WebGL tidak tersedia di GPU/driver. | Perbarui driver GPU dan pastikan hardware acceleration aktif. |
+| **Model terlalu besar / kecil** | Bounding box model berbeda antar kreator. | Sesuaikan slider **Skala Karakter** di Settings Panel (`0.5x – 1.8x`). |
+| **Window transparan tampil hitam** | `transparent: true` atau CSS `background: transparent !important;` tertimpa. | Pastikan `index.css` menjaga root transparan dan `tauri.conf.json` mengaktifkan `transparent: true`. |
+| **Window terkunci saat Click-Through** | `WS_EX_TRANSPARENT` meneruskan semua klik ke aplikasi belakang. | Klik kanan **ikon System Tray → Toggle Click-Through (Unlock)**. |
+| **Tauri command not found** | Aplikasi dibuka di browser biasa atau command belum terdaftar. | Jalankan dengan `pnpm dev:tauri` (bukan `pnpm dev:web`). |
+| **Ollama connection refused** | Service Ollama belum aktif. | Jalankan `ollama serve`; aplikasi tetap aman dengan fallback offline. |
+| **CORS / permission error** | Origin Tauri ditolak oleh Ollama atau CSP. | Atur `OLLAMA_ORIGINS` dan periksa `connect-src` di `tauri.conf.json`. |
+| **Parameter / Motion / Expression hilang** | Tidak semua model memiliki parameter atau motion yang sama. | `Live2DParameterManager` mengecek ketersediaan sebelum menulis nilai agar tidak crash. |
+| **Animasi patah-patah (stutters)** | Re-render React tiap frame atau beban GPU tinggi. | Seluruh animasi berjalan di PIXI ticker (`maxFPS = 60`), pause saat hidden, tanpa `setState` per frame. |
 
 ---
 
-## 6. Manual Testing Checklist
+## 7. Manual Testing Checklist
 
-- [ ] Jalankan `pnpm dev:proto`, buka `http://localhost:5173`, verifikasi model Kamiyahakuko tampil, mengikuti kursor, dan tombol ekspresi berfungsi.
-- [ ] Jalankan `pnpm dev:tauri`, verifikasi window mengambang transparan (`450x550`, tanpa border, tanpa background kotak).
-- [ ] Gerakkan mouse di sekitar window — mata dan kepala karakter mengikuti secara halus.
-- [ ] Klik karakter — ekspresi berubah dan speech bubble menampilkan respons pendek tanpa memicu drag.
-- [ ] Drag karakter di desktop — jendela berpindah mulus tanpa memicu klik/ekspresi.
-- [ ] Kirim pesan di Chat Input dengan `Enter` (dan uji `Shift + Enter` untuk baris baru) saat Ollama aktif — teks mengalir (streaming) di speech bubble dan mulut bergerak (`ParamMouthOpenY`) lalu menutup halus saat selesai.
-- [ ] Matikan Ollama lalu kirim pesan — aplikasi tidak crash, indikator berubah offline, dan fallback message ramah muncul.
-- [ ] Aktifkan Click-Through dari toolbar — klik tembus ke desktop; lalu matikan kembali dari ikon System Tray → interaksi normal kembali.
-- [ ] Buka Settings Panel — uji slider skala karakter, opasitas UI, sensitivitas tracking, dan toggle Always on Top.
+- [ ] Jalankan `pnpm dev:proto` → model tampil di browser, kursor diikuti, ekspresi & mouth slider berfungsi.
+- [ ] Jalankan `pnpm dev:tauri` → window mengambang transparan tanpa border dan model tampil penuh.
+- [ ] Gerakkan kursor → mata & kepala mengikuti secara halus.
+- [ ] Klik model → memicu ekspresi tanpa memicu drag.
+- [ ] Drag model → jendela berpindah mulus tanpa memicu klik ekspresi.
+- [ ] Aktifkan Click-Through dari toolbar → klik tembus ke desktop → buka kunci dari System Tray.
+- [ ] Buka Settings Panel → uji skala karakter, opasitas toolbar, sensitivitas tracking, tombol 12 ekspresi, dan Always on Top.
