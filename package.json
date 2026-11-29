@@ -1,0 +1,15 @@
+{
+  "name": "dekstop-pet-ai-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Monorepo for Live2D quick renderer prototype and Live2D AI Desktop Companion (Tauri v2 + React + PIXI v7 + Ollama)",
+  "scripts": {
+    "dev:proto": "pnpm --filter @dekstop-pet/live2d-prototype dev",
+    "build:proto": "pnpm --filter @dekstop-pet/live2d-prototype build",
+    "dev:web": "pnpm --filter live2d-ai-companion dev",
+    "dev:tauri": "pnpm --filter live2d-ai-companion tauri dev",
+    "build:web": "pnpm --filter live2d-ai-companion build",
+    "build:tauri": "pnpm --filter live2d-ai-companion tauri build",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

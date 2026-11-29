@@ -1,0 +1,31 @@
+# Dependencies & Build outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Large raw archives & proprietary SDK core (do not commit Cubism Core per Live2D license)
+*.zip
+public/cubism/live2dcubismcore.min.js
+apps/*/public/cubism/live2dcubismcore.min.js
+
+# Extracted heavy Live2D binary assets (kept locally on disk; model3 config tracked)
+apps/*/public/models/character/*.moc3
+apps/*/public/models/character/*.png
+apps/*/public/models/character/*.4096/
