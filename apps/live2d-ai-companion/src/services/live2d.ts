@@ -349,7 +349,8 @@ export class Live2DEngine {
           Object.keys(motionGroups).find((g) => g.toLowerCase().includes("tap")) ??
           Object.keys(motionGroups)[0];
         if (preferredGroup) {
-          void this.model.motion(preferredGroup);
+          this.model.internalModel?.motionManager?.stopAllMotions();
+          void this.model.motion(preferredGroup, undefined, 3);
         }
       }
     } catch {

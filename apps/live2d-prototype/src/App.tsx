@@ -81,6 +81,7 @@ export function App() {
   const [checkerBg, setCheckerBg] = useState<boolean>(true);
   const [expressions, setExpressions] = useState<string[]>([]);
   const [motionGroups, setMotionGroups] = useState<string[]>([]);
+  const [activeMotion, setActiveMotion] = useState<string | null>(null);
   const [copiedPath, setCopiedPath] = useState<boolean>(false);
 
   // Fetch Cubism 3/4+ model list from Vite middleware
@@ -210,6 +211,7 @@ export function App() {
     setErrorMsg(null);
     setExpressions([]);
     setMotionGroups([]);
+    setActiveMotion(null);
     setCopiedPath(false);
 
     const prevModel = modelRef.current;
@@ -265,6 +267,30 @@ export function App() {
         ? 0
         : (selectedIndex + delta + filteredItems.length) % filteredItems.length;
     setSelectedItem(filteredItems[nextIdx]);
+  };
+
+  const playMotionGroup = (group: string) => {
+    const model = modelRef.current;
+    if (!model) return;
+    try {
+      model.internalModel?.motionManager?.stopAllMotions();
+      // Priority 3 = MotionPriority.FORCE so switching from Idle/looping motions always works immediately
+      void model.motion(group, undefined, 3);
+      setActiveMotion(group);
+    } catch {
+      // Safely ignore invalid motion definition
+    }
+  };
+
+  const stopAllMotions = () => {
+    const model = modelRef.current;
+    if (!model) return;
+    try {
+      model.internalModel?.motionManager?.stopAllMotions();
+      setActiveMotion(null);
+    } catch {
+      // Ignore
+    }
   };
 
   const copySelectedPath = async () => {
@@ -449,6 +475,16 @@ export function App() {
         <div className="proto-card">
           <label>
             <span>Motion Groups ({motionGroups.length})</span>
+            {motionGroups.length > 0 && (
+              <button
+                type="button"
+                className="proto-btn"
+                style={{ padding: "2px 7px", fontSize: 11 }}
+                onClick={stopAllMotions}
+              >
+                Stop
+              </button>
+            )}
           </label>
           <div className="proto-expr-grid">
             {motionGroups.length === 0 ? (
@@ -459,7 +495,12 @@ export function App() {
                   key={group}
                   type="button"
                   className="proto-btn"
-                  onClick={() => void modelRef.current?.motion(group)}
+                  style={
+                    activeMotion === group
+                      ? { borderColor: "#5b7cfa", background: "#273252" }
+                      : undefined
+                  }
+                  onClick={() => playMotionGroup(group)}
                 >
                   {group}
                 </button>
