@@ -254,6 +254,11 @@ export class Live2DEngine {
     );
   }
 
+  triggerExpressionByName(name: string): void {
+    if (!this.model) return;
+    void this.model.expression(name);
+  }
+
   triggerMood(mood: CompanionMood): string | null {
     if (!this.model || this.availableExpressions.length === 0) return null;
 

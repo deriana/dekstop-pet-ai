@@ -79,7 +79,13 @@ body,
   gap: 4px;
   padding: 5px 6px;
   border-radius: 999px;
+  opacity: 0.28;
   transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.companion-root:hover .floating-toolbar,
+.floating-toolbar:hover {
+  opacity: 1;
 }
 
 .toolbar-btn {
@@ -592,4 +598,16 @@ body,
 
 .btn-glass-subtle:hover {
   background: rgba(71, 85, 105, 0.78);
+}
+
+.expression-chip-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.expression-chip {
+  padding: 5px 9px;
+  font-size: 11px;
 }

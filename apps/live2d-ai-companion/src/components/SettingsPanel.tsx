@@ -1,22 +1,21 @@
 import type { CompanionSettings } from "../types/character";
-import type { OllamaConnectionStatus } from "../types/chat";
-import { AVAILABLE_MODELS, DEFAULT_SETTINGS } from "../utils/constants";
+import { DEFAULT_SETTINGS } from "../utils/constants";
 
 interface SettingsPanelProps {
   open: boolean;
   settings: CompanionSettings;
-  connectionStatus: OllamaConnectionStatus;
+  availableExpressions: string[];
+  onTriggerExpression: (name: string) => void;
   onUpdate: (patch: Partial<CompanionSettings>) => void;
-  onRecheckConnection: () => void;
   onClose: () => void;
 }
 
 export function SettingsPanel({
   open,
   settings,
-  connectionStatus,
+  availableExpressions,
+  onTriggerExpression,
   onUpdate,
-  onRecheckConnection,
   onClose,
 }: SettingsPanelProps) {
   if (!open) return null;
@@ -27,10 +26,10 @@ export function SettingsPanel({
         className="settings-panel glass-surface"
         style={{ "--ui-opacity": Math.min(settings.uiOpacity + 0.08, 0.96) } as React.CSSProperties}
         onClick={(e) => e.stopPropagation()}
-        aria-label="Pengaturan companion"
+        aria-label="Pengaturan Live2D Pet"
       >
         <header className="settings-header">
-          <h2>Pengaturan</h2>
+          <h2>Pengaturan Pet</h2>
           <button
             type="button"
             className="speech-close-btn"
@@ -42,68 +41,6 @@ export function SettingsPanel({
         </header>
 
         <div className="settings-content">
-          <div className="settings-status-row">
-            <span className="settings-status-label">
-              <i className={`status-dot is-${connectionStatus}`} />
-              Ollama:{" "}
-              <strong>
-                {connectionStatus === "connected"
-                  ? "Terhubung"
-                  : connectionStatus === "checking"
-                    ? "Memeriksa..."
-                    : "Offline"}
-              </strong>
-            </span>
-            <button
-              type="button"
-              className="btn-glass-subtle"
-              onClick={onRecheckConnection}
-            >
-              Cek Ulang
-            </button>
-          </div>
-
-          <label className="settings-field">
-            <span>Model AI (Ollama)</span>
-            <select
-              value={
-                AVAILABLE_MODELS.includes(
-                  settings.model as (typeof AVAILABLE_MODELS)[number],
-                )
-                  ? settings.model
-                  : "custom"
-              }
-              onChange={(e) => {
-                if (e.target.value !== "custom") {
-                  onUpdate({ model: e.target.value });
-                }
-              }}
-            >
-              {AVAILABLE_MODELS.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-              <option value="custom">Custom...</option>
-            </select>
-            <input
-              type="text"
-              value={settings.model}
-              onChange={(e) => onUpdate({ model: e.target.value })}
-              placeholder="qwen2.5:3b"
-            />
-          </label>
-
-          <label className="settings-field">
-            <span>Ollama Endpoint</span>
-            <input
-              type="url"
-              value={settings.ollamaEndpoint}
-              onChange={(e) => onUpdate({ ollamaEndpoint: e.target.value })}
-              placeholder="http://localhost:11434"
-            />
-          </label>
-
           <label className="settings-range">
             <div className="range-label">
               <span>Skala Karakter</span>
@@ -112,7 +49,7 @@ export function SettingsPanel({
             <input
               type="range"
               min="0.5"
-              max="1.6"
+              max="1.8"
               step="0.05"
               value={settings.characterScale}
               onChange={(e) => onUpdate({ characterScale: Number(e.target.value) })}
@@ -121,12 +58,12 @@ export function SettingsPanel({
 
           <label className="settings-range">
             <div className="range-label">
-              <span>Opasitas UI</span>
+              <span>Opasitas Toolbar</span>
               <span>{Math.round(settings.uiOpacity * 100)}%</span>
             </div>
             <input
               type="range"
-              min="0.45"
+              min="0.3"
               max="1"
               step="0.05"
               value={settings.uiOpacity}
@@ -150,6 +87,24 @@ export function SettingsPanel({
               }
             />
           </label>
+
+          {availableExpressions.length > 0 && (
+            <div className="settings-field">
+              <span>Ekspresi Model ({availableExpressions.length})</span>
+              <div className="expression-chip-grid">
+                {availableExpressions.map((exp) => (
+                  <button
+                    key={exp}
+                    type="button"
+                    className="btn-glass-subtle expression-chip"
+                    onClick={() => onTriggerExpression(exp)}
+                  >
+                    {exp}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="settings-toggle-row">
             <div>

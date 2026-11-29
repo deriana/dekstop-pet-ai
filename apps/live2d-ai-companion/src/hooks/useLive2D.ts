@@ -129,6 +129,10 @@ export function useLive2D({
     return engineRef.current?.isPointInsideCharacter(localX, localY) ?? false;
   }, []);
 
+  const triggerExpression = useCallback((name: string) => {
+    engineRef.current?.triggerExpressionByName(name);
+  }, []);
+
   const reloadModel = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);
@@ -140,6 +144,7 @@ export function useLive2D({
     errorMessage,
     availableExpressions,
     triggerTap,
+    triggerExpression,
     isPointInsideCharacter,
     reloadModel,
   };
