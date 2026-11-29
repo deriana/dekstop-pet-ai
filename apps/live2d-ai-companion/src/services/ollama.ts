@@ -1,0 +1,290 @@
+import type { CompanionMood } from "../types/character";
+import type {
+  ChatSendCallbacks,
+  ChatSendResult,
+  OllamaApiMessage,
+  OllamaChatRequest,
+  OllamaStreamChunk,
+} from "../types/chat";
+import { pickRandom } from "../utils/animation";
+import {
+  OFFLINE_FALLBACK_REPLIES,
+  OLLAMA_HEALTH_TIMEOUT_MS,
+  OLLAMA_REQUEST_TIMEOUT_MS,
+} from "../utils/constants";
+
+export interface OllamaHealthResult {
+  ok: boolean;
+  models: string[];
+}
+
+export function normalizeOllamaEndpoint(rawEndpoint: string): string {
+  const trimmed = rawEndpoint.trim().replace(/\/+$/, "");
+  if (!trimmed) return "http://localhost:11434";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return "http://localhost:11434";
+    }
+    return parsed.origin;
+  } catch {
+    return "http://localhost:11434";
+  }
+}
+
+export async function checkOllamaConnection(
+  rawEndpoint: string,
+  timeoutMs: number = OLLAMA_HEALTH_TIMEOUT_MS,
+): Promise<OllamaHealthResult> {
+  const endpoint = normalizeOllamaEndpoint(rawEndpoint);
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(`${endpoint}/api/tags`, {
+      method: "GET",
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return { ok: false, models: [] };
+    }
+    const data = (await res.json()) as { models?: Array<{ name?: string }> };
+    const models = (data.models ?? [])
+      .map((m) => m.name)
+      .filter((n): n is string => Boolean(n));
+    return { ok: true, models };
+  } catch {
+    return { ok: false, models: [] };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function buildFallbackReply(userMessage: string, reason: "offline" | "model_missing" | "timeout"): string {
+  const lower = userMessage.toLowerCase();
+
+  if (reason === "model_missing") {
+    return "Model AI belum ditemukan di Ollama lokal. Jalankan `ollama pull qwen2.5:3b` di terminal dulu ya!";
+  }
+  if (reason === "timeout") {
+    return "Hmm, respon Ollama agak lama nih~ Coba kirim pesan pendek dulu atau cek apakah model sedang dimuat ya!";
+  }
+
+  if (/\b(halo|hai|hi|hello|pagi|siang|sore|malam)\b/.test(lower)) {
+    return "Hai hai! Saat ini AI lokal (Ollama) sedang offline, jadi aku balas pakai mode hemat dulu ya~ Jalankan `ollama serve` biar kita bisa ngobrol bebas!";
+  }
+  if (/\b(lucu|imut|keren|cantik|bagus|hebat|makasih|terima kasih)\b/.test(lower)) {
+    return "Hehe, makasih banyak~ Walaupun Ollama lagi offline, pujian kamu tetap bikin aku senang kok!";
+  }
+  if (lower.includes("?")) {
+    return "Pertanyaan menarik nih! Sayangnya AI lokal (Ollama) belum aktif. Jalankan `ollama serve` di perangkat kamu biar aku bisa jawab lengkap ya!";
+  }
+
+  return pickRandom(OFFLINE_FALLBACK_REPLIES);
+}
+
+export function inferMoodFromText(
+  userText: string,
+  isError = false,
+): CompanionMood {
+  if (isError) return "surprised";
+  const lower = userText.toLowerCase();
+  if (/\b(lucu|imut|cantik|keren|bagus|hebat|suka|sayang|pintar)\b/.test(lower)) {
+    return "blush";
+  }
+  if (/\b(halo|hai|hi|hello|pagi|siang|sore|malam|apa kabar)\b/.test(lower)) {
+    return "happy";
+  }
+  if (lower.includes("?") || /\b(apa|kenapa|bagaimana|gimana|siapa|kapan|dimana)\b/.test(lower)) {
+    return "curious";
+  }
+  return "happy";
+}
+
+export interface SendOllamaChatParams {
+  endpoint: string;
+  model: string;
+  messages: OllamaApiMessage[];
+  timeoutMs?: number;
+  callbacks?: ChatSendCallbacks;
+}
+
+/**
+ * Streams chat completions from Ollama `/api/chat` (NDJSON line-by-line).
+ * Handles timeouts, cancellation, dropped streams, and offline fallbacks cleanly.
+ */
+export async function sendOllamaChatStream({
+  endpoint: rawEndpoint,
+  model,
+  messages,
+  timeoutMs = OLLAMA_REQUEST_TIMEOUT_MS,
+  callbacks,
+}: SendOllamaChatParams): Promise<ChatSendResult> {
+  const endpoint = normalizeOllamaEndpoint(rawEndpoint);
+  const lastUserMessage =
+    [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const externalSignal = callbacks?.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      window.clearTimeout(timer);
+      return { content: "", isFallback: false, errorReason: "aborted" };
+    }
+    externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+
+  const payload: OllamaChatRequest = {
+    model: model.trim() || "qwen2.5:3b",
+    messages,
+    stream: true,
+    options: {
+      temperature: 0.75,
+      num_predict: 220,
+    },
+  };
+
+  let accumulated = "";
+
+  try {
+    const response = await fetch(`${endpoint}/api/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => "");
+      if (response.status === 404 || errorText.toLowerCase().includes("not found")) {
+        return {
+          content: buildFallbackReply(lastUserMessage, "model_missing"),
+          isFallback: true,
+          errorReason: "model_missing",
+        };
+      }
+      return {
+        content: buildFallbackReply(lastUserMessage, "offline"),
+        isFallback: true,
+        errorReason: `http_${response.status}`,
+      };
+    }
+
+    if (!response.body) {
+      const data = (await response.json()) as OllamaStreamChunk;
+      const full = data.message?.content?.trim() ?? "";
+      if (full) {
+        callbacks?.onToken?.(full, full);
+        return { content: full, isFallback: false };
+      }
+      return {
+        content: buildFallbackReply(lastUserMessage, "offline"),
+        isFallback: true,
+        errorReason: "empty_response",
+      };
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) continue;
+
+        let parsed: OllamaStreamChunk;
+        try {
+          parsed = JSON.parse(line) as OllamaStreamChunk;
+        } catch {
+          continue;
+        }
+
+        if (parsed.error) {
+          throw new Error(parsed.error);
+        }
+
+        const token = parsed.message?.content ?? "";
+        if (token) {
+          accumulated += token;
+          callbacks?.onToken?.(token, accumulated);
+        }
+      }
+    }
+
+    // Process any trailing buffered JSON line
+    const remaining = buffer.trim();
+    if (remaining) {
+      try {
+        const parsed = JSON.parse(remaining) as OllamaStreamChunk;
+        const token = parsed.message?.content ?? "";
+        if (token) {
+          accumulated += token;
+          callbacks?.onToken?.(token, accumulated);
+        }
+      } catch {
+        // Ignore incomplete trailing fragment
+      }
+    }
+
+    const finalContent = accumulated.trim();
+    if (!finalContent) {
+      return {
+        content: buildFallbackReply(lastUserMessage, "offline"),
+        isFallback: true,
+        errorReason: "empty_stream",
+      };
+    }
+
+    return { content: finalContent, isFallback: false };
+  } catch (err: unknown) {
+    // Preserve partial stream text if user cancelled or connection dropped mid-reply
+    if (externalSignal?.aborted && !timedOut) {
+      return {
+        content: accumulated.trim(),
+        isFallback: false,
+        errorReason: "aborted",
+      };
+    }
+
+    if (accumulated.trim().length > 0) {
+      return {
+        content: `${accumulated.trim()}...`,
+        isFallback: false,
+        errorReason: "stream_interrupted",
+      };
+    }
+
+    const reason = timedOut
+      ? "timeout"
+      : err instanceof Error && err.message.toLowerCase().includes("not found")
+        ? "model_missing"
+        : "offline";
+
+    return {
+      content: buildFallbackReply(lastUserMessage, reason),
+      isFallback: true,
+      errorReason: reason,
+    };
+  } finally {
+    window.clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
+}
