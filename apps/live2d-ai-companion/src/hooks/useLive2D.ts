@@ -1,0 +1,146 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Live2DEngine } from "../services/live2d";
+import type {
+  CharacterTapEvent,
+  CompanionMood,
+  Live2DErrorCode,
+  Live2DLoadState,
+} from "../types/character";
+import { MODEL_URL } from "../utils/constants";
+
+export interface UseLive2DOptions {
+  scale: number;
+  sensitivity: number;
+  isSpeaking: boolean;
+  mood: CompanionMood;
+  modelUrl?: string;
+}
+
+export function useLive2D({
+  scale,
+  sensitivity,
+  isSpeaking,
+  mood,
+  modelUrl = MODEL_URL,
+}: UseLive2DOptions) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const engineRef = useRef<Live2DEngine | null>(null);
+
+  const [loadState, setLoadState] = useState<Live2DLoadState>("idle");
+  const [errorCode, setErrorCode] = useState<Live2DErrorCode | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [availableExpressions, setAvailableExpressions] = useState<string[]>([]);
+  const [reloadNonce, setReloadNonce] = useState<number>(0);
+
+  // Initialize PIXI & Live2D engine once per modelUrl / explicit reload
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    setLoadState("loading");
+    setErrorCode(null);
+    setErrorMessage(null);
+
+    const engine = new Live2DEngine(container, {
+      onReady: (expressions) => {
+        setAvailableExpressions(expressions);
+        setLoadState("ready");
+      },
+      onError: (code, message) => {
+        setErrorCode(code);
+        setErrorMessage(message);
+        setLoadState("error");
+      },
+    });
+
+    engineRef.current = engine;
+    engine.setScale(scale);
+    engine.setSensitivity(sensitivity);
+    engine.setSpeaking(isSpeaking);
+
+    void engine.initialize(modelUrl);
+
+    return () => {
+      engine.destroy();
+      if (engineRef.current === engine) {
+        engineRef.current = null;
+      }
+    };
+    // Intentionally exclude scale/sensitivity/isSpeaking so PIXI never re-inits on UI changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelUrl, reloadNonce]);
+
+  useEffect(() => {
+    engineRef.current?.setScale(scale);
+  }, [scale]);
+
+  useEffect(() => {
+    engineRef.current?.setSensitivity(sensitivity);
+  }, [sensitivity]);
+
+  useEffect(() => {
+    engineRef.current?.setSpeaking(isSpeaking);
+  }, [isSpeaking]);
+
+  useEffect(() => {
+    if (loadState === "ready") {
+      engineRef.current?.triggerMood(mood);
+    }
+  }, [mood, loadState]);
+
+  // Window-wide smooth pointer tracking (zero React setState per frame)
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      const container = containerRef.current;
+      const engine = engineRef.current;
+      if (!container || !engine) return;
+
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      engine.setNormalizedPointer(nx, ny);
+    };
+
+    const onPointerLeave = () => {
+      engineRef.current?.clearPointer();
+    };
+
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("blur", onPointerLeave);
+    document.addEventListener("mouseleave", onPointerLeave);
+
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("blur", onPointerLeave);
+      document.removeEventListener("mouseleave", onPointerLeave);
+    };
+  }, []);
+
+  const triggerTap = useCallback(
+    (localX: number, localY: number): CharacterTapEvent | null => {
+      return engineRef.current?.triggerTap(localX, localY) ?? null;
+    },
+    [],
+  );
+
+  const isPointInsideCharacter = useCallback((localX: number, localY: number): boolean => {
+    return engineRef.current?.isPointInsideCharacter(localX, localY) ?? false;
+  }, []);
+
+  const reloadModel = useCallback(() => {
+    setReloadNonce((n) => n + 1);
+  }, []);
+
+  return {
+    containerRef,
+    loadState,
+    errorCode,
+    errorMessage,
+    availableExpressions,
+    triggerTap,
+    isPointInsideCharacter,
+    reloadModel,
+  };
+}

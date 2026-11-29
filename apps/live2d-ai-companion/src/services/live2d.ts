@@ -1,0 +1,428 @@
+import * as PIXI from "pixi.js";
+import { Live2DModel } from "pixi-live2d-display-lipsyncpatch/cubism4";
+import type {
+  CharacterTapEvent,
+  CompanionMood,
+  LipSyncDriver,
+  Live2DErrorCode,
+  Live2DParameterId,
+} from "../types/character";
+import {
+  clamp,
+  computeAdaptiveScale,
+  damp,
+  IdleMotionController,
+  pickRandom,
+  SpeechMouthSimulator,
+} from "../utils/animation";
+import { EXPRESSION_MAP, MODEL_URL, TAP_REACTIONS } from "../utils/constants";
+
+declare global {
+  interface Window {
+    PIXI?: typeof PIXI;
+    Live2DCubismCore?: unknown;
+  }
+}
+
+interface CubismCoreModelLike {
+  _parameterIds?: string[];
+  getParameterCount?: () => number;
+  getParameterIndex?: (id: string) => number;
+  setParameterValueById?: (id: string, value: number, weight?: number) => void;
+  addParameterValueById?: (id: string, value: number, weight?: number) => void;
+}
+
+/**
+ * Safely manages Live2D Cubism 4 parameters by inspecting availability first.
+ * Never assumes every model exposes identical parameters.
+ */
+export class Live2DParameterManager {
+  private readonly coreModel: CubismCoreModelLike | null;
+  private readonly supported = new Set<string>();
+
+  constructor(model: Live2DModel) {
+    const core = (model.internalModel?.coreModel ?? null) as CubismCoreModelLike | null;
+    this.coreModel = core;
+
+    if (core && Array.isArray(core._parameterIds)) {
+      for (const id of core._parameterIds) {
+        this.supported.add(id);
+      }
+    }
+  }
+
+  has(id: Live2DParameterId): boolean {
+    if (!this.coreModel) return false;
+    if (this.supported.has(id)) return true;
+    if (typeof this.coreModel.getParameterIndex === "function") {
+      try {
+        const idx = this.coreModel.getParameterIndex(id);
+        if (idx >= 0) {
+          this.supported.add(id);
+          return true;
+        }
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  set(id: Live2DParameterId, value: number, weight = 1): void {
+    if (!this.coreModel?.setParameterValueById || !this.has(id)) return;
+    this.coreModel.setParameterValueById(id, value, weight);
+  }
+
+  add(id: Live2DParameterId, delta: number, weight = 1): void {
+    if (!this.coreModel?.addParameterValueById || !this.has(id)) return;
+    this.coreModel.addParameterValueById(id, delta, weight);
+  }
+
+  getAvailableParameters(): string[] {
+    return Array.from(this.supported);
+  }
+}
+
+export interface Live2DEngineCallbacks {
+  onReady?: (expressions: string[], parameters: string[]) => void;
+  onError?: (code: Live2DErrorCode, message: string) => void;
+}
+
+export class Live2DEngine {
+  private app: PIXI.Application | null = null;
+  private model: Live2DModel | null = null;
+  private paramManager: Live2DParameterManager | null = null;
+  private readonly container: HTMLElement;
+  private readonly idleController = new IdleMotionController();
+  private readonly lipSyncDriver: LipSyncDriver;
+  private readonly callbacks: Live2DEngineCallbacks;
+
+  private destroyed = false;
+  private userScale = 1.0;
+  private sensitivity = 0.75;
+  private targetPointerX = 0;
+  private targetPointerY = 0;
+  private smoothPointerX = 0;
+  private smoothPointerY = 0;
+  private pointerActive = false;
+  private pointerIdleSeconds = 0;
+  private availableExpressions: string[] = [];
+  private isSpeaking = false;
+
+  private readonly handleResizeBound: () => void;
+  private readonly handleVisibilityBound: () => void;
+  private readonly handleTickBound: (deltaFrames: number) => void;
+
+  constructor(
+    container: HTMLElement,
+    callbacks: Live2DEngineCallbacks = {},
+    lipSyncDriver: LipSyncDriver = new SpeechMouthSimulator(),
+  ) {
+    this.container = container;
+    this.callbacks = callbacks;
+    this.lipSyncDriver = lipSyncDriver;
+
+    this.handleResizeBound = this.layoutModel.bind(this);
+    this.handleVisibilityBound = this.handleVisibilityChange.bind(this);
+    this.handleTickBound = this.onTick.bind(this);
+  }
+
+  async initialize(modelUrl: string = MODEL_URL): Promise<void> {
+    if (this.destroyed) return;
+
+    if (typeof window.Live2DCubismCore === "undefined") {
+      this.callbacks.onError?.(
+        "CUBISM_CORE_MISSING",
+        "File Live2D Cubism Core (live2dcubismcore.min.js) belum tersedia di public/cubism/. Unduh dari Live2D Cubism SDK for Web resmi sesuai lisensinya.",
+      );
+      return;
+    }
+
+    try {
+      // Required by pixi-live2d-display to attach ticker updates in PIXI v7
+      window.PIXI = PIXI;
+
+      this.app = new PIXI.Application({
+        backgroundAlpha: 0,
+        antialias: true,
+        autoDensity: true,
+        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        resizeTo: this.container,
+        powerPreference: "low-power",
+      });
+
+      const canvas = this.app.view as HTMLCanvasElement;
+      canvas.style.display = "block";
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      canvas.style.background = "transparent";
+
+      this.container.replaceChildren(canvas);
+      this.app.ticker.maxFPS = 60;
+      this.app.ticker.add(this.handleTickBound);
+
+      window.addEventListener("resize", this.handleResizeBound);
+      document.addEventListener("visibilitychange", this.handleVisibilityBound);
+    } catch (err: unknown) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.callbacks.onError?.(
+        "RENDERER_INIT_FAILED",
+        `Gagal menginisialisasi PIXI WebGL renderer: ${reason}`,
+      );
+      return;
+    }
+
+    try {
+      const loadedModel = await Live2DModel.from(modelUrl, {
+        autoInteract: false,
+      });
+
+      if (this.destroyed || !this.app) {
+        loadedModel.destroy({ children: true });
+        return;
+      }
+
+      this.model = loadedModel;
+      this.paramManager = new Live2DParameterManager(loadedModel);
+
+      // Register available expression names cleanly
+      const rawExpressions = loadedModel.internalModel?.settings?.expressions ?? [];
+      this.availableExpressions = rawExpressions
+        .map((exp: { Name?: string; name?: string }) => exp.Name ?? exp.name ?? "")
+        .filter((name): name is string => Boolean(name));
+
+      this.app.stage.addChild(loadedModel);
+      this.layoutModel();
+
+      this.callbacks.onReady?.(
+        this.availableExpressions,
+        this.paramManager.getAvailableParameters(),
+      );
+    } catch (err: unknown) {
+      if (this.destroyed) return;
+      const reason = err instanceof Error ? err.message : String(err);
+      this.callbacks.onError?.(
+        "MODEL_LOAD_FAILED",
+        `Gagal memuat model Live2D (${modelUrl}): ${reason}`,
+      );
+    }
+  }
+
+  setScale(scale: number): void {
+    this.userScale = clamp(scale, 0.5, 1.8);
+    this.layoutModel();
+  }
+
+  setSensitivity(sensitivity: number): void {
+    this.sensitivity = clamp(sensitivity, 0.1, 1.5);
+  }
+
+  setSpeaking(speaking: boolean): void {
+    this.isSpeaking = speaking;
+    this.lipSyncDriver.setSpeaking(speaking);
+  }
+
+  setNormalizedPointer(nx: number, ny: number): void {
+    this.targetPointerX = clamp(nx, -1, 1);
+    this.targetPointerY = clamp(ny, -1, 1);
+    this.pointerActive = true;
+    this.pointerIdleSeconds = 0;
+  }
+
+  clearPointer(): void {
+    this.pointerActive = false;
+  }
+
+  /**
+   * Returns true if a point (canvas-relative CSS pixels) hits the rendered model bounds.
+   */
+  isPointInsideCharacter(localX: number, localY: number): boolean {
+    if (!this.model) return false;
+    const bounds = this.model.getBounds();
+    // Tighten horizontal padding slightly so transparent outer canvas margins stay passable
+    const padX = bounds.width * 0.16;
+    const padTop = bounds.height * 0.06;
+    return (
+      localX >= bounds.x + padX &&
+      localX <= bounds.x + bounds.width - padX &&
+      localY >= bounds.y + padTop &&
+      localY <= bounds.y + bounds.height
+    );
+  }
+
+  triggerMood(mood: CompanionMood): string | null {
+    if (!this.model || this.availableExpressions.length === 0) return null;
+
+    const candidates = EXPRESSION_MAP[mood] ?? [];
+    for (const candidate of candidates) {
+      const matched = this.availableExpressions.find(
+        (name) => name.toLowerCase() === candidate.toLowerCase(),
+      );
+      if (matched) {
+        void this.model.expression(matched);
+        return matched;
+      }
+    }
+
+    return null;
+  }
+
+  triggerTap(localX: number, localY: number): CharacterTapEvent | null {
+    if (!this.model) return null;
+
+    // Prefer native Live2D hit areas if defined in model3.json
+    let hitArea = "default";
+    try {
+      const hitAreas = this.model.hitTest(localX, localY);
+      if (hitAreas.length > 0) {
+        const first = hitAreas[0].toLowerCase();
+        hitArea = first.includes("head") ? "head" : first.includes("body") ? "body" : first;
+      } else {
+        const bounds = this.model.getBounds();
+        const relY = (localY - bounds.y) / Math.max(bounds.height, 1);
+        hitArea = relY < 0.36 ? "head" : "body";
+      }
+    } catch {
+      hitArea = "default";
+    }
+
+    let triggeredExpression: string | null = null;
+    if (this.availableExpressions.length > 0) {
+      triggeredExpression = pickRandom(this.availableExpressions);
+      void this.model.expression(triggeredExpression);
+    }
+
+    // Trigger tap motion group if available in the model
+    try {
+      const motionGroups = this.model.internalModel?.motionManager?.definitions;
+      if (motionGroups) {
+        const preferredGroup =
+          Object.keys(motionGroups).find((g) => g.toLowerCase().includes("tap")) ??
+          Object.keys(motionGroups)[0];
+        if (preferredGroup) {
+          void this.model.motion(preferredGroup);
+        }
+      }
+    } catch {
+      // Model does not define motions — safely ignored
+    }
+
+    const reactions = TAP_REACTIONS[hitArea] ?? TAP_REACTIONS.default;
+    return {
+      hitArea,
+      expression: triggeredExpression,
+      reactionText: pickRandom(reactions),
+    };
+  }
+
+  private layoutModel(): void {
+    if (!this.app || !this.model) return;
+    const width = this.container.clientWidth || this.app.renderer.width / this.app.renderer.resolution;
+    const height =
+      this.container.clientHeight || this.app.renderer.height / this.app.renderer.resolution;
+
+    const bounds = this.model.getLocalBounds();
+    const scale = computeAdaptiveScale(
+      bounds.width,
+      bounds.height,
+      width,
+      height,
+      this.userScale,
+    );
+
+    this.model.scale.set(scale);
+    this.model.anchor.set(0.5, 0.5);
+    // Horizontally centered, slightly downward so speech bubble sits cleanly above the head
+    this.model.x = width * 0.5;
+    this.model.y = height * 0.56;
+  }
+
+  private handleVisibilityChange(): void {
+    if (!this.app) return;
+    if (document.hidden) {
+      this.app.ticker.stop();
+    } else {
+      this.app.ticker.start();
+    }
+  }
+
+  private onTick(deltaFrames: number): void {
+    if (!this.model || !this.paramManager) return;
+
+    // Convert PIXI delta (1.0 ~= 16.67ms at 60fps) to clamped seconds
+    const deltaSeconds = clamp(deltaFrames / 60, 0.001, 0.1);
+
+    // Return gaze smoothly toward center when pointer is inactive for > 3 seconds
+    this.pointerIdleSeconds += deltaSeconds;
+    const targetX = this.pointerActive && this.pointerIdleSeconds < 3.5 ? this.targetPointerX : 0;
+    const targetY = this.pointerActive && this.pointerIdleSeconds < 3.5 ? this.targetPointerY : 0;
+
+    this.smoothPointerX = damp(this.smoothPointerX, targetX, 6.5, deltaSeconds);
+    this.smoothPointerY = damp(this.smoothPointerY, targetY, 6.5, deltaSeconds);
+
+    const idle = this.idleController.update(deltaSeconds);
+    const sens = this.sensitivity;
+
+    // Eye & head tracking blended gently with idle sway
+    const eyeX = clamp(this.smoothPointerX * sens, -1, 1);
+    const eyeY = clamp(-this.smoothPointerY * sens, -1, 1);
+    const headX = clamp(this.smoothPointerX * 26 * sens + idle.headAngleX, -30, 30);
+    const headY = clamp(-this.smoothPointerY * 22 * sens + idle.headAngleY, -30, 30);
+    const headZ = clamp(this.smoothPointerX * -8 * sens + idle.headAngleZ, -20, 20);
+    const bodyX = clamp(this.smoothPointerX * 8 * sens + idle.bodyAngleX, -10, 10);
+
+    this.paramManager.set("ParamEyeBallX", eyeX);
+    this.paramManager.set("ParamEyeBallY", eyeY);
+    this.paramManager.set("ParamAngleX", headX);
+    this.paramManager.set("ParamAngleY", headY);
+    this.paramManager.set("ParamAngleZ", headZ);
+    this.paramManager.set("ParamBodyAngleX", bodyX);
+    this.paramManager.set("ParamBreath", idle.breath);
+
+    // Gentle blinking (applied only when eyes are closing)
+    if (idle.blinkOpen < 0.99) {
+      this.paramManager.set("ParamEyeLOpen", idle.blinkOpen);
+      this.paramManager.set("ParamEyeROpen", idle.blinkOpen);
+    }
+
+    // Speech mouth movement
+    const mouthOpen = this.lipSyncDriver.update(deltaSeconds);
+    if (this.isSpeaking || mouthOpen > 0) {
+      this.paramManager.set("ParamMouthOpenY", mouthOpen);
+      this.paramManager.set("ParamMouthForm", 0.35);
+    }
+
+    // Sparse, calm idle expression variation when not actively speaking
+    if (idle.shouldCycleExpression && !this.isSpeaking && this.availableExpressions.length > 0) {
+      const calmCandidates = this.availableExpressions.filter(
+        (name) => !name.toLowerCase().includes("shake"),
+      );
+      if (calmCandidates.length > 0) {
+        void this.model.expression(pickRandom(calmCandidates));
+      }
+    }
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    window.removeEventListener("resize", this.handleResizeBound);
+    document.removeEventListener("visibilitychange", this.handleVisibilityBound);
+
+    if (this.app) {
+      this.app.ticker.remove(this.handleTickBound);
+    }
+
+    if (this.model) {
+      this.model.destroy({ children: true, texture: true, baseTexture: true });
+      this.model = null;
+    }
+
+    if (this.app) {
+      this.app.destroy(true, { children: true, texture: true, baseTexture: true });
+      this.app = null;
+    }
+
+    this.paramManager = null;
+    this.lipSyncDriver.reset();
+  }
+}
