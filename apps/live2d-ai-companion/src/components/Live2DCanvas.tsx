@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import type { Live2DErrorCode, Live2DLoadState } from "../types/character";
 
 interface Live2DCanvasProps {
-  containerRef: RefObject<HTMLDivElement | null>;
+  containerRef: RefObject<HTMLDivElement>;
   loadState: Live2DLoadState;
   errorCode: Live2DErrorCode | null;
   errorMessage: string | null;

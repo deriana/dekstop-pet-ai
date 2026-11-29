@@ -103,8 +103,12 @@ export function App() {
         app.stage.addChild(model);
         fitModel(model, 1.0);
 
-        const defs = model.internalModel?.settings?.expressions ?? [];
-        setExpressions(defs.map((d: { Name?: string; name?: string }) => d.Name ?? d.name ?? "").filter(Boolean));
+        const exprDefs = (
+          model.internalModel?.motionManager?.expressionManager?.definitions ??
+          (model.internalModel?.settings as { expressions?: Array<{ Name?: string; name?: string }> } | undefined)?.expressions ??
+          []
+        ) as Array<{ Name?: string; name?: string }>;
+        setExpressions(exprDefs.map((d) => d.Name ?? d.name ?? "").filter(Boolean));
         setStatus("ready");
       })
       .catch((err: unknown) => {

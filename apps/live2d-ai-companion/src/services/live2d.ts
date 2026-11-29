@@ -186,10 +186,14 @@ export class Live2DEngine {
       this.paramManager = new Live2DParameterManager(loadedModel);
 
       // Register available expression names cleanly
-      const rawExpressions = loadedModel.internalModel?.settings?.expressions ?? [];
+      const rawExpressions = (
+        loadedModel.internalModel?.motionManager?.expressionManager?.definitions ??
+        (loadedModel.internalModel?.settings as { expressions?: Array<{ Name?: string; name?: string }> } | undefined)?.expressions ??
+        []
+      ) as Array<{ Name?: string; name?: string }>;
       this.availableExpressions = rawExpressions
-        .map((exp: { Name?: string; name?: string }) => exp.Name ?? exp.name ?? "")
-        .filter((name): name is string => Boolean(name));
+        .map((exp) => exp.Name ?? exp.name ?? "")
+        .filter((name: string): name is string => Boolean(name));
 
       this.app.stage.addChild(loadedModel);
       this.layoutModel();

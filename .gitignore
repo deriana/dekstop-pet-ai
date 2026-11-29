@@ -5,8 +5,8 @@ dist-ssr/
 *.local
 
 # Rust / Tauri build artifacts
-src-tauri/target/
-src-tauri/gen/
+**/src-tauri/target/
+**/src-tauri/gen/
 
 # Logs
 *.log
