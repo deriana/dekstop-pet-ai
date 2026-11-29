@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as PIXI from "pixi.js";
 import { Live2DModel } from "pixi-live2d-display-lipsyncpatch/cubism4";
 
@@ -17,6 +17,15 @@ declare global {
   }
 }
 
+interface CatalogItem {
+  id: string;
+  category: string;
+  name: string;
+  relPath: string;
+  url: string;
+  absDir: string;
+}
+
 function ensureCubismCoreCompatibility(): void {
   const coreModelClass = window.Live2DCubismCore?.Model;
   if (!coreModelClass?.fromMoc || coreModelClass.__cubism6Patched) return;
@@ -31,37 +40,101 @@ function ensureCubismCoreCompatibility(): void {
   coreModelClass.__cubism6Patched = true;
 }
 
-const MODEL_URL = "/models/character/character.model3.json";
-
 export function App() {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const pixiAppRef = useRef<PIXI.Application | null>(null);
   const modelRef = useRef<Live2DModel | null>(null);
-  const mouthOpenRef = useRef<number>(0);
+  const loadSeqRef = useRef<number>(0);
 
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState<boolean>(true);
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
+
+  const [renderStatus, setRenderStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [scaleMultiplier, setScaleMultiplier] = useState<number>(1.0);
-  const [mouthOpen, setMouthOpen] = useState<number>(0);
   const [checkerBg, setCheckerBg] = useState<boolean>(true);
   const [expressions, setExpressions] = useState<string[]>([]);
+  const [motionGroups, setMotionGroups] = useState<string[]>([]);
+  const [copiedPath, setCopiedPath] = useState<boolean>(false);
 
+  // Fetch Cubism 3/4+ model list from Vite middleware
   useEffect(() => {
-    mouthOpenRef.current = mouthOpen;
-  }, [mouthOpen]);
+    fetch("/api/catalog")
+      .then((r) => r.json())
+      .then((data: { items?: CatalogItem[] }) => {
+        const items = data.items ?? [];
+        setCatalog(items);
+        if (items.length > 0) {
+          setSelectedItem(items[0]);
+        }
+      })
+      .catch((err: unknown) => {
+        setErrorMsg(`Gagal memuat daftar katalog: ${err instanceof Error ? err.message : String(err)}`);
+      })
+      .finally(() => setCatalogLoading(false));
+  }, []);
 
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of catalog) {
+      counts.set(item.category, (counts.get(item.category) ?? 0) + 1);
+    }
+    return Array.from(counts.entries());
+  }, [catalog]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return catalog.filter((item) => {
+      if (selectedCategory !== "ALL" && item.category !== selectedCategory) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        item.relPath.toLowerCase().includes(q)
+      );
+    });
+  }, [catalog, selectedCategory, searchQuery]);
+
+  const selectedIndex = useMemo(() => {
+    if (!selectedItem) return -1;
+    return filteredItems.findIndex((i) => i.id === selectedItem.id);
+  }, [filteredItems, selectedItem]);
+
+  const fitCurrentModel = useCallback((factor: number) => {
+    const app = pixiAppRef.current;
+    const model = modelRef.current;
+    if (!app || !model) return;
+
+    const baseW = model.internalModel?.originalWidth || model.getLocalBounds().width || 1000;
+    const baseH = model.internalModel?.originalHeight || model.getLocalBounds().height || 1000;
+    const w = app.renderer.width / app.renderer.resolution;
+    const h = app.renderer.height / app.renderer.resolution;
+    const fit = Math.min((w * 0.85) / baseW, (h * 0.88) / baseH) * factor;
+
+    model.scale.set(fit);
+    model.anchor.set(0.5, 0.5);
+    model.x = w * 0.5;
+    model.y = h * 0.52;
+  }, []);
+
+  // Initialize persistent PIXI application once
   useEffect(() => {
-    const container = containerRef.current;
+    const container = stageRef.current;
     if (!container) return;
 
     if (typeof window.Live2DCubismCore === "undefined") {
-      setStatus("error");
+      setRenderStatus("error");
       setErrorMsg(
-        "Live2D Cubism Core (live2dcubismcore.min.js) belum ditemukan. Unduh Live2D Cubism SDK for Web resmi dari live2d.com lalu salin file live2dcubismcore.min.js ke apps/live2d-ai-companion/public/cubism/live2dcubismcore.min.js.",
+        "live2dcubismcore.min.js belum ditemukan di apps/live2d-ai-companion/public/cubism/.",
       );
       return;
     }
 
-    let disposed = false;
     window.PIXI = PIXI;
     ensureCubismCoreCompatibility();
 
@@ -73,19 +146,8 @@ export function App() {
       resizeTo: container,
     });
 
-    container.appendChild(app.view as HTMLCanvasElement);
-
-    const fitModel = (model: Live2DModel, factor: number) => {
-      const baseW = model.internalModel?.originalWidth || model.getLocalBounds().width || 1000;
-      const baseH = model.internalModel?.originalHeight || model.getLocalBounds().height || 1000;
-      const w = app.renderer.width / app.renderer.resolution;
-      const h = app.renderer.height / app.renderer.resolution;
-      const fit = Math.min((w * 0.85) / baseW, (h * 0.92) / baseH) * factor;
-      model.scale.set(fit);
-      model.anchor.set(0.5, 0.5);
-      model.x = w * 0.5;
-      model.y = h * 0.54;
-    };
+    pixiAppRef.current = app;
+    container.replaceChildren(app.view as HTMLCanvasElement);
 
     const onPointerMove = (ev: PointerEvent) => {
       const model = modelRef.current;
@@ -94,129 +156,240 @@ export function App() {
       model.focus(ev.clientX - rect.left, ev.clientY - rect.top);
     };
 
-    const onResize = () => {
-      if (modelRef.current) {
-        fitModel(modelRef.current, scaleMultiplier);
-      }
-    };
+    const onResize = () => fitCurrentModel(scaleMultiplier);
 
-    const onTick = () => {
-      const model = modelRef.current;
-      if (!model) return;
-      const coreModel = model.internalModel?.coreModel as
-        | { setParameterValueById?: (id: string, val: number) => void }
-        | undefined;
-      if (coreModel?.setParameterValueById && mouthOpenRef.current > 0) {
-        coreModel.setParameterValueById("ParamMouthOpenY", mouthOpenRef.current);
-      }
-    };
-
-    app.ticker.add(onTick);
-    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("resize", onResize);
 
-    Live2DModel.from(MODEL_URL, {
-      autoHitTest: false,
-      autoFocus: false,
-      ticker: app.ticker,
-    })
-      .then((model) => {
-        if (disposed) {
-          model.destroy();
-          return;
-        }
-        modelRef.current = model;
-        app.stage.addChild(model);
-        fitModel(model, 1.0);
-
-        const exprDefs = (
-          model.internalModel?.motionManager?.expressionManager?.definitions ??
-          (model.internalModel?.settings as { expressions?: Array<{ Name?: string; name?: string }> } | undefined)?.expressions ??
-          []
-        ) as Array<{ Name?: string; name?: string }>;
-        setExpressions(exprDefs.map((d) => d.Name ?? d.name ?? "").filter(Boolean));
-        setStatus("ready");
-      })
-      .catch((err: unknown) => {
-        if (disposed) return;
-        const msg = err instanceof Error ? err.message : String(err);
-        setStatus("error");
-        setErrorMsg(`Gagal memuat model dari ${MODEL_URL}: ${msg}`);
-      });
-
     return () => {
-      disposed = true;
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", onResize);
-      app.ticker.remove(onTick);
       if (modelRef.current) {
         modelRef.current.destroy({ children: true });
         modelRef.current = null;
       }
       app.destroy(true, { children: true });
+      pixiAppRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Load selected model into PIXI stage
   useEffect(() => {
-    const model = modelRef.current;
-    const container = containerRef.current;
-    if (!model || !container) return;
-    const bounds = model.getLocalBounds();
-    const baseW = bounds.width > 0 ? bounds.width : 1000;
-    const baseH = bounds.height > 0 ? bounds.height : 1000;
-    const fit = Math.min((container.clientWidth * 0.85) / baseW, (container.clientHeight * 0.92) / baseH) * scaleMultiplier;
-    model.scale.set(fit);
-    model.x = container.clientWidth * 0.5;
-    model.y = container.clientHeight * 0.54;
-  }, [scaleMultiplier]);
+    const app = pixiAppRef.current;
+    if (!selectedItem || !app) return;
 
-  const triggerExpression = (name?: string) => {
-    const model = modelRef.current;
-    if (!model) return;
-    if (name) {
-      void model.expression(name);
-    } else {
-      void model.expression();
+    const seq = ++loadSeqRef.current;
+    setRenderStatus("loading");
+    setErrorMsg(null);
+    setExpressions([]);
+    setMotionGroups([]);
+    setCopiedPath(false);
+
+    if (modelRef.current) {
+      app.stage.removeChild(modelRef.current);
+      modelRef.current.destroy({ children: true });
+      modelRef.current = null;
+    }
+
+    Live2DModel.from(selectedItem.url, {
+      autoHitTest: false,
+      autoFocus: false,
+      ticker: app.ticker,
+    })
+      .then((model) => {
+        if (seq !== loadSeqRef.current || !pixiAppRef.current) {
+          model.destroy({ children: true });
+          return;
+        }
+        modelRef.current = model;
+        app.stage.addChild(model);
+        fitCurrentModel(scaleMultiplier);
+
+        const exprDefs = (
+          model.internalModel?.motionManager?.expressionManager?.definitions ??
+          (
+            model.internalModel?.settings as
+              | { expressions?: Array<{ Name?: string; name?: string }> }
+              | undefined
+          )?.expressions ??
+          []
+        ) as Array<{ Name?: string; name?: string }>;
+
+        setExpressions(exprDefs.map((d) => d.Name ?? d.name ?? "").filter(Boolean));
+
+        const defs = model.internalModel?.motionManager?.definitions;
+        setMotionGroups(defs ? Object.keys(defs) : []);
+        setRenderStatus("ready");
+      })
+      .catch((err: unknown) => {
+        if (seq !== loadSeqRef.current) return;
+        setRenderStatus("error");
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedItem]);
+
+  useEffect(() => {
+    fitCurrentModel(scaleMultiplier);
+  }, [scaleMultiplier, fitCurrentModel]);
+
+  const stepModel = (delta: number) => {
+    if (filteredItems.length === 0) return;
+    const nextIdx =
+      selectedIndex < 0
+        ? 0
+        : (selectedIndex + delta + filteredItems.length) % filteredItems.length;
+    setSelectedItem(filteredItems[nextIdx]);
+  };
+
+  const copySelectedPath = async () => {
+    if (!selectedItem) return;
+    try {
+      await navigator.clipboard.writeText(selectedItem.absDir);
+      setCopiedPath(true);
+      window.setTimeout(() => setCopiedPath(false), 1800);
+    } catch {
+      // Clipboard blocked
     }
   };
 
   return (
-    <div className="proto-layout">
-      <div ref={containerRef} className={`proto-stage ${checkerBg ? "checker" : ""}`}>
-        {status === "loading" && (
+    <div className="catalog-layout">
+      {/* Left: Catalog Browser */}
+      <aside className="catalog-left">
+        <div className="catalog-head">
+          <h1>Live2D Cubism Catalog</h1>
+          <span className="catalog-count">
+            {catalogLoading ? "Memindai..." : `${filteredItems.length} / ${catalog.length} model`}
+          </span>
+        </div>
+
+        <div className="catalog-filters">
+          <select
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            aria-label="Filter kategori game"
+          >
+            <option value="ALL">Semua Kategori ({catalog.length})</option>
+            {categories.map(([cat, count]) => (
+              <option key={cat} value={cat}>
+                {cat} ({count})
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari nama karakter / ID..."
+          />
+
+          <div className="catalog-step-row">
+            <button
+              type="button"
+              className="proto-btn"
+              onClick={() => stepModel(-1)}
+              disabled={filteredItems.length === 0}
+            >
+              ◀ Prev
+            </button>
+            <span className="catalog-idx">
+              {selectedIndex >= 0 ? `${selectedIndex + 1} / ${filteredItems.length}` : "-"}
+            </span>
+            <button
+              type="button"
+              className="proto-btn"
+              onClick={() => stepModel(1)}
+              disabled={filteredItems.length === 0}
+            >
+              Next ▶
+            </button>
+          </div>
+        </div>
+
+        <div className="catalog-list">
+          {filteredItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`catalog-item ${selectedItem?.id === item.id ? "is-active" : ""}`}
+              onClick={() => setSelectedItem(item)}
+            >
+              <strong className="catalog-item-name">{item.name}</strong>
+              <span className="catalog-item-cat">{item.category}</span>
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      {/* Center: Live2D Cubism Stage */}
+      <main
+        ref={stageRef}
+        className={`proto-stage ${checkerBg ? "checker" : ""}`}
+        onWheel={(e) => {
+          const delta = e.deltaY < 0 ? 0.08 : -0.08;
+          setScaleMultiplier((s) => Math.max(0.35, Math.min(2.4, Number((s + delta).toFixed(2)))));
+        }}
+      >
+        {renderStatus === "loading" && (
           <div className="proto-overlay">
-            <div className="proto-alert" style={{ borderColor: "rgba(56,189,248,0.45)" }}>
-              Memuat model Live2D dari <code>{MODEL_URL}</code>...
+            <div className="proto-alert" style={{ borderColor: "#38bdf8" }}>
+              Memuat model <strong>{selectedItem?.name}</strong>...
             </div>
           </div>
         )}
 
-        {status === "error" && errorMsg && (
+        {renderStatus === "error" && (
           <div className="proto-overlay">
             <div className="proto-alert">
-              <strong>Live2D Render Prototype — Belum Siap</strong>
+              <strong>Model Gagal Dirender (Tidak Kompatibel / File Kurang)</strong>
               <p>{errorMsg}</p>
-              <p style={{ opacity: 0.8, marginBottom: 0 }}>
-                File model karakter sudah diekstrak ke{" "}
-                <code>apps/live2d-ai-companion/public/models/character/</code>.
-              </p>
+              <code style={{ wordBreak: "break-all" }}>{selectedItem?.relPath}</code>
             </div>
           </div>
         )}
-      </div>
+      </main>
 
+      {/* Right: Simple Model Inspector */}
       <aside className="proto-sidebar">
-        <div>
-          <span className="proto-badge">Source 1 • Quick Live2D Prototype</span>
-          <h1 style={{ marginTop: 8 }}>Live2D Renderer Test</h1>
+        <div className="proto-card">
+          <div className="info-status-row">
+            <span>Status Render</span>
+            <strong className={`status-pill is-${renderStatus}`}>
+              {renderStatus === "ready"
+                ? "BISA DIPAKAI ✓"
+                : renderStatus === "error"
+                  ? "ERROR ✗"
+                  : renderStatus.toUpperCase()}
+            </strong>
+          </div>
+          {selectedItem && (
+            <>
+              <div className="info-name">{selectedItem.name}</div>
+              <div className="info-cat">{selectedItem.category}</div>
+              <code className="info-path">{selectedItem.relPath}</code>
+              <button type="button" className="proto-btn" onClick={copySelectedPath}>
+                {copiedPath ? "Path Tersalin ✓" : "Copy Folder Path"}
+              </button>
+            </>
+          )}
         </div>
 
         <div className="proto-card">
           <label>
-            <span>Status</span>
-            <strong>{status.toUpperCase()}</strong>
+            <span>Skala / Zoom (scroll wheel)</span>
+            <span>{scaleMultiplier.toFixed(2)}x</span>
           </label>
+          <input
+            type="range"
+            min="0.35"
+            max="2.4"
+            step="0.05"
+            value={scaleMultiplier}
+            onChange={(e) => setScaleMultiplier(Number(e.target.value))}
+          />
           <label>
             <span>Background Checker</span>
             <input
@@ -229,45 +402,45 @@ export function App() {
 
         <div className="proto-card">
           <label>
-            <span>Scale</span>
-            <span>{scaleMultiplier.toFixed(2)}x</span>
+            <span>Ekspresi ({expressions.length})</span>
           </label>
-          <input
-            type="range"
-            min="0.5"
-            max="1.8"
-            step="0.05"
-            value={scaleMultiplier}
-            onChange={(e) => setScaleMultiplier(Number(e.target.value))}
-          />
-
-          <label>
-            <span>Test Mouth (ParamMouthOpenY)</span>
-            <span>{mouthOpen.toFixed(2)}</span>
-          </label>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={mouthOpen}
-            onChange={(e) => setMouthOpen(Number(e.target.value))}
-          />
+          <div className="proto-expr-grid">
+            {expressions.length === 0 ? (
+              <span style={{ fontSize: 12, color: "#94a3b8" }}>Tidak ada ekspresi terdaftar</span>
+            ) : (
+              expressions.map((exp) => (
+                <button
+                  key={exp}
+                  type="button"
+                  className="proto-btn"
+                  onClick={() => void modelRef.current?.expression(exp)}
+                >
+                  {exp}
+                </button>
+              ))
+            )}
+          </div>
         </div>
 
         <div className="proto-card">
           <label>
-            <span>Expressions ({expressions.length})</span>
+            <span>Motion Groups ({motionGroups.length})</span>
           </label>
           <div className="proto-expr-grid">
-            <button className="proto-btn" onClick={() => triggerExpression()}>
-              Random
-            </button>
-            {expressions.map((exp) => (
-              <button key={exp} className="proto-btn" onClick={() => triggerExpression(exp)}>
-                {exp}
-              </button>
-            ))}
+            {motionGroups.length === 0 ? (
+              <span style={{ fontSize: 12, color: "#94a3b8" }}>Tidak ada motion group</span>
+            ) : (
+              motionGroups.map((group) => (
+                <button
+                  key={group}
+                  type="button"
+                  className="proto-btn"
+                  onClick={() => void modelRef.current?.motion(group)}
+                >
+                  {group}
+                </button>
+              ))
+            )}
           </div>
         </div>
       </aside>
