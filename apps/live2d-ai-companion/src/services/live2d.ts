@@ -121,6 +121,7 @@ export class Live2DEngine {
   private app: PIXI.Application | null = null;
   private model: Live2DModel | null = null;
   private paramManager: Live2DParameterManager | null = null;
+  private resizeObserver: ResizeObserver | null = null;
   private readonly container: HTMLElement;
   private readonly idleController = new IdleMotionController();
   private readonly lipSyncDriver: LipSyncDriver;
@@ -192,6 +193,14 @@ export class Live2DEngine {
 
       window.addEventListener("resize", this.handleResizeBound);
       document.addEventListener("visibilitychange", this.handleVisibilityBound);
+
+      if (typeof ResizeObserver !== "undefined") {
+        this.resizeObserver = new ResizeObserver(() => {
+          this.app?.resize();
+          this.layoutModel();
+        });
+        this.resizeObserver.observe(this.container);
+      }
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
       this.callbacks.onError?.(
@@ -442,6 +451,8 @@ export class Live2DEngine {
     this.destroyed = true;
     window.removeEventListener("resize", this.handleResizeBound);
     document.removeEventListener("visibilitychange", this.handleVisibilityBound);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
 
     if (this.app) {
       this.app.ticker.remove(this.handleTickBound);

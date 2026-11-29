@@ -133,6 +133,10 @@ export function useLive2D({
     engineRef.current?.triggerExpressionByName(name);
   }, []);
 
+  const setPointerNormalized = useCallback((nx: number, ny: number) => {
+    engineRef.current?.setNormalizedPointer(nx, ny);
+  }, []);
+
   const reloadModel = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);
@@ -145,6 +149,7 @@ export function useLive2D({
     availableExpressions,
     triggerTap,
     triggerExpression,
+    setPointerNormalized,
     isPointInsideCharacter,
     reloadModel,
   };

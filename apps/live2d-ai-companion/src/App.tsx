@@ -3,7 +3,7 @@ import { FloatingToolbar } from "./components/FloatingToolbar";
 import { Live2DCanvas } from "./components/Live2DCanvas";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { useLive2D } from "./hooks/useLive2D";
-import { useWindowInteraction } from "./hooks/useWindowInteraction";
+import { isTauriRuntime, useWindowInteraction } from "./hooks/useWindowInteraction";
 import type { CompanionSettings } from "./types/character";
 import { DEFAULT_SETTINGS } from "./utils/constants";
 
@@ -20,8 +20,12 @@ export function App() {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  const inTauri = isTauriRuntime();
+
   const live2d = useLive2D({
-    scale: settings.characterScale,
+    // In Tauri desktop mode, the transparent window itself resizes with characterScale
+    // so the character fills the canvas without ever getting clipped at the edges.
+    scale: inTauri ? 1.0 : settings.characterScale,
     sensitivity: settings.interactionSensitivity,
     isSpeaking: false,
     mood: "neutral",
@@ -43,7 +47,10 @@ export function App() {
   const windowInteraction = useWindowInteraction({
     clickThrough: settings.clickThrough,
     alwaysOnTop: settings.alwaysOnTop,
+    settingsOpen,
+    characterScale: settings.characterScale,
     onClickThroughSync: handleClickThroughSync,
+    onGlobalCursorMove: live2d.setPointerNormalized,
     onCharacterClick: handleCharacterClick,
     isPointInsideCharacter: live2d.isPointInsideCharacter,
   });
@@ -79,9 +86,9 @@ export function App() {
         onExit={windowInteraction.exitApplication}
       />
 
-      {settings.clickThrough && (
+      {settings.clickThrough && !settingsOpen && (
         <div className="click-through-badge">
-          Click-Through Aktif • Klik ikon Tray untuk membuka kunci
+          Click-Through Aktif • Hover toolbar kanan atas untuk nonaktifkan
         </div>
       )}
 

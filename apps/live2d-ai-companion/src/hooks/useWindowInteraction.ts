@@ -3,14 +3,17 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { DRAG_THRESHOLD_PX } from "../utils/constants";
 
-function isTauriRuntime(): boolean {
+export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
 export interface UseWindowInteractionOptions {
   clickThrough: boolean;
   alwaysOnTop: boolean;
+  settingsOpen: boolean;
+  characterScale: number;
   onClickThroughSync: (enabled: boolean) => void;
+  onGlobalCursorMove?: (nx: number, ny: number) => void;
   onCharacterClick?: (localX: number, localY: number) => void;
   isPointInsideCharacter?: (localX: number, localY: number) => boolean;
 }
@@ -18,12 +21,16 @@ export interface UseWindowInteractionOptions {
 export function useWindowInteraction({
   clickThrough,
   alwaysOnTop,
+  settingsOpen,
+  characterScale,
   onClickThroughSync,
+  onGlobalCursorMove,
   onCharacterClick,
   isPointInsideCharacter,
 }: UseWindowInteractionOptions) {
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const draggingRef = useRef<boolean>(false);
+  const hasMountedScaleRef = useRef<boolean>(false);
 
   const setIgnoreCursor = useCallback(async (ignore: boolean) => {
     if (!isTauriRuntime()) return;
@@ -75,32 +82,59 @@ export function useWindowInteraction({
     void setIgnoreCursor(clickThrough);
   }, [clickThrough, setIgnoreCursor]);
 
+  // Keep native poller aware of Settings modal so controls are never locked out
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    void invoke("set_settings_open", { open: settingsOpen }).catch(() => {});
+  }, [settingsOpen]);
+
+  // Resize transparent window proportionally when user adjusts Character Scale
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    if (!hasMountedScaleRef.current) {
+      hasMountedScaleRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void invoke("set_window_scale", { scale: characterScale }).catch(() => {});
+    }, 35);
+    return () => window.clearTimeout(timer);
+  }, [characterScale]);
+
   // Sync always-on-top toggle to native Tauri command
   useEffect(() => {
     void setAlwaysOnTopNative(alwaysOnTop);
   }, [alwaysOnTop, setAlwaysOnTopNative]);
 
-  // Listen to System Tray unlock/toggle events emitted from Rust so UI never gets desynced
+  // Listen to System Tray unlock/toggle events emitted from Rust
   useEffect(() => {
     if (!isTauriRuntime()) return;
-    let unlisten: (() => void) | undefined;
+    let unlistenCt: (() => void) | undefined;
+    let unlistenCursor: (() => void) | undefined;
 
     listen<boolean>("click-through-changed", (event) => {
       onClickThroughSync(Boolean(event.payload));
     })
       .then((fn) => {
-        unlisten = fn;
+        unlistenCt = fn;
       })
-      .catch(() => {
-        // Ignore in non-Tauri preview
-      });
+      .catch(() => {});
+
+    listen<{ nx: number; ny: number }>("global-cursor-move", (event) => {
+      onGlobalCursorMove?.(event.payload.nx, event.payload.ny);
+    })
+      .then((fn) => {
+        unlistenCursor = fn;
+      })
+      .catch(() => {});
 
     return () => {
-      unlisten?.();
+      unlistenCt?.();
+      unlistenCursor?.();
     };
-  }, [onClickThroughSync]);
+  }, [onClickThroughSync, onGlobalCursorMove]);
 
-  // Ensure window is unlocked on unmount as an additional safety guard
+  // Ensure window is unlocked on unmount
   useEffect(() => {
     return () => {
       void setIgnoreCursor(false);

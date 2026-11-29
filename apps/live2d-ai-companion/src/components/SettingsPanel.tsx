@@ -121,7 +121,7 @@ export function SettingsPanel({
           <div className="settings-toggle-row">
             <div>
               <span>Click-Through Mode</span>
-              <small>Klik tembus ke desktop (buka kunci lewat System Tray)</small>
+              <small>Klik tembus ke desktop (hover toolbar kanan atas untuk nonaktifkan)</small>
             </div>
             <input
               type="checkbox"
