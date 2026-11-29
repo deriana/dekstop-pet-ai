@@ -1,25 +1,32 @@
 {
   "Version": 3,
   "FileReferences": {
-    "Moc": "面饼0.moc3",
+    "Moc": "魔女.moc3",
     "Textures": [
-      "面饼0.4096/texture_00.png",
-      "面饼0.4096/texture_01.png",
-      "面饼0.4096/texture_02.png",
-      "面饼0.4096/texture_03.png"
+      "魔女.8192/texture_00.png",
+      "魔女.8192/texture_01.png"
     ],
-    "Physics": "面饼0.physics3.json",
-    "DisplayInfo": "面饼0.cdi3.json",
+    "Physics": "魔女.physics3.json",
+    "DisplayInfo": "魔女.cdi3.json",
     "Expressions": [
-      { "Name": "CatFilter", "File": "猫咪滤镜.exp3.json" },
-      { "Name": "Glasses", "File": "眼镜.exp3.json" },
-      { "Name": "Apron", "File": "围裙.exp3.json" },
-      { "Name": "PhotoPose", "File": "拍照.exp3.json" },
-      { "Name": "HoldPen", "File": "拿笔.exp3.json" },
-      { "Name": "TapReact", "File": "点一下.exp3.json" },
-      { "Name": "BlankCat", "File": "呆猫.exp3.json" },
-      { "Name": "CatEyesShake", "File": "呆猫眼珠摇晃.exp3.json" }
-    ]
+      { "Name": "StarEyes", "File": "xx.exp3.json" },
+      { "Name": "HeartEyes", "File": "x.exp3.json" },
+      { "Name": "Angry", "File": "sq.exp3.json" },
+      { "Name": "Cry", "File": "ku.exp3.json" },
+      { "Name": "DarkFace", "File": "h.exp3.json" },
+      { "Name": "HatToggle", "File": "mz.exp3.json" },
+      { "Name": "GlassesToggle", "File": "yj.exp3.json" },
+      { "Name": "RibbonToggle", "File": "hdj.exp3.json" },
+      { "Name": "GhostToggle", "File": "cw.exp3.json" },
+      { "Name": "StaffSummon", "File": "fz.exp3.json" },
+      { "Name": "GamingPose", "File": "zs1.exp3.json" },
+      { "Name": "MicPose", "File": "zs2.exp3.json" }
+    ],
+    "Motions": {
+      "Idle": [
+        { "File": "Scene1.motion3.json" }
+      ]
+    }
   },
   "Groups": [
     {

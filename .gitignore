@@ -29,3 +29,4 @@ apps/*/public/cubism/live2dcubismcore.min.js
 apps/*/public/models/character/*.moc3
 apps/*/public/models/character/*.png
 apps/*/public/models/character/*.4096/
+apps/*/public/models/character/*.8192/
