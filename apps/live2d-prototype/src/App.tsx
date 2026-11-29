@@ -5,8 +5,30 @@ import { Live2DModel } from "pixi-live2d-display-lipsyncpatch/cubism4";
 declare global {
   interface Window {
     PIXI?: typeof PIXI;
-    Live2DCubismCore?: unknown;
+    Live2DCubismCore?: {
+      Model?: {
+        fromMoc?: (moc: unknown) => {
+          renderOrders?: Int32Array;
+          drawables?: { renderOrders?: Int32Array };
+        } | null;
+        __cubism6Patched?: boolean;
+      };
+    };
   }
+}
+
+function ensureCubismCoreCompatibility(): void {
+  const coreModelClass = window.Live2DCubismCore?.Model;
+  if (!coreModelClass?.fromMoc || coreModelClass.__cubism6Patched) return;
+  const originalFromMoc = coreModelClass.fromMoc.bind(coreModelClass);
+  coreModelClass.fromMoc = (moc: unknown) => {
+    const model = originalFromMoc(moc);
+    if (model?.drawables && !model.drawables.renderOrders && model.renderOrders) {
+      model.drawables.renderOrders = model.renderOrders;
+    }
+    return model;
+  };
+  coreModelClass.__cubism6Patched = true;
 }
 
 const MODEL_URL = "/models/character/character.model3.json";
@@ -41,6 +63,7 @@ export function App() {
 
     let disposed = false;
     window.PIXI = PIXI;
+    ensureCubismCoreCompatibility();
 
     const app = new PIXI.Application({
       backgroundAlpha: 0,
@@ -53,9 +76,8 @@ export function App() {
     container.appendChild(app.view as HTMLCanvasElement);
 
     const fitModel = (model: Live2DModel, factor: number) => {
-      const bounds = model.getLocalBounds();
-      const baseW = bounds.width > 0 ? bounds.width : model.width || 1000;
-      const baseH = bounds.height > 0 ? bounds.height : model.height || 1000;
+      const baseW = model.internalModel?.originalWidth || model.getLocalBounds().width || 1000;
+      const baseH = model.internalModel?.originalHeight || model.getLocalBounds().height || 1000;
       const w = app.renderer.width / app.renderer.resolution;
       const h = app.renderer.height / app.renderer.resolution;
       const fit = Math.min((w * 0.85) / baseW, (h * 0.92) / baseH) * factor;
@@ -93,7 +115,11 @@ export function App() {
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("resize", onResize);
 
-    Live2DModel.from(MODEL_URL, { autoInteract: false })
+    Live2DModel.from(MODEL_URL, {
+      autoHitTest: false,
+      autoFocus: false,
+      ticker: app.ticker,
+    })
       .then((model) => {
         if (disposed) {
           model.destroy();
@@ -127,7 +153,7 @@ export function App() {
         modelRef.current.destroy({ children: true });
         modelRef.current = null;
       }
-      app.destroy(true, { children: true, texture: true, baseTexture: true });
+      app.destroy(true, { children: true });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

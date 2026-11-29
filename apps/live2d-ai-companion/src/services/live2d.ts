@@ -20,8 +20,37 @@ import { EXPRESSION_MAP, MODEL_URL, TAP_REACTIONS } from "../utils/constants";
 declare global {
   interface Window {
     PIXI?: typeof PIXI;
-    Live2DCubismCore?: unknown;
+    Live2DCubismCore?: {
+      Model?: {
+        fromMoc?: (moc: unknown) => {
+          renderOrders?: Int32Array;
+          drawables?: { renderOrders?: Int32Array };
+        } | null;
+        __cubism6Patched?: boolean;
+      };
+    };
   }
+}
+
+/**
+ * Live2D Cubism SDK Core 6.x (shipped in CubismSdkForWeb-5-r.5+) moved `renderOrders`
+ * from `model.drawables.renderOrders` to `model.renderOrders` to support offscreen surfaces.
+ * This idempotent adapter aliases it back onto `model.drawables` so `pixi-live2d-display`
+ * renders cleanly with Cubism Core 4, 5, and 6.
+ */
+function ensureCubismCoreCompatibility(): void {
+  const coreModelClass = window.Live2DCubismCore?.Model;
+  if (!coreModelClass?.fromMoc || coreModelClass.__cubism6Patched) return;
+
+  const originalFromMoc = coreModelClass.fromMoc.bind(coreModelClass);
+  coreModelClass.fromMoc = (moc: unknown) => {
+    const model = originalFromMoc(moc);
+    if (model?.drawables && !model.drawables.renderOrders && model.renderOrders) {
+      model.drawables.renderOrders = model.renderOrders;
+    }
+    return model;
+  };
+  coreModelClass.__cubism6Patched = true;
 }
 
 interface CubismCoreModelLike {
@@ -141,6 +170,7 @@ export class Live2DEngine {
     try {
       // Required by pixi-live2d-display to attach ticker updates in PIXI v7
       window.PIXI = PIXI;
+      ensureCubismCoreCompatibility();
 
       this.app = new PIXI.Application({
         backgroundAlpha: 0,
@@ -148,7 +178,6 @@ export class Live2DEngine {
         autoDensity: true,
         resolution: Math.min(window.devicePixelRatio || 1, 2),
         resizeTo: this.container,
-        powerPreference: "low-power",
       });
 
       const canvas = this.app.view as HTMLCanvasElement;
@@ -174,7 +203,9 @@ export class Live2DEngine {
 
     try {
       const loadedModel = await Live2DModel.from(modelUrl, {
-        autoInteract: false,
+        autoHitTest: false,
+        autoFocus: false,
+        ticker: this.app.ticker,
       });
 
       if (this.destroyed || !this.app) {
@@ -330,20 +361,15 @@ export class Live2DEngine {
     const height =
       this.container.clientHeight || this.app.renderer.height / this.app.renderer.resolution;
 
-    const bounds = this.model.getLocalBounds();
-    const scale = computeAdaptiveScale(
-      bounds.width,
-      bounds.height,
-      width,
-      height,
-      this.userScale,
-    );
+    const internal = this.model.internalModel;
+    const baseW = internal?.originalWidth || this.model.getLocalBounds().width || 1000;
+    const baseH = internal?.originalHeight || this.model.getLocalBounds().height || 1000;
+    const scale = computeAdaptiveScale(baseW, baseH, width, height, this.userScale);
 
     this.model.scale.set(scale);
     this.model.anchor.set(0.5, 0.5);
-    // Horizontally centered, slightly downward so speech bubble sits cleanly above the head
     this.model.x = width * 0.5;
-    this.model.y = height * 0.56;
+    this.model.y = height * 0.54;
   }
 
   private handleVisibilityChange(): void {
@@ -422,12 +448,12 @@ export class Live2DEngine {
     }
 
     if (this.model) {
-      this.model.destroy({ children: true, texture: true, baseTexture: true });
+      this.model.destroy({ children: true });
       this.model = null;
     }
 
     if (this.app) {
-      this.app.destroy(true, { children: true, texture: true, baseTexture: true });
+      this.app.destroy(true, { children: true });
       this.app = null;
     }
 
