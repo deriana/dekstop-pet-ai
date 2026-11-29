@@ -40,6 +40,29 @@ function ensureCubismCoreCompatibility(): void {
   coreModelClass.__cubism6Patched = true;
 }
 
+function safeDestroyModel(model: Live2DModel | null, stage?: PIXI.Container): void {
+  if (!model) return;
+  try {
+    if (stage && model.parent === stage) {
+      stage.removeChild(model);
+    }
+    // Guard against CubismRenderer_WebGL.release() throwing when a model has no clipping masks
+    const renderer = (
+      model.internalModel as
+        | { renderer?: { _clippingManager?: { release?: () => void } } }
+        | undefined
+    )?.renderer;
+    if (renderer && !renderer._clippingManager) {
+      renderer._clippingManager = { release: () => {} };
+    }
+    if (!model.destroyed) {
+      model.destroy({ children: true });
+    }
+  } catch {
+    // Safely swallow cleanup errors from malformed third-party models
+  }
+}
+
 export function App() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const pixiAppRef = useRef<PIXI.Application | null>(null);
@@ -164,11 +187,14 @@ export function App() {
     return () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("resize", onResize);
-      if (modelRef.current) {
-        modelRef.current.destroy({ children: true });
-        modelRef.current = null;
+      const current = modelRef.current;
+      modelRef.current = null;
+      safeDestroyModel(current, app.stage);
+      try {
+        app.destroy(true, { children: true });
+      } catch {
+        // Ignore teardown errors
       }
-      app.destroy(true, { children: true });
       pixiAppRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -186,11 +212,9 @@ export function App() {
     setMotionGroups([]);
     setCopiedPath(false);
 
-    if (modelRef.current) {
-      app.stage.removeChild(modelRef.current);
-      modelRef.current.destroy({ children: true });
-      modelRef.current = null;
-    }
+    const prevModel = modelRef.current;
+    modelRef.current = null;
+    safeDestroyModel(prevModel, app.stage);
 
     Live2DModel.from(selectedItem.url, {
       autoHitTest: false,
@@ -199,7 +223,7 @@ export function App() {
     })
       .then((model) => {
         if (seq !== loadSeqRef.current || !pixiAppRef.current) {
-          model.destroy({ children: true });
+          safeDestroyModel(model);
           return;
         }
         modelRef.current = model;

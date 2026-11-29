@@ -459,13 +459,33 @@ export class Live2DEngine {
     }
 
     if (this.model) {
-      this.model.destroy({ children: true });
+      const m = this.model;
       this.model = null;
+      try {
+        const renderer = (
+          m.internalModel as
+            | { renderer?: { _clippingManager?: { release?: () => void } } }
+            | undefined
+        )?.renderer;
+        if (renderer && !renderer._clippingManager) {
+          renderer._clippingManager = { release: () => {} };
+        }
+        if (!m.destroyed) {
+          m.destroy({ children: true });
+        }
+      } catch {
+        // Safely ignore teardown errors on models without clipping masks
+      }
     }
 
     if (this.app) {
-      this.app.destroy(true, { children: true });
+      const app = this.app;
       this.app = null;
+      try {
+        app.destroy(true, { children: true });
+      } catch {
+        // Ignore teardown errors
+      }
     }
 
     this.paramManager = null;
