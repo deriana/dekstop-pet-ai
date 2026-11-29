@@ -10,9 +10,9 @@ export function isTauriRuntime(): boolean {
 export interface UseWindowInteractionOptions {
   clickThrough: boolean;
   alwaysOnTop: boolean;
-  settingsOpen: boolean;
   characterScale: number;
   onClickThroughSync: (enabled: boolean) => void;
+  onAlwaysOnTopSync?: (enabled: boolean) => void;
   onGlobalCursorMove?: (nx: number, ny: number) => void;
   onCharacterClick?: (localX: number, localY: number) => void;
   isPointInsideCharacter?: (localX: number, localY: number) => boolean;
@@ -21,9 +21,9 @@ export interface UseWindowInteractionOptions {
 export function useWindowInteraction({
   clickThrough,
   alwaysOnTop,
-  settingsOpen,
   characterScale,
   onClickThroughSync,
+  onAlwaysOnTopSync,
   onGlobalCursorMove,
   onCharacterClick,
   isPointInsideCharacter,
@@ -47,6 +47,15 @@ export function useWindowInteraction({
       await invoke("set_always_on_top", { alwaysOnTop: value });
     } catch (err) {
       console.error("[WindowInteraction] set_always_on_top failed:", err);
+    }
+  }, []);
+
+  const openDashboard = useCallback(async () => {
+    if (!isTauriRuntime()) return;
+    try {
+      await invoke("open_dashboard");
+    } catch (err) {
+      console.error("[WindowInteraction] open_dashboard failed:", err);
     }
   }, []);
 
@@ -77,18 +86,6 @@ export function useWindowInteraction({
     }
   }, []);
 
-  // Sync manual click-through toggle to native Tauri command
-  useEffect(() => {
-    void setIgnoreCursor(clickThrough);
-  }, [clickThrough, setIgnoreCursor]);
-
-  // Keep native poller aware of Settings modal so controls are never locked out
-  useEffect(() => {
-    if (!isTauriRuntime()) return;
-    void invoke("set_settings_open", { open: settingsOpen }).catch(() => {});
-  }, [settingsOpen]);
-
-  // Resize transparent window proportionally when user adjusts Character Scale
   useEffect(() => {
     if (!isTauriRuntime()) return;
     if (!hasMountedScaleRef.current) {
@@ -101,15 +98,10 @@ export function useWindowInteraction({
     return () => window.clearTimeout(timer);
   }, [characterScale]);
 
-  // Sync always-on-top toggle to native Tauri command
-  useEffect(() => {
-    void setAlwaysOnTopNative(alwaysOnTop);
-  }, [alwaysOnTop, setAlwaysOnTopNative]);
-
-  // Listen to System Tray unlock/toggle events emitted from Rust
   useEffect(() => {
     if (!isTauriRuntime()) return;
     let unlistenCt: (() => void) | undefined;
+    let unlistenTop: (() => void) | undefined;
     let unlistenCursor: (() => void) | undefined;
 
     listen<boolean>("click-through-changed", (event) => {
@@ -117,6 +109,14 @@ export function useWindowInteraction({
     })
       .then((fn) => {
         unlistenCt = fn;
+      })
+      .catch(() => {});
+
+    listen<boolean>("always-on-top-changed", (event) => {
+      onAlwaysOnTopSync?.(Boolean(event.payload));
+    })
+      .then((fn) => {
+        unlistenTop = fn;
       })
       .catch(() => {});
 
@@ -130,16 +130,15 @@ export function useWindowInteraction({
 
     return () => {
       unlistenCt?.();
+      unlistenTop?.();
       unlistenCursor?.();
     };
-  }, [onClickThroughSync, onGlobalCursorMove]);
+  }, [onClickThroughSync, onAlwaysOnTopSync, onGlobalCursorMove]);
 
-  // Ensure window is unlocked on unmount
+  // Keep native always-on-top aligned if changed locally
   useEffect(() => {
-    return () => {
-      void setIgnoreCursor(false);
-    };
-  }, [setIgnoreCursor]);
+    void setAlwaysOnTopNative(alwaysOnTop);
+  }, [alwaysOnTop, setAlwaysOnTopNative]);
 
   const handleCanvasPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -201,6 +200,7 @@ export function useWindowInteraction({
     isTauri: isTauriRuntime(),
     setIgnoreCursor,
     setAlwaysOnTop: setAlwaysOnTopNative,
+    openDashboard,
     startWindowDrag,
     minimizeWindow,
     exitApplication,

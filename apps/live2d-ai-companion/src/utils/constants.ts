@@ -69,3 +69,20 @@ export const OFFLINE_FALLBACK_REPLIES: readonly string[] = [
 
 export const GREETING_MESSAGE =
   "Halo! Aku companion desktop kamu~ Klik aku atau ketik pesan di bawah buat ngobrol ya!";
+
+export const MOCK_COMPANION_REPLIES: readonly string[] = [
+  "Kyaa!? Tunggu, jangan tiba-tiba nyapa begitu dong! Bikin kaget aja~",
+  "Hehe, aku selalu standby nemenin kamu di desktop kok! Lagi ngerjain apa nih?",
+  "Wah menarik banget~ (Mode Mock UI aktif, nanti kalau AI sudah dinyalakan aku bakal jawab lebih pintar lagi!)",
+  "Ehh? Mau ganti ekspresi atau ukuran aku? Buka aja Control Center ya!",
+  "Nyaa~ makasih udah ngajak aku ngobrol! Semangat ya hari ini~",
+];
+
+export const PET_EVENTS = {
+  SETTINGS_PATCH: "pet:settings-patch",
+  TRIGGER_EXPRESSION: "pet:trigger-expression",
+  MOCK_USER_SEND: "pet:mock-user-send",
+  MOCK_SPEAK: "pet:mock-speak",
+  STATE_SYNC: "pet:state-sync",
+  REQUEST_STATE: "pet:request-state",
+} as const;

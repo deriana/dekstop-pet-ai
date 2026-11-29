@@ -14,14 +14,31 @@
     "windows": [
       {
         "label": "main",
-        "title": "Live2D AI Companion",
-        "width": 480,
-        "height": 600,
+        "title": "Live2D Pet Overlay",
+        "url": "/?window=pet",
+        "width": 460,
+        "height": 580,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
         "shadow": false,
         "resizable": false,
+        "skipTaskbar": true,
+        "center": true
+      },
+      {
+        "label": "dashboard",
+        "title": "Live2D Companion — Control Center",
+        "url": "/?window=dashboard",
+        "width": 960,
+        "height": 640,
+        "minWidth": 780,
+        "minHeight": 520,
+        "transparent": false,
+        "decorations": true,
+        "alwaysOnTop": false,
+        "shadow": true,
+        "resizable": true,
         "skipTaskbar": false,
         "center": true
       }

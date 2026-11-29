@@ -10,15 +10,14 @@ use serde::Serialize;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Window,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WindowEvent,
 };
 
-const BASE_WINDOW_WIDTH: f64 = 480.0;
-const BASE_WINDOW_HEIGHT: f64 = 600.0;
+const BASE_WINDOW_WIDTH: f64 = 460.0;
+const BASE_WINDOW_HEIGHT: f64 = 580.0;
 
 struct SharedInteractionState {
     click_through: AtomicBool,
-    settings_open: AtomicBool,
     current_ignore: AtomicBool,
 }
 
@@ -28,104 +27,114 @@ struct GlobalCursorPayload {
     ny: f64,
 }
 
-/// Enables or disables Click-Through mode.
-/// Even when enabled, hovering over the top-right toolbar zone automatically
-/// restores pointer input so the user is never locked out of controls.
+/// Enables or disables Click-Through mode on the transparent pet overlay window (`main`).
+/// The Control Center (`dashboard`) is a separate window and System Tray is always active,
+/// so the user can never get locked out.
 #[tauri::command]
 fn set_ignore_cursor(
-    window: Window,
+    app: AppHandle,
     state: State<'_, Arc<SharedInteractionState>>,
     ignore: bool,
 ) -> Result<(), String> {
     state.click_through.store(ignore, Ordering::SeqCst);
-
-    // If settings panel is currently open, defer OS click-through until it closes
-    let effective_ignore = if state.settings_open.load(Ordering::SeqCst) {
-        false
-    } else {
-        ignore
-    };
-
-    window
-        .set_ignore_cursor_events(effective_ignore)
-        .map_err(|err| format!("Failed to update ignore cursor state: {err}"))?;
-    state
-        .current_ignore
-        .store(effective_ignore, Ordering::SeqCst);
-    let _ = window.emit("click-through-changed", ignore);
-    Ok(())
-}
-
-/// Informs the native hover poller whether the Settings modal is open so it never locks.
-#[tauri::command]
-fn set_settings_open(
-    window: Window,
-    state: State<'_, Arc<SharedInteractionState>>,
-    open: bool,
-) -> Result<(), String> {
-    state.settings_open.store(open, Ordering::SeqCst);
-    if open {
-        let _ = window.set_ignore_cursor_events(false);
-        state.current_ignore.store(false, Ordering::SeqCst);
+    if let Some(pet) = app.get_webview_window("main") {
+        pet.set_ignore_cursor_events(ignore)
+            .map_err(|err| format!("Failed to update ignore cursor state: {err}"))?;
+        state.current_ignore.store(ignore, Ordering::SeqCst);
     }
+    let _ = app.emit("click-through-changed", ignore);
     Ok(())
 }
 
-/// Dynamically resizes the transparent window proportionally to the character scale
-/// while keeping the window anchored around its current screen center so the model never clips.
+/// Dynamically resizes the transparent pet overlay window proportionally to character scale
+/// while keeping the character centered at the same screen coordinates.
 #[tauri::command]
-fn set_window_scale(window: Window, scale: f64) -> Result<(), String> {
-    let clamped = scale.clamp(0.5, 1.8);
+fn set_window_scale(app: AppHandle, scale: f64) -> Result<(), String> {
+    let Some(pet) = app.get_webview_window("main") else {
+        return Ok(());
+    };
+    let clamped = scale.clamp(0.55, 1.8);
     let target_w = (BASE_WINDOW_WIDTH * clamped).round();
     let target_h = (BASE_WINDOW_HEIGHT * clamped).round();
 
-    let scale_factor = window.scale_factor().unwrap_or(1.0);
-    let old_pos = window.outer_position().ok();
-    let old_size = window.outer_size().ok();
+    let scale_factor = pet.scale_factor().unwrap_or(1.0);
+    let old_pos = pet.outer_position().ok();
+    let old_size = pet.outer_size().ok();
 
-    window
-        .set_size(LogicalSize::new(target_w, target_h))
-        .map_err(|err| format!("Failed to resize companion window: {err}"))?;
+    pet.set_size(LogicalSize::new(target_w, target_h))
+        .map_err(|err| format!("Failed to resize pet window: {err}"))?;
 
     if let (Some(pos), Some(size)) = (old_pos, old_size) {
-        let old_logical_x = pos.x as f64 / scale_factor;
-        let old_logical_y = pos.y as f64 / scale_factor;
-        let old_logical_w = size.width as f64 / scale_factor;
-        let old_logical_h = size.height as f64 / scale_factor;
+        let old_lx = pos.x as f64 / scale_factor;
+        let old_ly = pos.y as f64 / scale_factor;
+        let old_lw = size.width as f64 / scale_factor;
+        let old_lh = size.height as f64 / scale_factor;
 
-        let new_x = old_logical_x + (old_logical_w - target_w) * 0.5;
-        let new_y = old_logical_y + (old_logical_h - target_h) * 0.5;
-        let _ = window.set_position(LogicalPosition::new(new_x.round(), new_y.round()));
+        let new_x = old_lx + (old_lw - target_w) * 0.5;
+        let new_y = old_ly + (old_lh - target_h) * 0.5;
+        let _ = pet.set_position(LogicalPosition::new(new_x.round(), new_y.round()));
     }
 
     Ok(())
 }
 
-/// Toggles window always-on-top state with explicit error handling.
+/// Toggles always-on-top on the transparent pet overlay window (`main`).
 #[tauri::command]
-fn set_always_on_top(window: Window, always_on_top: bool) -> Result<(), String> {
-    window
-        .set_always_on_top(always_on_top)
-        .map_err(|err| format!("Failed to update always-on-top state: {err}"))
+fn set_always_on_top(app: AppHandle, always_on_top: bool) -> Result<(), String> {
+    if let Some(pet) = app.get_webview_window("main") {
+        pet.set_always_on_top(always_on_top)
+            .map_err(|err| format!("Failed to update always-on-top state: {err}"))?;
+    }
+    let _ = app.emit("always-on-top-changed", always_on_top);
+    Ok(())
 }
 
-/// Starts native OS dragging for the companion window.
+/// Shows or hides the transparent pet overlay window (`main`).
 #[tauri::command]
-fn start_window_drag(window: Window) -> Result<(), String> {
-    window
-        .start_dragging()
-        .map_err(|err| format!("Failed to start window dragging: {err}"))
+fn set_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> {
+    if let Some(pet) = app.get_webview_window("main") {
+        if visible {
+            pet.show().map_err(|e| format!("Failed to show pet: {e}"))?;
+        } else {
+            pet.hide().map_err(|e| format!("Failed to hide pet: {e}"))?;
+        }
+    }
+    Ok(())
 }
 
-/// Minimizes the companion window so it can be restored from the taskbar or system tray.
+/// Opens and focuses the dedicated Control Center (`dashboard`) window.
 #[tauri::command]
-fn minimize_companion(window: Window) -> Result<(), String> {
-    window
-        .minimize()
-        .map_err(|err| format!("Failed to minimize window: {err}"))
+fn open_dashboard(app: AppHandle) -> Result<(), String> {
+    if let Some(dash) = app.get_webview_window("dashboard") {
+        let _ = dash.unminimize();
+        dash.show()
+            .map_err(|err| format!("Failed to show dashboard: {err}"))?;
+        let _ = dash.set_focus();
+    }
+    Ok(())
 }
 
-/// Gracefully exits the companion application.
+/// Starts native OS dragging for the transparent pet overlay window (`main`).
+#[tauri::command]
+fn start_window_drag(app: AppHandle) -> Result<(), String> {
+    if let Some(pet) = app.get_webview_window("main") {
+        pet.start_dragging()
+            .map_err(|err| format!("Failed to start window dragging: {err}"))?;
+    }
+    Ok(())
+}
+
+/// Minimizes or hides the pet overlay window.
+#[tauri::command]
+fn minimize_companion(app: AppHandle) -> Result<(), String> {
+    if let Some(pet) = app.get_webview_window("main") {
+        pet.hide()
+            .map_err(|err| format!("Failed to hide pet window: {err}"))?;
+    }
+    Ok(())
+}
+
+/// Gracefully exits the entire application.
 #[tauri::command]
 fn exit_companion(app: AppHandle) {
     app.exit(0);
@@ -135,22 +144,29 @@ fn exit_companion(app: AppHandle) {
 pub fn run() {
     let shared_state = Arc::new(SharedInteractionState {
         click_through: AtomicBool::new(false),
-        settings_open: AtomicBool::new(false),
         current_ignore: AtomicBool::new(false),
     });
 
     tauri::Builder::default()
         .manage(shared_state.clone())
+        .on_window_event(|window, event| {
+            // Closing the Control Center hides it to tray instead of killing the desktop pet
+            if window.label() == "dashboard" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .setup(move |app| {
-            // Ensure main window always starts interactive
-            if let Some(main_window) = app.get_webview_window("main") {
-                let _ = main_window.set_ignore_cursor_events(false);
+            if let Some(pet_window) = app.get_webview_window("main") {
+                let _ = pet_window.set_ignore_cursor_events(false);
 
-                // Lightweight 20Hz OS cursor monitor:
-                // 1) Keeps top-right toolbar hoverable even in Click-Through mode (never locked!)
-                // 2) Passes empty transparent margins through in normal mode
+                // Lightweight 20Hz OS cursor monitor on the pet overlay:
+                // 1) In normal mode, empty transparent corners pass clicks straight to desktop
+                // 2) In click-through mode, full pet overlay passes clicks through
                 // 3) Streams normalized global cursor position so Live2D eyes track across the whole desktop
-                let win_handle = main_window.clone();
+                let win_handle = pet_window.clone();
                 let poller_state = shared_state.clone();
                 thread::spawn(move || {
                     let mut last_cx = f64::NAN;
@@ -159,7 +175,7 @@ pub fn run() {
                     loop {
                         thread::sleep(Duration::from_millis(50));
 
-                        if win_handle.is_minimized().unwrap_or(false) {
+                        if !win_handle.is_visible().unwrap_or(true) {
                             continue;
                         }
 
@@ -177,27 +193,19 @@ pub fn run() {
                         let lx = (cursor.x - pos.x as f64) / sf;
                         let ly = (cursor.y - pos.y as f64) / sf;
 
-                        let settings_open = poller_state.settings_open.load(Ordering::SeqCst);
                         let click_through = poller_state.click_through.load(Ordering::SeqCst);
-
-                        // Top-right toolbar hover zone (generous hit padding so it is easy to reach)
-                        let in_toolbar =
-                            lx >= (lw - 185.0) && lx <= lw && ly >= 0.0 && ly <= 54.0;
-                        // Central character interaction zone
-                        let in_character = lx >= lw * 0.12
-                            && lx <= lw * 0.88
-                            && ly >= lh * 0.05
-                            && ly <= lh * 0.98;
                         let in_window = lx >= 0.0 && lx <= lw && ly >= 0.0 && ly <= lh;
 
-                        let should_ignore = if settings_open {
-                            false
-                        } else if click_through {
-                            // In click-through mode, everything passes through EXCEPT hovering the toolbar
-                            !in_toolbar
+                        // Interactive core: central character + compact bottom chat bar + subtle top controls
+                        let in_interactive_core = lx >= lw * 0.14
+                            && lx <= lw * 0.86
+                            && ly >= lh * 0.06
+                            && ly <= lh * 0.99;
+
+                        let should_ignore = if click_through {
+                            true
                         } else {
-                            // In normal mode, transparent outer corners pass clicks to desktop
-                            in_window && !in_toolbar && !in_character
+                            in_window && !in_interactive_core
                         };
 
                         if should_ignore != poller_state.current_ignore.load(Ordering::SeqCst) {
@@ -208,57 +216,71 @@ pub fn run() {
                             }
                         }
 
-                        // Emit normalized global cursor position when pointer moves
                         if (cursor.x - last_cx).abs() > 1.5 || (cursor.y - last_cy).abs() > 1.5 {
                             last_cx = cursor.x;
                             last_cy = cursor.y;
                             let nx = ((lx / lw) * 2.0 - 1.0).clamp(-1.0, 1.0);
                             let ny = ((ly / lh) * 2.0 - 1.0).clamp(-1.0, 1.0);
-                            let _ = win_handle.emit("global-cursor-move", GlobalCursorPayload { nx, ny });
+                            let _ = win_handle
+                                .emit("global-cursor-move", GlobalCursorPayload { nx, ny });
                         }
                     }
                 });
             }
 
-            // Build System Tray menu as an additional control shortcut
+            // System Tray menu for instant access to Control Center, Pet, Click-Through & Exit
+            let open_dash = MenuItem::with_id(
+                app,
+                "open_dashboard",
+                "Buka Control Center",
+                true,
+                None::<&str>,
+            )?;
             let toggle_ct = MenuItem::with_id(
                 app,
                 "toggle_click_through",
-                "Toggle Click-Through (Unlock)",
+                "Toggle Click-Through",
                 true,
                 None::<&str>,
             )?;
-            let show_item = MenuItem::with_id(
+            let toggle_pet = MenuItem::with_id(
                 app,
-                "show_companion",
-                "Show / Focus Companion",
+                "toggle_pet",
+                "Tampilkan / Sembunyikan Pet",
                 true,
                 None::<&str>,
             )?;
-            let quit_item = MenuItem::with_id(app, "quit", "Exit Companion", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&toggle_ct, &show_item, &quit_item])?;
+            let quit_item = MenuItem::with_id(app, "quit", "Keluar Aplikasi", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_dash, &toggle_ct, &toggle_pet, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
                 .tooltip("Live2D AI Companion")
                 .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open_dashboard" => {
+                        if let Some(dash) = app.get_webview_window("dashboard") {
+                            let _ = dash.unminimize();
+                            let _ = dash.show();
+                            let _ = dash.set_focus();
+                        }
+                    }
                     "toggle_click_through" => {
-                        if let Some(win) = app.get_webview_window("main") {
+                        if let Some(pet) = app.get_webview_window("main") {
                             let state = app.state::<Arc<SharedInteractionState>>();
                             let next = !state.click_through.load(Ordering::SeqCst);
                             state.click_through.store(next, Ordering::SeqCst);
-                            if !next {
-                                let _ = win.set_ignore_cursor_events(false);
-                                state.current_ignore.store(false, Ordering::SeqCst);
-                            }
-                            let _ = win.emit("click-through-changed", next);
+                            let _ = pet.set_ignore_cursor_events(next);
+                            state.current_ignore.store(next, Ordering::SeqCst);
+                            let _ = app.emit("click-through-changed", next);
                         }
                     }
-                    "show_companion" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.unminimize();
-                            let _ = win.show();
-                            let _ = win.set_focus();
+                    "toggle_pet" => {
+                        if let Some(pet) = app.get_webview_window("main") {
+                            if pet.is_visible().unwrap_or(true) {
+                                let _ = pet.hide();
+                            } else {
+                                let _ = pet.show();
+                            }
                         }
                     }
                     "quit" => {
@@ -276,9 +298,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_ignore_cursor,
-            set_settings_open,
             set_window_scale,
             set_always_on_top,
+            set_pet_visible,
+            open_dashboard,
             start_window_drag,
             minimize_companion,
             exit_companion
