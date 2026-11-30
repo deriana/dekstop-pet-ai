@@ -28,10 +28,32 @@ export interface ReactionSettings {
   customReminders: CustomReminderItem[];
 }
 
+export type PersonaTone =
+  | "playful"
+  | "cheerful"
+  | "tsundere"
+  | "calm"
+  | "professional"
+  | "kuudere";
+
+export type PersonaReplyLength = "short" | "medium" | "detailed";
+
+export interface PersonaPayload {
+  characterName: string;
+  tone: PersonaTone;
+  responseLanguage: "Indonesia" | "English" | "日本語" | "Auto";
+  replyLength: PersonaReplyLength;
+  temperature: number;
+  maxTokens: number;
+  greetingMessage: string;
+  exampleDialogue: string;
+}
+
 export interface CustomPersonaItem {
   id: string;
   name: string;
   prompt: string;
+  payload?: PersonaPayload;
 }
 
 export interface PetOverlaySettings extends CompanionSettings {
@@ -42,6 +64,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   aiProvider: string;
   apiKey: string;
   personaPreset: string;
+  personaPayload: PersonaPayload;
   customPersonas: CustomPersonaItem[];
   snapToTaskbar: boolean;
   petPosition: { x: number; y: number } | null;
@@ -110,6 +133,19 @@ export const DEFAULT_REACTION_SETTINGS: ReactionSettings = {
   customReminders: [],
 };
 
+export const DEFAULT_PERSONA_PAYLOAD: PersonaPayload = {
+  characterName: "Ruriru",
+  tone: "playful",
+  responseLanguage: "Indonesia",
+  replyLength: "short",
+  temperature: 0.75,
+  maxTokens: 256,
+  greetingMessage:
+    "Halo! Aku Ruriru, companion desktop kamu~ Ada yang bisa aku bantu hari ini?",
+  exampleDialogue:
+    "User: Lagi capek nih.\nRuriru: Ehh, istirahat bentar dong! Minum air dulu ya biar seger lagi~",
+};
+
 export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   ...DEFAULT_SETTINGS,
   showChatBar: true,
@@ -119,6 +155,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   aiProvider: "Ollama (Lokal)",
   apiKey: "",
   personaPreset: "Playful",
+  personaPayload: DEFAULT_PERSONA_PAYLOAD,
   customPersonas: [],
   snapToTaskbar: false,
   petPosition: null,
@@ -177,6 +214,62 @@ export function sanitizeCustomModels(raw: unknown): CharacterModelProfile[] {
   return valid;
 }
 
+const VALID_TONES: readonly PersonaTone[] = [
+  "playful",
+  "cheerful",
+  "tsundere",
+  "calm",
+  "professional",
+  "kuudere",
+];
+
+function sanitizePersonaPayload(raw: unknown): PersonaPayload {
+  if (!isRecord(raw)) return { ...DEFAULT_PERSONA_PAYLOAD };
+  const tone =
+    typeof raw.tone === "string" && VALID_TONES.includes(raw.tone as PersonaTone)
+      ? (raw.tone as PersonaTone)
+      : DEFAULT_PERSONA_PAYLOAD.tone;
+  const responseLanguage =
+    raw.responseLanguage === "Indonesia" ||
+    raw.responseLanguage === "English" ||
+    raw.responseLanguage === "日本語" ||
+    raw.responseLanguage === "Auto"
+      ? raw.responseLanguage
+      : DEFAULT_PERSONA_PAYLOAD.responseLanguage;
+  const replyLength: PersonaReplyLength =
+    raw.replyLength === "short" ||
+    raw.replyLength === "medium" ||
+    raw.replyLength === "detailed"
+      ? raw.replyLength
+      : DEFAULT_PERSONA_PAYLOAD.replyLength;
+
+  return {
+    characterName:
+      typeof raw.characterName === "string" && raw.characterName.trim()
+        ? raw.characterName.trim()
+        : DEFAULT_PERSONA_PAYLOAD.characterName,
+    tone,
+    responseLanguage,
+    replyLength,
+    temperature:
+      typeof raw.temperature === "number" && Number.isFinite(raw.temperature)
+        ? clamp(Number(raw.temperature.toFixed(2)), 0, 1.5)
+        : DEFAULT_PERSONA_PAYLOAD.temperature,
+    maxTokens:
+      typeof raw.maxTokens === "number" && Number.isFinite(raw.maxTokens)
+        ? clamp(Math.round(raw.maxTokens), 64, 2048)
+        : DEFAULT_PERSONA_PAYLOAD.maxTokens,
+    greetingMessage:
+      typeof raw.greetingMessage === "string"
+        ? raw.greetingMessage
+        : DEFAULT_PERSONA_PAYLOAD.greetingMessage,
+    exampleDialogue:
+      typeof raw.exampleDialogue === "string"
+        ? raw.exampleDialogue
+        : DEFAULT_PERSONA_PAYLOAD.exampleDialogue,
+  };
+}
+
 function sanitizeCustomPersonas(raw: unknown): CustomPersonaItem[] {
   if (!Array.isArray(raw)) return [];
   const items: CustomPersonaItem[] = [];
@@ -187,7 +280,12 @@ function sanitizeCustomPersonas(raw: unknown): CustomPersonaItem[] {
     const prompt =
       typeof item.prompt === "string" && item.prompt.trim() ? item.prompt.trim() : "";
     if (!id || !name || !prompt) continue;
-    items.push({ id, name, prompt });
+    items.push({
+      id,
+      name,
+      prompt,
+      ...(item.payload ? { payload: sanitizePersonaPayload(item.payload) } : {}),
+    });
   }
   return items;
 }
@@ -315,6 +413,7 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.personaPreset === "string" && raw.personaPreset.trim()
         ? raw.personaPreset
         : INITIAL_PET_SETTINGS.personaPreset,
+    personaPayload: sanitizePersonaPayload(raw.personaPayload),
     customPersonas: sanitizeCustomPersonas(raw.customPersonas),
     snapToTaskbar:
       typeof raw.snapToTaskbar === "boolean"

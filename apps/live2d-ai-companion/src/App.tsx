@@ -316,8 +316,10 @@ export function App() {
     if (!hydrated || live2d.loadState !== "ready" || startupGreetedRef.current) return;
     startupGreetedRef.current = true;
     if (settings.reactions.startupGreetingEnabled && settings.showSpeechBubble) {
+      const greetingText =
+        settings.personaPayload.greetingMessage.trim() || GREETING_MESSAGE;
       const timer = window.setTimeout(() => {
-        speakMock(GREETING_MESSAGE, "happy");
+        speakMock(greetingText, "happy");
       }, 650);
       return () => window.clearTimeout(timer);
     }
