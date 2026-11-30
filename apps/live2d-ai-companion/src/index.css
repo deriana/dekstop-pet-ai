@@ -82,10 +82,10 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   background: transparent !important;
 }
 
-/* Compact speech bubble floating cleanly ABOVE character's head */
+/* Compact speech bubble anchored just above character's hat, growing upward */
 .miri-speech-anchor {
   position: absolute;
-  top: 6px;
+  bottom: 83%;
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
