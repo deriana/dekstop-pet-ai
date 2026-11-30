@@ -36,6 +36,8 @@ export interface PetOverlaySettings extends CompanionSettings {
   aiProvider: string;
   apiKey: string;
   personaPreset: string;
+  snapToTaskbar: boolean;
+  petPosition: { x: number; y: number } | null;
   reactions: ReactionSettings;
 }
 
@@ -109,6 +111,8 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   aiProvider: "Ollama (Lokal)",
   apiKey: "",
   personaPreset: "Playful",
+  snapToTaskbar: false,
+  petPosition: null,
   reactions: DEFAULT_REACTION_SETTINGS,
 };
 
@@ -286,6 +290,18 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.personaPreset === "string" && raw.personaPreset.trim()
         ? raw.personaPreset
         : INITIAL_PET_SETTINGS.personaPreset,
+    snapToTaskbar:
+      typeof raw.snapToTaskbar === "boolean"
+        ? raw.snapToTaskbar
+        : INITIAL_PET_SETTINGS.snapToTaskbar,
+    petPosition:
+      isRecord(raw.petPosition) &&
+      typeof raw.petPosition.x === "number" &&
+      Number.isFinite(raw.petPosition.x) &&
+      typeof raw.petPosition.y === "number" &&
+      Number.isFinite(raw.petPosition.y)
+        ? { x: Math.round(raw.petPosition.x), y: Math.round(raw.petPosition.y) }
+        : null,
     reactions: sanitizeReactionSettings(raw.reactions),
   };
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { Live2DCanvas } from "./components/Live2DCanvas";
 import { useLive2D } from "./hooks/useLive2D";
@@ -18,6 +19,7 @@ import {
   PET_HEAD_REACTIONS,
 } from "./utils/constants";
 import { pushDevLog } from "./utils/devLog";
+import { getTranslations } from "./utils/i18n";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
   appendChatMessageSQLite,
@@ -53,6 +55,9 @@ export function App() {
   const [chatCollapsed, setChatCollapsed] = useState<boolean>(
     () => initialStateRef.current.chatCollapsed,
   );
+  const [language, setLanguage] = useState<string>(
+    () => initialStateRef.current.language,
+  );
   const [hydrated, setHydrated] = useState<boolean>(!isTauriRuntime());
   const restoredExpressionAppliedRef = useRef<boolean>(false);
 
@@ -67,6 +72,7 @@ export function App() {
       setCustomModels(state.customModels);
       setActiveExpression(state.activeExpression);
       setChatCollapsed(state.chatCollapsed);
+      setLanguage(state.language);
       setHydrated(true);
     });
     return () => {
@@ -87,6 +93,8 @@ export function App() {
   const hideTimerRef = useRef<number | null>(null);
   const speakTimerRef = useRef<number | null>(null);
   const startupGreetedRef = useRef<boolean>(false);
+  const initialPosAppliedRef = useRef<boolean>(false);
+  const posSaveTimerRef = useRef<number | null>(null);
   const lastDragReactionAtRef = useRef<number>(0);
   const inTauri = isTauriRuntime();
 
@@ -208,6 +216,26 @@ export function App() {
 
   const handleCharacterDragStart = useCallback(
     (direction: DragDirection) => {
+      if (inTauri) {
+        if (posSaveTimerRef.current !== null) {
+          window.clearTimeout(posSaveTimerRef.current);
+        }
+        posSaveTimerRef.current = window.setTimeout(async () => {
+          try {
+            const pos = settings.snapToTaskbar
+              ? await invoke<[number, number] | null>("snap_pet_to_taskbar")
+              : await invoke<[number, number] | null>("get_pet_position");
+            if (pos) {
+              const nextPos = { x: pos[0], y: pos[1] };
+              setSettings((prev) => ({ ...prev, petPosition: nextPos }));
+              void emit(PET_EVENTS.SETTINGS_PATCH, { petPosition: nextPos }).catch(() => {});
+            }
+          } catch {
+            // Ignore on Wayland/Linux
+          }
+        }, 950);
+      }
+
       if (!settings.reactions.dragReactionEnabled) return;
       const now = Date.now();
       if (now - lastDragReactionAtRef.current < 3200) return;
@@ -219,7 +247,13 @@ export function App() {
       }
       pushDevLog("system", "info", `Reaksi drag pet (${direction})`);
     },
-    [settings.reactions.dragReactionEnabled, settings.showSpeechBubble, speakMock],
+    [
+      inTauri,
+      settings.reactions.dragReactionEnabled,
+      settings.showSpeechBubble,
+      settings.snapToTaskbar,
+      speakMock,
+    ],
   );
 
   const handleCharacterHold = useCallback(() => {
@@ -255,6 +289,27 @@ export function App() {
     onCharacterPet: handleCharacterPet,
     isPointInsideCharacter: live2d.isPointInsideCharacter,
   });
+
+  // Restore saved pet position or snap to taskbar on boot (Windows/macOS)
+  useEffect(() => {
+    if (!hydrated || !inTauri || initialPosAppliedRef.current) return;
+    initialPosAppliedRef.current = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        if (settings.snapToTaskbar) {
+          await invoke("snap_pet_to_taskbar");
+        } else if (settings.petPosition) {
+          await invoke("set_pet_position", {
+            x: settings.petPosition.x,
+            y: settings.petPosition.y,
+          });
+        }
+      } catch {
+        // Ignore on Wayland/Hyprland
+      }
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, inTauri, settings.petPosition, settings.snapToTaskbar]);
 
   // Startup greeting once after SQLite hydration & model load
   useEffect(() => {
@@ -460,6 +515,12 @@ export function App() {
       }
     });
 
+    register<{ language?: string }>(PET_EVENTS.LANGUAGE_CHANGE, (payload) => {
+      if (payload?.language) {
+        setLanguage(payload.language);
+      }
+    });
+
     register<unknown>(PET_EVENTS.REQUEST_STATE, () => {
       publishStateRef.current();
     });
@@ -485,6 +546,8 @@ export function App() {
     handleSendMockMessage(mockInput);
     setMockInput("");
   };
+
+  const t = getTranslations(language);
 
   return (
     <main
@@ -530,7 +593,7 @@ export function App() {
                       setMood("neutral");
                     }}
                   >
-                    Oke!
+                    {t.petOverlay.reminderOk}
                   </button>
                 )}
               </div>
@@ -579,7 +642,7 @@ export function App() {
                     submitOverlayInput();
                   }
                 }}
-                placeholder="Tulis pesan ke karakter..."
+                placeholder={t.petOverlay.inputPlaceholder}
                 aria-label="Tulis pesan mock ke karakter"
               />
               <button

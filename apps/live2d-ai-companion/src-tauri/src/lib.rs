@@ -418,6 +418,109 @@ fn minimize_companion(app: AppHandle) -> Result<(), String> {
 
 /// Gracefully exits the entire application.
 #[tauri::command]
+fn get_pet_position(app: AppHandle) -> Option<(f64, f64)> {
+    #[cfg(not(target_os = "linux"))]
+    {
+        let pet = app.get_webview_window("main")?;
+        let scale = pet.scale_factor().unwrap_or(1.0);
+        let pos = pet.outer_position().ok()?;
+        return Some((
+            (pos.x as f64 / scale).round(),
+            (pos.y as f64 / scale).round(),
+        ));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app;
+        None
+    }
+}
+
+#[tauri::command]
+fn set_pet_position(app: AppHandle, x: f64, y: f64) -> Result<(), String> {
+    #[cfg(not(target_os = "linux"))]
+    {
+        let Some(pet) = app.get_webview_window("main") else {
+            return Ok(());
+        };
+        let scale = pet.scale_factor().unwrap_or(1.0);
+        let size = pet.outer_size().ok();
+        let monitor = pet
+            .current_monitor()
+            .ok()
+            .flatten()
+            .or_else(|| pet.primary_monitor().ok().flatten());
+
+        let (mut target_x, mut target_y) = (x, y);
+        if let (Some(mon), Some(win_size)) = (monitor, size) {
+            let work = mon.work_area();
+            let min_x = work.position.x as f64 / scale;
+            let min_y = work.position.y as f64 / scale;
+            let max_x = ((work.position.x + work.size.width as i32) as f64 - win_size.width as f64) / scale;
+            let max_y = ((work.position.y + work.size.height as i32) as f64 - win_size.height as f64) / scale;
+            if max_x >= min_x {
+                target_x = target_x.clamp(min_x, max_x);
+            }
+            if max_y >= min_y {
+                target_y = target_y.clamp(min_y, max_y);
+            }
+        }
+
+        pet.set_position(LogicalPosition::new(target_x.round(), target_y.round()))
+            .map_err(|e| format!("Gagal mengatur posisi pet: {e}"))?;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = (app, x, y);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn snap_pet_to_taskbar(app: AppHandle) -> Result<Option<(f64, f64)>, String> {
+    #[cfg(not(target_os = "linux"))]
+    {
+        let Some(pet) = app.get_webview_window("main") else {
+            return Ok(None);
+        };
+        let scale = pet.scale_factor().unwrap_or(1.0);
+        let Some(monitor) = pet
+            .current_monitor()
+            .ok()
+            .flatten()
+            .or_else(|| pet.primary_monitor().ok().flatten())
+        else {
+            return Ok(None);
+        };
+        let Ok(win_size) = pet.outer_size() else {
+            return Ok(None);
+        };
+        let work = monitor.work_area();
+        let min_x = work.position.x as f64 / scale;
+        let max_x = ((work.position.x + work.size.width as i32) as f64 - win_size.width as f64) / scale;
+        let cur_x = pet
+            .outer_position()
+            .map(|p| p.x as f64 / scale)
+            .unwrap_or(max_x);
+        let target_x = if max_x >= min_x {
+            cur_x.clamp(min_x, max_x).round()
+        } else {
+            cur_x.round()
+        };
+        let target_y = (((work.position.y + work.size.height as i32) as f64 - win_size.height as f64) / scale).round();
+
+        pet.set_position(LogicalPosition::new(target_x, target_y))
+            .map_err(|e| format!("Gagal snap pet ke taskbar: {e}"))?;
+        return Ok(Some((target_x, target_y)));
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app;
+        Ok(None)
+    }
+}
+
+#[tauri::command]
 fn exit_companion(app: AppHandle) {
     app.exit(0);
 }
@@ -613,6 +716,9 @@ pub fn run() {
             set_pet_visible,
             open_dashboard,
             start_window_drag,
+            get_pet_position,
+            set_pet_position,
+            snap_pet_to_taskbar,
             minimize_companion,
             exit_companion,
             models::import_model_zip,

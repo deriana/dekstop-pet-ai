@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
+import { HomeTab } from "./HomeTab";
 import { Live2DBlueprint } from "./Live2DBlueprint";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import {
@@ -30,6 +31,7 @@ import {
   type DevLogEntry,
   type DevLogLevel,
 } from "../utils/devLog";
+import { getTranslations } from "../utils/i18n";
 import {
   DEFAULT_MODEL_ID,
   getAllModels,
@@ -56,6 +58,7 @@ import {
 } from "../utils/storage";
 
 type SidebarTab =
+  | "home"
   | "library"
   | "animation"
   | "chat"
@@ -112,7 +115,7 @@ const INITIAL_MOCK_CHAT: MockLogMessage[] = [
 export function DashboardApp() {
   const inTauri = isTauriRuntime();
 
-  const [activeTab, setActiveTab] = useState<SidebarTab>("chat");
+  const [activeTab, setActiveTab] = useState<SidebarTab>("home");
   const [chatSubTab, setChatSubTab] = useState<ChatSubTab>("chat");
 
   const [initialPersisted] = useState(() => loadPersistedState());
@@ -567,7 +570,10 @@ export function DashboardApp() {
 
   useEffect(() => {
     savePersistedState({ language });
-  }, [language]);
+    if (inTauri) {
+      void emit(PET_EVENTS.LANGUAGE_CHANGE, { language }).catch(() => {});
+    }
+  }, [inTauri, language]);
 
   useEffect(() => {
     const unsubscribe = subscribeDevLogs(setDevLogs);
@@ -575,15 +581,18 @@ export function DashboardApp() {
     return unsubscribe;
   }, [inTauri]);
 
+  const t = getTranslations(language);
+
   const navItems: Array<{ id: SidebarTab; label: string; badge?: string }> = [
-    { id: "library", label: "Character Library" },
-    { id: "animation", label: "Animasi" },
-    { id: "chat", label: "Chat", badge: "Mock" },
-    { id: "voice", label: "Voice & Lip Sync", badge: "Mock" },
-    { id: "environment", label: "Environment", badge: "Mock" },
-    { id: "settings", label: "Settings" },
-    { id: "editor", label: "Live2D Editor" },
-    { id: "developer", label: "Developer" },
+    { id: "home", label: t.nav.home },
+    { id: "library", label: t.nav.library },
+    { id: "animation", label: t.nav.animation },
+    { id: "chat", label: t.nav.chat, badge: "Mock" },
+    { id: "voice", label: t.nav.voice, badge: "Mock" },
+    { id: "environment", label: t.nav.environment },
+    { id: "settings", label: t.nav.settings },
+    { id: "editor", label: t.nav.editor },
+    { id: "developer", label: t.nav.developer },
   ];
 
   return (
@@ -592,7 +601,7 @@ export function DashboardApp() {
       <header className="dash-topbar">
         <div className="dash-topbar-left">
           <label className="dash-inline-field">
-            <span>Karakter:</span>
+            <span>{t.topbar.characterLabel}</span>
             <select
               value={activeModel.id}
               onChange={(e) => switchModel(e.target.value)}
@@ -611,7 +620,7 @@ export function DashboardApp() {
               checked={petVisible}
               onChange={(e) => togglePetVisible(e.target.checked)}
             />
-            <span>Tampilkan karakter</span>
+            <span>{t.topbar.showCharacter}</span>
           </label>
 
           {!petVisible && (
@@ -620,7 +629,7 @@ export function DashboardApp() {
               className="dash-btn-reopen"
               onClick={() => togglePetVisible(true)}
             >
-              Munculkan Pet
+              {t.topbar.reopenCharacter}
             </button>
           )}
 
@@ -630,7 +639,7 @@ export function DashboardApp() {
               checked={settings.alwaysOnTop}
               onChange={(e) => patchPetSettings({ alwaysOnTop: e.target.checked })}
             />
-            <span>Selalu di atas jendela lain</span>
+            <span>{t.topbar.alwaysOnTop}</span>
           </label>
         </div>
 
@@ -670,9 +679,9 @@ export function DashboardApp() {
             <button
               type="button"
               className="dash-footer-btn"
-              onClick={() => showToast("Versi 0.1.0 — Prototype Monorepo (Live2D + Mock UI)")}
+              onClick={() => showToast("Versi 0.1.0 — Ruriru Companion (Live2D + SQLite)")}
             >
-              Pembaruan
+              {t.topbar.updates}
             </button>
             <div className="dash-fps-row">
               <i
@@ -696,6 +705,20 @@ export function DashboardApp() {
         {/* Main Workspace Panel */}
         <main className="dash-content">
           {toastMsg && <div className="dash-toast">{toastMsg}</div>}
+
+          {/* TAB 0: HOME / GUIDE / CREDITS */}
+          {activeTab === "home" && (
+            <HomeTab
+              t={t}
+              activeModelName={activeModel.name}
+              onGoLibrary={() => setActiveTab("library")}
+              onGoEditor={() => setActiveTab("editor")}
+              onGoReactions={() => {
+                setActiveTab("chat");
+                setChatSubTab("reactions");
+              }}
+            />
+          )}
 
           {/* TAB 1: CHARACTER LIBRARY */}
           {activeTab === "library" && (
@@ -1675,10 +1698,64 @@ export function DashboardApp() {
                   <label className="dash-switch-row">
                     <div>
                       <strong>Snap ke Taskbar Windows</strong>
-                      <small>Karakter otomatis berdiri tepat di atas taskbar</small>
+                      <small>
+                        Karakter otomatis berdiri tepat di atas taskbar (Windows/macOS; Wayland
+                        mengikuti compositor)
+                      </small>
                     </div>
-                    <input type="checkbox" defaultChecked />
+                    <input
+                      type="checkbox"
+                      checked={settings.snapToTaskbar}
+                      onChange={async (e) => {
+                        const enabled = e.target.checked;
+                        patchPetSettings({ snapToTaskbar: enabled });
+                        if (enabled && inTauri) {
+                          try {
+                            const pos = await invoke<[number, number] | null>("snap_pet_to_taskbar");
+                            if (pos) {
+                              patchPetSettings({ petPosition: { x: pos[0], y: pos[1] } });
+                              showToast("Pet di-snap tepat di atas taskbar");
+                            }
+                          } catch {
+                            // Ignore on Wayland
+                          }
+                        }
+                      }}
+                    />
                   </label>
+                  <div className="dash-table-row" style={{ marginTop: 8 }}>
+                    <span>
+                      Posisi Terakhir Pet:{" "}
+                      <code>
+                        {settings.petPosition
+                          ? `X=${settings.petPosition.x}, Y=${settings.petPosition.y}`
+                          : "Default (Tengah)"}
+                      </code>
+                    </span>
+                    <div className="dash-row-actions">
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        style={{ padding: "4px 10px", fontSize: 12 }}
+                        onClick={async () => {
+                          if (!inTauri) return;
+                          try {
+                            const pos = await invoke<[number, number] | null>("snap_pet_to_taskbar");
+                            if (pos) {
+                              patchPetSettings({ petPosition: { x: pos[0], y: pos[1] } });
+                              showToast(`Snap ke taskbar (${pos[0]}, ${pos[1]})`);
+                            } else {
+                              showToast("Posisi jendela dikontrol compositor di Linux/Wayland");
+                            }
+                          } catch {
+                            showToast("Gagal snap ke taskbar");
+                          }
+                        }}
+                      >
+                        Snap Sekarang
+                      </button>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="dash-control-group" style={{ marginTop: 12 }}>
