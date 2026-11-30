@@ -125,10 +125,14 @@ export function DashboardApp() {
     (next: boolean) => {
       setPetVisible(next);
       if (inTauri) {
-        void invoke("set_pet_visible", { visible: next }).catch(() => {});
+        void invoke("set_pet_visible", { visible: next })
+          .then(() => {
+            showToast(next ? "Karakter ditampilkan kembali" : "Karakter disembunyikan");
+          })
+          .catch(() => {});
       }
     },
-    [inTauri],
+    [inTauri, showToast],
   );
 
   const triggerExpression = useCallback(
@@ -182,6 +186,14 @@ export function DashboardApp() {
     listen<boolean>("always-on-top-changed", (e) => {
       setSettings((prev) => ({ ...prev, alwaysOnTop: Boolean(e.payload) }));
     }).then((fn) => unlisteners.push(fn));
+
+    listen<boolean>("pet-visibility-changed", (e) => {
+      setPetVisible(Boolean(e.payload));
+    }).then((fn) => unlisteners.push(fn));
+
+    void invoke<boolean>("is_pet_visible")
+      .then((visible) => setPetVisible(Boolean(visible)))
+      .catch(() => {});
 
     listen<{ userText: string; replyText: string }>(PET_EVENTS.MOCK_SPEAK, (e) => {
       if (e.payload?.userText && e.payload?.replyText) {
@@ -237,6 +249,16 @@ export function DashboardApp() {
             />
             <span>Tampilkan karakter</span>
           </label>
+
+          {!petVisible && (
+            <button
+              type="button"
+              className="dash-btn-reopen"
+              onClick={() => togglePetVisible(true)}
+            >
+              Munculkan Pet
+            </button>
+          )}
 
           <label className="dash-check">
             <input

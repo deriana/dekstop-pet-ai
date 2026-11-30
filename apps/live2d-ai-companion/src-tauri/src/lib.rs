@@ -10,7 +10,8 @@ use serde::Serialize;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewWindowBuilder,
+    WindowEvent,
 };
 
 const BASE_WINDOW_WIDTH: f64 = 260.0;
@@ -199,15 +200,44 @@ fn set_always_on_top(app: AppHandle, always_on_top: bool) -> Result<(), String> 
     Ok(())
 }
 
-/// Shows or hides the transparent pet overlay window (`main`).
+/// Returns the pet overlay window (`main`), recreating it from Tauri config if it was destroyed.
+fn ensure_pet_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
+    if let Some(pet) = app.get_webview_window("main") {
+        return Ok(pet);
+    }
+    let cfg = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == "main")
+        .cloned()
+        .ok_or_else(|| "Pet window configuration ('main') not found".to_string())?;
+    WebviewWindowBuilder::from_config(app, &cfg)
+        .map_err(|e| format!("Failed to prepare pet window builder: {e}"))?
+        .build()
+        .map_err(|e| format!("Failed to recreate pet window: {e}"))
+}
+
+/// Returns whether the pet overlay window (`main`) currently exists and is visible.
+#[tauri::command]
+fn is_pet_visible(app: AppHandle) -> bool {
+    app.get_webview_window("main")
+        .and_then(|pet| pet.is_visible().ok())
+        .unwrap_or(false)
+}
+
+/// Shows or hides the transparent pet overlay window (`main`), recreating it if closed.
 #[tauri::command]
 fn set_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> {
-    if let Some(pet) = app.get_webview_window("main") {
-        if visible {
-            pet.show().map_err(|e| format!("Failed to show pet: {e}"))?;
-        } else {
-            pet.hide().map_err(|e| format!("Failed to hide pet: {e}"))?;
-        }
+    if visible {
+        let pet = ensure_pet_window(&app)?;
+        let _ = pet.unminimize();
+        pet.show().map_err(|e| format!("Failed to show pet: {e}"))?;
+        let _ = app.emit("pet-visibility-changed", true);
+    } else if let Some(pet) = app.get_webview_window("main") {
+        pet.hide().map_err(|e| format!("Failed to hide pet: {e}"))?;
+        let _ = app.emit("pet-visibility-changed", false);
     }
     Ok(())
 }
@@ -240,6 +270,7 @@ fn minimize_companion(app: AppHandle) -> Result<(), String> {
     if let Some(pet) = app.get_webview_window("main") {
         pet.hide()
             .map_err(|err| format!("Failed to hide pet window: {err}"))?;
+        let _ = app.emit("pet-visibility-changed", false);
     }
     Ok(())
 }
@@ -260,11 +291,20 @@ pub fn run() {
     tauri::Builder::default()
         .manage(shared_state.clone())
         .on_window_event(|window, event| {
-            // Closing the Control Center hides it to tray instead of killing the desktop pet
-            if window.label() == "dashboard" {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let _ = window.hide();
+            // Closing either Control Center or Pet hides it instead of destroying the window,
+            // so the user can always bring the character back up from Dashboard or System Tray.
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                match window.label() {
+                    "dashboard" => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    "main" => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                        let _ = window.app_handle().emit("pet-visibility-changed", false);
+                    }
+                    _ => {}
                 }
             }
         })
@@ -384,12 +424,19 @@ pub fn run() {
                         }
                     }
                     "toggle_pet" => {
-                        if let Some(pet) = app.get_webview_window("main") {
-                            if pet.is_visible().unwrap_or(true) {
+                        let currently_visible = app
+                            .get_webview_window("main")
+                            .and_then(|p| p.is_visible().ok())
+                            .unwrap_or(false);
+                        if currently_visible {
+                            if let Some(pet) = app.get_webview_window("main") {
                                 let _ = pet.hide();
-                            } else {
-                                let _ = pet.show();
                             }
+                            let _ = app.emit("pet-visibility-changed", false);
+                        } else if let Ok(pet) = ensure_pet_window(app) {
+                            let _ = pet.unminimize();
+                            let _ = pet.show();
+                            let _ = app.emit("pet-visibility-changed", true);
                         }
                     }
                     "quit" => {
@@ -410,6 +457,7 @@ pub fn run() {
             set_hover_passthrough,
             set_window_scale,
             set_always_on_top,
+            is_pet_visible,
             set_pet_visible,
             open_dashboard,
             start_window_drag,

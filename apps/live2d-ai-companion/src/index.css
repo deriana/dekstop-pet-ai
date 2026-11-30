@@ -337,6 +337,24 @@ body.mode-dashboard #root {
   cursor: pointer;
 }
 
+.dash-btn-reopen {
+  appearance: none;
+  border: 1px solid rgba(91, 124, 250, 0.55);
+  background: #3b82f6;
+  color: #ffffff;
+  border-radius: 7px;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.dash-btn-reopen:hover {
+  background: #2563eb;
+}
+
 .dash-pill-badge {
   font-size: 11px;
   padding: 3px 9px;
