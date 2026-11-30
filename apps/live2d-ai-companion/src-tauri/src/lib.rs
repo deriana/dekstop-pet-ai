@@ -7,15 +7,16 @@ use std::{
     time::Duration,
 };
 use serde::Serialize;
+#[cfg(not(target_os = "linux"))]
+use tauri::LogicalPosition;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewWindowBuilder,
-    WindowEvent,
+    AppHandle, Emitter, LogicalSize, Manager, State, WebviewWindowBuilder, WindowEvent,
 };
 
-const BASE_WINDOW_WIDTH: f64 = 260.0;
-const BASE_WINDOW_HEIGHT: f64 = 450.0;
+const BASE_WINDOW_WIDTH: f64 = 265.0;
+const BASE_WINDOW_HEIGHT: f64 = 485.0;
 
 struct SharedInteractionState {
     click_through: AtomicBool,
@@ -193,8 +194,21 @@ fn hyprland_resize_pet_window(target_w: u32, target_h: u32) -> bool {
         return false;
     };
 
-    let cmd = format!("dispatch resizewindowpixel exact {target_w} {target_h},address:{addr}");
-    hyprland_ipc_request(&socket_path, &cmd).is_some()
+    // Hyprland 0.57+ (Lua IPC): hl.dsp.window.resize({ x, y, relative = false, window = "address:..." })
+    let lua_cmd = format!(
+        "dispatch hl.dsp.window.resize({{ x = {target_w}, y = {target_h}, relative = false, window = \"address:{addr}\" }})"
+    );
+    if let Some(resp) = hyprland_ipc_request(&socket_path, &lua_cmd) {
+        if resp.trim() == "ok" {
+            return true;
+        }
+    }
+
+    // Legacy Hyprland IPC fallback
+    let legacy_cmd = format!("dispatch resizewindowpixel exact {target_w} {target_h},address:{addr}");
+    hyprland_ipc_request(&socket_path, &legacy_cmd)
+        .map(|resp| resp.trim() == "ok")
+        .unwrap_or(false)
 }
 
 /// Locks WebView zoom level to 1.0 (disables native WebKitGTK pinch-to-zoom & zoom hotkeys).
@@ -226,7 +240,7 @@ fn set_window_scale(
     let Some(pet) = app.get_webview_window("main") else {
         return Ok(());
     };
-    let clamped = scale.clamp(0.55, 1.8);
+    let clamped = scale.clamp(0.55, 2.0);
     let target_w = (BASE_WINDOW_WIDTH * clamped).round();
     let target_h = (BASE_WINDOW_HEIGHT * clamped).round();
 
@@ -239,12 +253,8 @@ fn set_window_scale(
 
     let _ = pet.set_size(LogicalSize::new(target_w, target_h));
 
-    #[cfg(target_os = "linux")]
-    let resized_via_hyprland = hyprland_resize_pet_window(target_w as u32, target_h as u32);
     #[cfg(not(target_os = "linux"))]
-    let resized_via_hyprland = false;
-
-    if !resized_via_hyprland {
+    {
         if let (Some(pos), Some(size)) = (old_pos, old_size) {
             let old_lx = pos.x as f64 / scale_factor;
             let old_ly = pos.y as f64 / scale_factor;
@@ -257,11 +267,25 @@ fn set_window_scale(
         }
     }
 
-    // Re-lock mouse edge-resizing shortly after the latest scale adjustment settles
+    // On Hyprland Wayland, wait briefly for GTK to release min/max size hints from
+    // `set_resizable(true)`, then dispatch exact resize and re-lock `resizable(false)`.
     let pet_clone = pet.clone();
     let state_clone = state.inner().clone();
+    let tw_u32 = target_w as u32;
+    let th_u32 = target_h as u32;
     thread::spawn(move || {
-        thread::sleep(Duration::from_millis(180));
+        #[cfg(target_os = "linux")]
+        {
+            let _ = (old_pos, old_size, scale_factor);
+            thread::sleep(Duration::from_millis(30));
+            if state_clone.resize_seq.load(Ordering::SeqCst) == seq {
+                let _ = hyprland_resize_pet_window(tw_u32, th_u32);
+            }
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = (tw_u32, th_u32);
+
+        thread::sleep(Duration::from_millis(200));
         if state_clone.resize_seq.load(Ordering::SeqCst) == seq {
             let _ = pet_clone.set_resizable(false);
         }

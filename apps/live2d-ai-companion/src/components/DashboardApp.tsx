@@ -352,7 +352,7 @@ export function DashboardApp() {
                     <input
                       type="range"
                       min="0.55"
-                      max="1.8"
+                      max="2.0"
                       step="0.05"
                       value={settings.characterScale}
                       onChange={(e) =>

@@ -272,7 +272,7 @@ export class Live2DEngine {
   }
 
   setScale(scale: number): void {
-    this.userScale = clamp(scale, 0.5, 1.8);
+    this.userScale = clamp(scale, 0.5, 2.0);
     this.layoutModel();
   }
 
@@ -409,7 +409,7 @@ export class Live2DEngine {
     this.model.scale.set(scale);
     this.model.anchor.set(0.5, 0.5);
     this.model.x = width * 0.5;
-    this.model.y = height * 0.45;
+    this.model.y = height * 0.53;
   }
 
   private handleVisibilityChange(): void {
