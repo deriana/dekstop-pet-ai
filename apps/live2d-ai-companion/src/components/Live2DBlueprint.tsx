@@ -48,7 +48,7 @@ export function Live2DBlueprint({
     isSpeaking: false,
     mood: "neutral",
     autoExpression: false,
-    targetFps: 60,
+    targetFps: 30,
   });
 
   // Sync active expression / attribute onto the editor preview model

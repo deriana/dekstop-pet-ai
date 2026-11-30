@@ -391,7 +391,22 @@ fn open_dashboard(app: AppHandle) -> Result<(), String> {
         dash.show()
             .map_err(|err| format!("Failed to show dashboard: {err}"))?;
         let _ = dash.set_focus();
+        return Ok(());
     }
+
+    WebviewWindowBuilder::new(
+        &app,
+        "dashboard",
+        tauri::WebviewUrl::App("/?window=dashboard".into()),
+    )
+    .title("Ruriru Companion — Control Center")
+    .inner_size(960.0, 640.0)
+    .min_inner_size(780.0, 520.0)
+    .resizable(true)
+    .center()
+    .build()
+    .map_err(|err| format!("Failed to recreate dashboard: {err}"))?;
+
     Ok(())
 }
 
@@ -537,20 +552,13 @@ pub fn run() {
         .register_uri_scheme_protocol("ruriru-model", models::handle_model_protocol)
         .manage(shared_state.clone())
         .on_window_event(|window, event| {
-            // Closing either Control Center or Pet hides it instead of destroying the window,
-            // so the user can always bring the character back up from Dashboard or System Tray.
+            // Closing Pet hides it so it can be restored from Dashboard or System Tray;
+            // closing Control Center destroys its WebView process to free ~80-150 MB RAM.
             if let WindowEvent::CloseRequested { api, .. } = event {
-                match window.label() {
-                    "dashboard" => {
-                        api.prevent_close();
-                        let _ = window.hide();
-                    }
-                    "main" => {
-                        api.prevent_close();
-                        let _ = window.hide();
-                        let _ = window.app_handle().emit("pet-visibility-changed", false);
-                    }
-                    _ => {}
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    let _ = window.app_handle().emit("pet-visibility-changed", false);
                 }
             }
         })

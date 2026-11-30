@@ -286,7 +286,8 @@ export class Live2DEngine {
         backgroundAlpha: 0,
         antialias: true,
         autoDensity: true,
-        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        powerPreference: "low-power",
+        resolution: Math.min(window.devicePixelRatio || 1, 1.5),
         resizeTo: this.container,
       });
 
