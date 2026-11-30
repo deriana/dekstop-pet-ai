@@ -1,3 +1,5 @@
+mod models;
+
 use std::{
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -427,6 +429,7 @@ pub fn run() {
     });
 
     tauri::Builder::default()
+        .register_uri_scheme_protocol("ruriru-model", models::handle_model_protocol)
         .manage(shared_state.clone())
         .on_window_event(|window, event| {
             // Closing either Control Center or Pet hides it instead of destroying the window,
@@ -605,7 +608,10 @@ pub fn run() {
             open_dashboard,
             start_window_drag,
             minimize_companion,
-            exit_companion
+            exit_companion,
+            models::import_model_zip,
+            models::import_model_folder,
+            models::delete_custom_model
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ruriru Companion");

@@ -11,7 +11,6 @@ import {
   PET_EVENTS,
 } from "../utils/constants";
 import {
-  createCustomModelProfile,
   DEFAULT_MODEL_ID,
   getAllModels,
   resolveActiveModel,
@@ -103,10 +102,8 @@ export function DashboardApp() {
     () => initialPersisted.activeExpression,
   );
 
-  // Add Custom Model inline form
-  const [showAddModel, setShowAddModel] = useState<boolean>(false);
-  const [newModelName, setNewModelName] = useState<string>("");
-  const [newModelUrl, setNewModelUrl] = useState<string>("");
+  // Upload state for custom Live2D ZIP / folder imports
+  const [isImportingModel, setIsImportingModel] = useState<boolean>(false);
 
   const allModels = getAllModels(customModels);
   const activeModel = resolveActiveModel(allModels, selectedModelId);
@@ -202,21 +199,53 @@ export function DashboardApp() {
     [customModels, inTauri, showToast],
   );
 
-  const handleAddCustomModel = useCallback(() => {
-    const profile = createCustomModelProfile(newModelName, newModelUrl);
-    if (!profile) {
-      showToast("Isi nama karakter dan path/URL .model3.json terlebih dahulu");
-      return;
-    }
-    const nextCustom = [...customModels, profile];
-    setNewModelName("");
-    setNewModelUrl("");
-    setShowAddModel(false);
-    switchModel(profile.id, nextCustom);
-  }, [customModels, newModelName, newModelUrl, showToast, switchModel]);
+  const handleImportModel = useCallback(
+    async (mode: "zip" | "folder") => {
+      if (!inTauri) {
+        showToast("Upload model hanya tersedia saat dijalankan di aplikasi Tauri (pnpm dev:tauri)");
+        return;
+      }
+      if (isImportingModel) return;
+      setIsImportingModel(true);
+      try {
+        const command = mode === "zip" ? "import_model_zip" : "import_model_folder";
+        const imported = await invoke<{
+          id: string;
+          name: string;
+          subtitle: string;
+          modelUrl: string;
+          format: string;
+        } | null>(command);
+
+        if (!imported) {
+          return; // User cancelled picker
+        }
+
+        const profile: CharacterModelProfile = {
+          id: imported.id,
+          name: imported.name,
+          subtitle: imported.subtitle,
+          modelUrl: imported.modelUrl,
+          format: imported.format,
+          source: "custom",
+        };
+        const nextCustom = [...customModels, profile];
+        switchModel(profile.id, nextCustom);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast(`Gagal upload model: ${msg}`);
+      } finally {
+        setIsImportingModel(false);
+      }
+    },
+    [customModels, inTauri, isImportingModel, showToast, switchModel],
+  );
 
   const handleRemoveCustomModel = useCallback(
     (modelId: string) => {
+      if (inTauri) {
+        void invoke("delete_custom_model", { modelId }).catch(() => {});
+      }
       const nextCustom = customModels.filter((m) => m.id !== modelId);
       const nextSelected =
         selectedModelId === modelId ? DEFAULT_MODEL_ID : selectedModelId;
@@ -231,7 +260,7 @@ export function DashboardApp() {
             customModels: nextCustom,
           }).catch(() => {});
         }
-        showToast("Model custom dihapus");
+        showToast("Model custom & file lokalnya dihapus");
       }
     },
     [customModels, inTauri, selectedModelId, showToast, switchModel],
@@ -480,61 +509,25 @@ export function DashboardApp() {
             <section className="dash-section">
               <div className="dash-section-head">
                 <h1>Character Library</h1>
-                <button
-                  type="button"
-                  className="dash-btn-primary"
-                  onClick={() => setShowAddModel((v) => !v)}
-                >
-                  {showAddModel ? "Tutup Form" : "+ Tambah Model Custom"}
-                </button>
-              </div>
-
-              {showAddModel && (
-                <div className="dash-card">
-                  <h3>Tambah Slot Model Live2D</h3>
-                  <p className="dash-muted">
-                    Taruh folder model Cubism 3/4/5 di <code>public/models/&lt;folder&gt;/</code>{" "}
-                    lalu masukkan path <code>.model3.json</code>-nya di sini (struktur ini juga
-                    siap untuk upload <code>.zip</code> nanti).
-                  </p>
-                  <div className="dash-form-stack">
-                    <label className="dash-field">
-                      <span>Nama Karakter</span>
-                      <input
-                        type="text"
-                        value={newModelName}
-                        onChange={(e) => setNewModelName(e.target.value)}
-                        placeholder="Contoh: Kamiyahakuko / Azur Lane Belfast"
-                      />
-                    </label>
-                    <label className="dash-field">
-                      <span>Path / URL Manifest (.model3.json)</span>
-                      <input
-                        type="text"
-                        value={newModelUrl}
-                        onChange={(e) => setNewModelUrl(e.target.value)}
-                        placeholder="/models/nama-folder/character.model3.json"
-                      />
-                    </label>
-                    <div style={{ display: "flex", gap: 8 }}>
-                      <button
-                        type="button"
-                        className="dash-btn-primary"
-                        onClick={handleAddCustomModel}
-                      >
-                        Simpan & Aktifkan
-                      </button>
-                      <button
-                        type="button"
-                        className="dash-btn-secondary"
-                        onClick={() => setShowAddModel(false)}
-                      >
-                        Batal
-                      </button>
-                    </div>
-                  </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="dash-btn-primary"
+                    disabled={isImportingModel}
+                    onClick={() => void handleImportModel("zip")}
+                  >
+                    {isImportingModel ? "Mengimpor..." : "+ Upload Model (.zip)"}
+                  </button>
+                  <button
+                    type="button"
+                    className="dash-btn-secondary"
+                    disabled={isImportingModel}
+                    onClick={() => void handleImportModel("folder")}
+                  >
+                    + Upload Folder
+                  </button>
                 </div>
-              )}
+              </div>
 
               <div className="dash-card is-selected">
                 <div className="dash-card-top">
@@ -882,12 +875,12 @@ export function DashboardApp() {
                   </div>
                   <div className="dash-control-group" style={{ marginTop: 12 }}>
                     <div className="dash-range-head">
-                      <span>Opasitas Floating Chat Bar</span>
+                      <span>Opasitas Floating Bar &amp; Speech Bubble</span>
                       <strong>{Math.round(settings.uiOpacity * 100)}%</strong>
                     </div>
                     <input
                       type="range"
-                      min="0.35"
+                      min="0.15"
                       max="1"
                       step="0.05"
                       value={settings.uiOpacity}

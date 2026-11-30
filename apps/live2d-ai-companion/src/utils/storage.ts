@@ -93,7 +93,7 @@ function sanitizeSettings(raw: unknown): PetOverlaySettings {
         : INITIAL_PET_SETTINGS.characterScale,
     uiOpacity:
       typeof raw.uiOpacity === "number" && Number.isFinite(raw.uiOpacity)
-        ? clamp(raw.uiOpacity, 0.35, 1.0)
+        ? clamp(raw.uiOpacity, 0.15, 1.0)
         : INITIAL_PET_SETTINGS.uiOpacity,
     clickThrough:
       typeof raw.clickThrough === "boolean"

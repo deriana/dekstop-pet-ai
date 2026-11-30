@@ -203,64 +203,86 @@ export function App() {
     publishState();
   }, [publishState]);
 
-  // Listen to Control Center (`dashboard`) commands via Tauri events
+  const publishStateRef = useRef(publishState);
+  publishStateRef.current = publishState;
+  const live2dRef = useRef(live2d);
+  live2dRef.current = live2d;
+  const speakMockRef = useRef(speakMock);
+  speakMockRef.current = speakMock;
+
+  // Register Control Center (`dashboard`) Tauri event listeners ONCE so rapid slider updates never drop events
   useEffect(() => {
     if (!inTauri) return;
+    let disposed = false;
     const unlisteners: Array<() => void> = [];
 
-    listen<Partial<PetOverlaySettings>>(PET_EVENTS.SETTINGS_PATCH, (e) => {
-      setSettings((prev) => ({ ...prev, ...e.payload }));
-    }).then((fn) => unlisteners.push(fn));
-
-    listen<{ modelId: string; customModels?: CharacterModelProfile[] }>(
-      PET_EVENTS.SWITCH_MODEL,
-      (e) => {
-        if (Array.isArray(e.payload?.customModels)) {
-          setCustomModels(e.payload.customModels);
+    const register = <T,>(
+      eventName: string,
+      handler: (payload: T) => void,
+    ) => {
+      listen<T>(eventName, (e) => handler(e.payload)).then((fn) => {
+        if (disposed) {
+          fn();
+        } else {
+          unlisteners.push(fn);
         }
-        if (e.payload?.modelId) {
+      });
+    };
+
+    register<Partial<PetOverlaySettings>>(PET_EVENTS.SETTINGS_PATCH, (payload) => {
+      setSettings((prev) => ({ ...prev, ...payload }));
+    });
+
+    register<{ modelId: string; customModels?: CharacterModelProfile[] }>(
+      PET_EVENTS.SWITCH_MODEL,
+      (payload) => {
+        if (Array.isArray(payload?.customModels)) {
+          setCustomModels(payload.customModels);
+        }
+        if (payload?.modelId) {
           setSelectedModelId((prev) => {
-            if (prev !== e.payload.modelId) {
+            if (prev !== payload.modelId) {
               setActiveExpression(null);
             }
-            return e.payload.modelId;
+            return payload.modelId;
           });
         }
       },
-    ).then((fn) => unlisteners.push(fn));
+    );
 
-    listen<{ name: string }>(PET_EVENTS.TRIGGER_EXPRESSION, (e) => {
-      if (e.payload?.name) {
-        setActiveExpression(e.payload.name);
-        live2d.triggerExpression(e.payload.name);
+    register<{ name: string }>(PET_EVENTS.TRIGGER_EXPRESSION, (payload) => {
+      if (payload?.name) {
+        setActiveExpression(payload.name);
+        live2dRef.current.triggerExpression(payload.name);
       }
-    }).then((fn) => unlisteners.push(fn));
+    });
 
-    listen(PET_EVENTS.RESET_EXPRESSION, () => {
+    register<unknown>(PET_EVENTS.RESET_EXPRESSION, () => {
       setActiveExpression(null);
-      live2d.resetExpression();
-    }).then((fn) => unlisteners.push(fn));
+      live2dRef.current.resetExpression();
+    });
 
-    listen<{ group: string; index?: number }>(PET_EVENTS.TRIGGER_MOTION, (e) => {
-      if (e.payload?.group) {
-        live2d.triggerMotion(e.payload.group, e.payload.index ?? 0);
+    register<{ group: string; index?: number }>(PET_EVENTS.TRIGGER_MOTION, (payload) => {
+      if (payload?.group) {
+        live2dRef.current.triggerMotion(payload.group, payload.index ?? 0);
       }
-    }).then((fn) => unlisteners.push(fn));
+    });
 
-    listen<{ text: string; reply: string }>(PET_EVENTS.MOCK_USER_SEND, (e) => {
-      if (e.payload?.reply) {
-        speakMock(e.payload.reply, "happy");
+    register<{ text: string; reply: string }>(PET_EVENTS.MOCK_USER_SEND, (payload) => {
+      if (payload?.reply) {
+        speakMockRef.current(payload.reply, "happy");
       }
-    }).then((fn) => unlisteners.push(fn));
+    });
 
-    listen(PET_EVENTS.REQUEST_STATE, () => {
-      publishState();
-    }).then((fn) => unlisteners.push(fn));
+    register<unknown>(PET_EVENTS.REQUEST_STATE, () => {
+      publishStateRef.current();
+    });
 
     return () => {
+      disposed = true;
       for (const fn of unlisteners) fn();
     };
-  }, [inTauri, live2d, publishState, speakMock]);
+  }, [inTauri]);
 
   const submitOverlayInput = () => {
     if (!mockInput.trim()) return;
@@ -295,7 +317,9 @@ export function App() {
           className={`miri-speech-anchor ${bubbleVisible && bubbleText ? "is-visible" : "is-hidden"}`}
           aria-live="polite"
         >
-          <div className="miri-speech-bubble">{bubbleText}</div>
+          <div className="miri-speech-bubble" style={{ opacity: settings.uiOpacity }}>
+            {bubbleText}
+          </div>
         </div>
       )}
 
