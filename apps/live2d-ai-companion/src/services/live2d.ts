@@ -234,6 +234,7 @@ export class Live2DEngine {
   private panY = 0;
   private sensitivity = 0.75;
   private targetFps = 60;
+  private hitPixelBuffer = new Uint8Array(36);
   private targetPointerX = 0;
   private targetPointerY = 0;
   private smoothPointerX = 0;
@@ -291,6 +292,7 @@ export class Live2DEngine {
         backgroundAlpha: 0,
         antialias: true,
         autoDensity: true,
+        preserveDrawingBuffer: true,
         powerPreference: "low-power",
         resolution: Math.min(window.devicePixelRatio || 1, 1.5),
         resizeTo: this.container,
@@ -454,25 +456,41 @@ export class Live2DEngine {
    * using pure-CPU anatomical bounds (never touches WebGL state).
    */
   isPointInsideCharacter(localX: number, localY: number): boolean {
-    if (!this.model) return false;
-    const bounds = this.model.getBounds();
+    if (!this.model || !this.app) return false;
+    const canvas = this.app.view as HTMLCanvasElement;
+    const rect = canvas.getBoundingClientRect();
     if (
-      localX < bounds.x ||
-      localX > bounds.x + bounds.width ||
-      localY < bounds.y ||
-      localY > bounds.y + bounds.height
+      rect.width <= 0 ||
+      rect.height <= 0 ||
+      localX < rect.left ||
+      localX > rect.right ||
+      localY < rect.top ||
+      localY > rect.bottom
     ) {
       return false;
     }
 
-    const relY = (localY - bounds.y) / Math.max(bounds.height, 1);
-    const padXRatio = relY < 0.28 ? 0.28 : relY < 0.65 ? 0.16 : 0.22;
-    const padX = bounds.width * padXRatio;
-    const padTop = bounds.height * 0.04;
+    const renderer = this.app.renderer as PIXI.Renderer;
+    const gl = renderer.gl;
+    if (gl && canvas.width >= 3 && canvas.height >= 3) {
+      const px = Math.floor(((localX - rect.left) / rect.width) * canvas.width);
+      const py = Math.floor((1 - (localY - rect.top) / rect.height) * canvas.height);
+      const sx = Math.max(0, Math.min(canvas.width - 3, px - 1));
+      const sy = Math.max(0, Math.min(canvas.height - 3, py - 1));
+      gl.readPixels(sx, sy, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, this.hitPixelBuffer);
+      for (let i = 0; i < 9; i++) {
+        if (this.hitPixelBuffer[i * 4 + 3] > 16) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    const bounds = this.model.getBounds();
     return (
-      localX >= bounds.x + padX &&
-      localX <= bounds.x + bounds.width - padX &&
-      localY >= bounds.y + padTop &&
+      localX >= bounds.x &&
+      localX <= bounds.x + bounds.width &&
+      localY >= bounds.y &&
       localY <= bounds.y + bounds.height
     );
   }

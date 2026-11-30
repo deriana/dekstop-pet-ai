@@ -322,6 +322,33 @@ export function useWindowInteraction({
 
   const handleCanvasPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const localX = e.clientX - rect.left;
+      const localY = e.clientY - rect.top;
+
+      if (!clickThroughRef.current && !draggingRef.current && pointerDownPosRef.current === null) {
+        let overInteractiveDom = false;
+        const nodes = document.querySelectorAll<HTMLElement>('[data-interactive="true"]');
+        for (const el of nodes) {
+          const r = el.getBoundingClientRect();
+          if (
+            localX >= r.left - 4 &&
+            localX <= r.right + 4 &&
+            localY >= r.top - 4 &&
+            localY <= r.bottom + 4
+          ) {
+            overInteractiveDom = true;
+            break;
+          }
+        }
+        const hit = overInteractiveDom || (isPointInsideCharacter?.(localX, localY) ?? false);
+        const passthrough = !hit;
+        if (isTauriRuntime() && passthrough !== lastPassthroughRef.current) {
+          lastPassthroughRef.current = passthrough;
+          void invoke("set_hover_passthrough", { passthrough }).catch(() => {});
+        }
+      }
+
       if (rightPettingRef.current) {
         const rect = e.currentTarget.getBoundingClientRect();
         detectHeadPet(e.clientX - rect.left, e.clientY - rect.top, rect.height, true);
@@ -338,7 +365,11 @@ export function useWindowInteraction({
           pointerDownPosRef.current = null;
           const startWinX = window.screenX;
           const startWinY = window.screenY;
-          void startWindowDrag();
+          void startWindowDrag().finally(() => {
+            draggingRef.current = false;
+            pointerDownPosRef.current = null;
+            holdTriggeredRef.current = false;
+          });
           // Measure actual OS window displacement after drag starts so direction is accurate
           window.setTimeout(() => {
             const winDx = window.screenX - startWinX;
@@ -366,7 +397,7 @@ export function useWindowInteraction({
         detectHeadPet(e.clientX - rect.left, e.clientY - rect.top, rect.height);
       }
     },
-    [clearHoldTimer, detectHeadPet, onCharacterDragStart, startWindowDrag],
+    [clearHoldTimer, detectHeadPet, isPointInsideCharacter, onCharacterDragStart, startWindowDrag],
   );
 
   const handleCanvasPointerUp = useCallback(
