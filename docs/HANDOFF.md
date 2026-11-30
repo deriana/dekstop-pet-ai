@@ -58,7 +58,8 @@ Urutan kira-kira dari paling ringan. Satu fitur = satu commit `feat(...)`.
 - [ ] AI chat penuh: Ollama lokal + cloud (OpenAI-compatible/Gemini/OpenRouter), streaming, auto-emosi. (`ollama.ts` dan `useChat.ts` sudah ada tapi **tidak terhubung** ke UI saat ini.)
 - [ ] **Vector database** untuk long-term memory chat (sementara pakai tabel `chat_messages` SQLite).
 - [ ] Voice TTS (VOICEVOX/AivisSpeech/Edge TTS) + lip-sync audio (`LipSyncDriver` interface sudah disiapkan di `types/character.ts`).
-- [ ] Auto-hide saat fullscreen game/video, autostart OS.
+- [ ] Auto-hide saat fullscreen game/video.
+- [x] **Autostart OS** (`get_autostart_enabled`, `set_autostart_enabled` di `lib.rs`: Windows `HKCU\...\Run` & Linux `~/.config/autostart/ruriru-companion.desktop`).
 - [ ] Multi-slot karakter bersamaan.
 
 ## 5. Masih Mock (jangan dianggap fungsional)
