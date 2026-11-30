@@ -11,8 +11,12 @@ import { pickRandom } from "./utils/animation";
 import { MOCK_COMPANION_REPLIES, PET_EVENTS } from "./utils/constants";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
+  appendChatMessageSQLite,
+  hydrateFromSQLite,
   loadPersistedState,
+  sanitizePersistedState,
   savePersistedState,
+  type DatabaseSnapshot,
   type PetOverlaySettings,
 } from "./utils/storage";
 
@@ -40,7 +44,26 @@ export function App() {
   const [chatCollapsed, setChatCollapsed] = useState<boolean>(
     () => initialStateRef.current.chatCollapsed,
   );
+  const [hydrated, setHydrated] = useState<boolean>(!isTauriRuntime());
   const restoredExpressionAppliedRef = useRef<boolean>(false);
+
+  // Hydrate authoritative settings & custom models from SQLite on Tauri startup
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    let active = true;
+    hydrateFromSQLite().then(({ state }) => {
+      if (!active) return;
+      setSettings(state.settings);
+      setSelectedModelId(state.selectedModelId);
+      setCustomModels(state.customModels);
+      setActiveExpression(state.activeExpression);
+      setChatCollapsed(state.chatCollapsed);
+      setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const allModels = getAllModels(customModels);
   const activeModel = resolveActiveModel(allModels, selectedModelId);
@@ -98,8 +121,9 @@ export function App() {
     modelUrl: activeModel.modelUrl,
   });
 
-  // Persist overlay settings, active model & collapsed state automatically
+  // Persist overlay settings, active model & collapsed state automatically to SQLite
   useEffect(() => {
+    if (!hydrated) return;
     savePersistedState({
       settings,
       selectedModelId: activeModel.id,
@@ -107,7 +131,7 @@ export function App() {
       chatCollapsed,
       activeExpression,
     });
-  }, [settings, activeModel.id, customModels, chatCollapsed, activeExpression]);
+  }, [hydrated, settings, activeModel.id, customModels, chatCollapsed, activeExpression]);
 
   // Reset restore flag whenever model changes
   useEffect(() => {
@@ -165,13 +189,16 @@ export function App() {
         speakMock(reply, "happy");
       }
       if (inTauri) {
+        const now = Date.now();
+        void appendChatMessageSQLite(`u-${now}`, activeModel.id, "user", text);
+        void appendChatMessageSQLite(`p-${now + 1}`, activeModel.id, "pet", reply);
         void emit(PET_EVENTS.MOCK_SPEAK, {
           userText: text,
           replyText: reply,
         }).catch(() => {});
       }
     },
-    [inTauri, settings.showSpeechBubble, speakMock],
+    [activeModel.id, inTauri, settings.showSpeechBubble, speakMock],
   );
 
   // Sync expressions list, motions & state to the separate Control Center window
@@ -276,6 +303,16 @@ export function App() {
 
     register<unknown>(PET_EVENTS.REQUEST_STATE, () => {
       publishStateRef.current();
+    });
+
+    register<DatabaseSnapshot>("db-state-restored", (snap) => {
+      const restored = sanitizePersistedState(snap.stateJson, snap.customModels);
+      setSettings(restored.settings);
+      setSelectedModelId(restored.selectedModelId);
+      setCustomModels(restored.customModels);
+      setActiveExpression(restored.activeExpression);
+      setChatCollapsed(restored.chatCollapsed);
+      restoredExpressionAppliedRef.current = false;
     });
 
     return () => {

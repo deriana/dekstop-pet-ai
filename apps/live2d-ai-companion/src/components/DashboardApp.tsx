@@ -16,10 +16,20 @@ import {
   resolveActiveModel,
 } from "../utils/models";
 import {
+  appendChatMessageSQLite,
+  clearChatMessagesSQLite,
   clearPersistedState,
+  exportDatabaseBackup,
+  hydrateFromSQLite,
+  importDatabaseBackup,
   INITIAL_PET_SETTINGS,
   loadPersistedState,
+  normalizeChatMessages,
+  PERSONA_PROMPTS,
+  sanitizePersistedState,
   savePersistedState,
+  type DatabaseMeta,
+  type DatabaseSnapshot,
 } from "../utils/storage";
 
 type SidebarTab =
@@ -102,20 +112,20 @@ export function DashboardApp() {
     () => initialPersisted.activeExpression,
   );
 
-  // Upload state for custom Live2D ZIP / folder imports
+  // Upload & Database Backup UI state
   const [isImportingModel, setIsImportingModel] = useState<boolean>(false);
+  const [isBusyBackup, setIsBusyBackup] = useState<boolean>(false);
+  const [dbMeta, setDbMeta] = useState<DatabaseMeta | null>(null);
 
   const allModels = getAllModels(customModels);
   const activeModel = resolveActiveModel(allModels, selectedModelId);
 
-  // Mock UI state for rich preview tabs
+  // Persisted chat & UI state (SQLite-backed in Tauri)
   const [language, setLanguage] = useState<string>(() => initialPersisted.language);
   const [chatMessages, setChatMessages] = useState<MockLogMessage[]>(INITIAL_MOCK_CHAT);
   const [chatDraft, setChatDraft] = useState<string>("");
   const [translateEnabled, setTranslateEnabled] = useState<boolean>(true);
 
-  const [mockProvider, setMockProvider] = useState<string>("Ollama (Lokal)");
-  const [mockPersonaPreset, setMockPersonaPreset] = useState<string>("Playful");
   const [mockTtsEngine, setMockTtsEngine] = useState<string>("VOICEVOX (Mock)");
   const [mockTtsSpeed, setMockTtsSpeed] = useState<number>(1.0);
   const [mockTtsPitch, setMockTtsPitch] = useState<number>(0.0);
@@ -304,18 +314,103 @@ export function DashboardApp() {
     const text = chatDraft.trim();
     if (!text) return;
 
+    const now = Date.now();
+    const userId = `u-${now}`;
+    const petId = `p-${now + 1}`;
     const reply = pickRandom(MOCK_COMPANION_REPLIES);
+
     setChatMessages((prev) => [
       ...prev,
-      { id: `u-${Date.now()}`, sender: "user", text },
-      { id: `p-${Date.now() + 1}`, sender: "pet", text: reply },
+      { id: userId, sender: "user", text },
+      { id: petId, sender: "pet", text: reply },
     ]);
     setChatDraft("");
 
     if (inTauri) {
+      void appendChatMessageSQLite(userId, activeModel.id, "user", text);
+      void appendChatMessageSQLite(petId, activeModel.id, "pet", reply);
       void emit(PET_EVENTS.MOCK_USER_SEND, { text, reply }).catch(() => {});
     }
-  }, [chatDraft, inTauri]);
+  }, [activeModel.id, chatDraft, inTauri]);
+
+  const handleClearChat = useCallback(() => {
+    setChatMessages(INITIAL_MOCK_CHAT);
+    void clearChatMessagesSQLite();
+    showToast("Riwayat chat di SQLite dibersihkan");
+  }, [showToast]);
+
+  const handleExportBackup = useCallback(async () => {
+    if (!inTauri) {
+      showToast("Backup SQLite hanya tersedia di aplikasi desktop Tauri");
+      return;
+    }
+    if (isBusyBackup) return;
+    setIsBusyBackup(true);
+    try {
+      const savedPath = await exportDatabaseBackup();
+      if (savedPath) {
+        showToast(`Backup berhasil disimpan ke ${savedPath}`);
+      }
+    } catch (err: unknown) {
+      showToast(`Gagal export backup: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsBusyBackup(false);
+    }
+  }, [inTauri, isBusyBackup, showToast]);
+
+  const handleImportBackup = useCallback(async () => {
+    if (!inTauri) {
+      showToast("Import backup hanya tersedia di aplikasi desktop Tauri");
+      return;
+    }
+    if (isBusyBackup) return;
+    setIsBusyBackup(true);
+    try {
+      const snap = await importDatabaseBackup();
+      if (!snap) return;
+      const restored = sanitizePersistedState(snap.stateJson, snap.customModels);
+      setSettings(restored.settings);
+      setSelectedModelId(restored.selectedModelId);
+      setCustomModels(restored.customModels);
+      setActiveExpression(restored.activeExpression);
+      setLanguage(restored.language);
+      setDbMeta({ dbPath: snap.dbPath, dbSizeBytes: snap.dbSizeBytes });
+      const rows = normalizeChatMessages(snap.chatMessages);
+      setChatMessages(
+        rows.length > 0
+          ? rows.map((r) => ({ id: r.id, sender: r.sender, text: r.text }))
+          : INITIAL_MOCK_CHAT,
+      );
+      showToast("Backup SQLite berhasil dipulihkan!");
+    } catch (err: unknown) {
+      showToast(`Gagal import backup: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setIsBusyBackup(false);
+    }
+  }, [inTauri, isBusyBackup, showToast]);
+
+  // Hydrate full state, chat history & DB metadata from SQLite on mount
+  useEffect(() => {
+    if (!inTauri) return;
+    let active = true;
+    hydrateFromSQLite().then(({ state, chatMessages: storedChats, meta }) => {
+      if (!active) return;
+      setSettings(state.settings);
+      setSelectedModelId(state.selectedModelId);
+      setCustomModels(state.customModels);
+      setActiveExpression(state.activeExpression);
+      setLanguage(state.language);
+      if (meta) setDbMeta(meta);
+      if (storedChats.length > 0) {
+        setChatMessages(
+          storedChats.map((m) => ({ id: m.id, sender: m.sender, text: m.text })),
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [inTauri]);
 
   // Listen to state & mock chat sync from the Pet Overlay window
   useEffect(() => {
@@ -382,6 +477,24 @@ export function DashboardApp() {
           { id: `p-${Date.now() + 1}`, sender: "pet", text: e.payload.replyText },
         ]);
       }
+    }).then((fn) => unlisteners.push(fn));
+
+    listen<DatabaseSnapshot>("db-state-restored", (e) => {
+      const snap = e.payload;
+      if (!snap) return;
+      const restored = sanitizePersistedState(snap.stateJson, snap.customModels);
+      setSettings(restored.settings);
+      setSelectedModelId(restored.selectedModelId);
+      setCustomModels(restored.customModels);
+      setActiveExpression(restored.activeExpression);
+      setLanguage(restored.language);
+      setDbMeta({ dbPath: snap.dbPath, dbSizeBytes: snap.dbSizeBytes });
+      const rows = normalizeChatMessages(snap.chatMessages);
+      setChatMessages(
+        rows.length > 0
+          ? rows.map((r) => ({ id: r.id, sender: r.sender, text: r.text }))
+          : INITIAL_MOCK_CHAT,
+      );
     }).then((fn) => unlisteners.push(fn));
 
     void emit(PET_EVENTS.REQUEST_STATE).catch(() => {});
@@ -768,7 +881,7 @@ export function DashboardApp() {
                       <button
                         type="button"
                         className="dash-btn-secondary"
-                        onClick={() => setChatMessages(INITIAL_MOCK_CHAT)}
+                        onClick={handleClearChat}
                       >
                         Chat Baru
                       </button>
@@ -892,16 +1005,18 @@ export function DashboardApp() {
 
               {chatSubTab === "apikey" && (
                 <div className="dash-card">
-                  <h3>Provider & API Key (Mock Preview)</h3>
+                  <h3>Provider &amp; API Key (Tersimpan di SQLite)</h3>
                   <p className="dash-muted">
-                    Halaman ini masih mock UI — backend AI sengaja belum dihubungkan.
+                    Seluruh konfigurasi AI tersimpan otomatis di database SQLite lokal (
+                    <code>ruriru.db</code>) dan ikut terbawa saat Backup/Import. Koneksi AI aktif
+                    akan dihubungkan pada fase major.
                   </p>
                   <div className="dash-form-stack">
                     <label className="dash-field">
                       <span>LLM Provider</span>
                       <select
-                        value={mockProvider}
-                        onChange={(e) => setMockProvider(e.target.value)}
+                        value={settings.aiProvider}
+                        onChange={(e) => patchPetSettings({ aiProvider: e.target.value })}
                       >
                         <option>Ollama (Lokal)</option>
                         <option>OpenAI Compatible</option>
@@ -911,15 +1026,28 @@ export function DashboardApp() {
                     </label>
                     <label className="dash-field">
                       <span>Endpoint URL</span>
-                      <input type="text" defaultValue="http://localhost:11434" />
+                      <input
+                        type="text"
+                        value={settings.ollamaEndpoint}
+                        onChange={(e) => patchPetSettings({ ollamaEndpoint: e.target.value })}
+                      />
                     </label>
                     <label className="dash-field">
                       <span>Model</span>
-                      <input type="text" defaultValue="qwen2.5:3b" />
+                      <input
+                        type="text"
+                        value={settings.model}
+                        onChange={(e) => patchPetSettings({ model: e.target.value })}
+                      />
                     </label>
                     <label className="dash-field">
                       <span>API Key (Opsional untuk Cloud)</span>
-                      <input type="password" placeholder="sk-••••••••••••••••" />
+                      <input
+                        type="password"
+                        value={settings.apiKey}
+                        onChange={(e) => patchPetSettings({ apiKey: e.target.value })}
+                        placeholder="sk-••••••••••••••••"
+                      />
                     </label>
                   </div>
                 </div>
@@ -927,21 +1055,26 @@ export function DashboardApp() {
 
               {chatSubTab === "memory" && (
                 <div className="dash-card">
-                  <h3>Memori Percakapan (Mock)</h3>
+                  <h3>Memori Percakapan</h3>
+                  <p className="dash-muted">
+                    Riwayat chat saat ini disimpan sementara di tabel{" "}
+                    <code>chat_messages</code> SQLite ({chatMessages.length} pesan aktif). Vector
+                    Database untuk Long-Term Memory disiapkan pada fase major.
+                  </p>
                   <div className="dash-toggle-list">
                     <label className="dash-switch-row">
                       <div>
-                        <strong>Short-Term Session History</strong>
-                        <small>Mengingat 14 pesan terakhir selama aplikasi berjalan</small>
+                        <strong>SQLite Chat History (Aktif Sementara)</strong>
+                        <small>Menyimpan riwayat percakapan di ruriru.db</small>
                       </div>
-                      <input type="checkbox" defaultChecked />
+                      <input type="checkbox" checked readOnly />
                     </label>
                     <label className="dash-switch-row">
                       <div>
-                        <strong>Long-Term Vector Memory</strong>
-                        <small>Menyimpan preferensi & kebiasaan pengguna secara lokal</small>
+                        <strong>Long-Term Vector Database Memory (Fase Major)</strong>
+                        <small>Semantic recall berbasis embedding vektor</small>
                       </div>
-                      <input type="checkbox" />
+                      <input type="checkbox" disabled />
                     </label>
                   </div>
                 </div>
@@ -949,14 +1082,19 @@ export function DashboardApp() {
 
               {chatSubTab === "persona" && (
                 <div className="dash-card">
-                  <h3>Persona & Kepribadian (Mock)</h3>
+                  <h3>Persona &amp; Kepribadian (Tersimpan di SQLite)</h3>
                   <div className="dash-chip-grid" style={{ marginBottom: 12 }}>
-                    {["Playful", "Cheerful", "Tsundere", "Calm", "Assistant"].map((p) => (
+                    {Object.keys(PERSONA_PROMPTS).map((p) => (
                       <button
                         key={p}
                         type="button"
-                        className={`dash-chip-btn ${mockPersonaPreset === p ? "is-active" : ""}`}
-                        onClick={() => setMockPersonaPreset(p)}
+                        className={`dash-chip-btn ${settings.personaPreset === p ? "is-active" : ""}`}
+                        onClick={() =>
+                          patchPetSettings({
+                            personaPreset: p,
+                            systemPrompt: PERSONA_PROMPTS[p],
+                          })
+                        }
                       >
                         {p}
                       </button>
@@ -964,7 +1102,11 @@ export function DashboardApp() {
                   </div>
                   <label className="dash-field">
                     <span>System Prompt</span>
-                    <textarea rows={4} defaultValue={settings.systemPrompt} />
+                    <textarea
+                      rows={4}
+                      value={settings.systemPrompt}
+                      onChange={(e) => patchPetSettings({ systemPrompt: e.target.value })}
+                    />
                   </label>
                 </div>
               )}
@@ -1171,7 +1313,56 @@ export function DashboardApp() {
               </div>
 
               <div className="dash-card">
-                <h3>Sistem & Performa (Mock)</h3>
+                <div className="dash-card-top">
+                  <h3>Database &amp; Backup (SQLite)</h3>
+                  <span className="dash-badge-live">SQLite Aktif</span>
+                </div>
+                <p className="dash-muted">
+                  Semua pengaturan aplikasi, konfigurasi AI, slot model custom, dan riwayat chat
+                  sementara disimpan di SQLite lokal (<code>ruriru.db</code>).
+                </p>
+                <div className="dash-table" style={{ marginBottom: 12 }}>
+                  <div className="dash-table-row">
+                    <span>Lokasi Database</span>
+                    <code style={{ maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {dbMeta?.dbPath ?? "AppData/ruriru.db"}
+                    </code>
+                  </div>
+                  <div className="dash-table-row">
+                    <span>Ukuran File</span>
+                    <span>
+                      {dbMeta ? `${(dbMeta.dbSizeBytes / 1024).toFixed(1)} KB` : "-"}
+                    </span>
+                  </div>
+                  <div className="dash-table-row">
+                    <span>Data Tersimpan</span>
+                    <span>
+                      {customModels.length} model custom • {chatMessages.length} pesan chat
+                    </span>
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="dash-btn-primary"
+                    disabled={isBusyBackup}
+                    onClick={() => void handleExportBackup()}
+                  >
+                    {isBusyBackup ? "Memproses..." : "Export Backup (.db / .json)"}
+                  </button>
+                  <button
+                    type="button"
+                    className="dash-btn-secondary"
+                    disabled={isBusyBackup}
+                    onClick={() => void handleImportBackup()}
+                  >
+                    Import / Restore Backup
+                  </button>
+                </div>
+              </div>
+
+              <div className="dash-card">
+                <h3>Sistem &amp; Performa (Mock)</h3>
                 <div className="dash-toggle-list">
                   <label className="dash-switch-row">
                     <div>

@@ -1,0 +1,514 @@
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use rusqlite::{params, Connection};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+pub struct DatabaseState {
+    pub db_path: PathBuf,
+    pub conn: Mutex<Connection>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredCustomModel {
+    pub id: String,
+    pub name: String,
+    pub subtitle: String,
+    pub model_url: String,
+    pub format: String,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoredChatMessage {
+    pub id: String,
+    pub model_id: String,
+    pub sender: String,
+    pub text: String,
+    pub created_at: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseSnapshot {
+    pub has_saved_state: bool,
+    pub state_json: Option<Value>,
+    pub custom_models: Vec<StoredCustomModel>,
+    pub chat_messages: Vec<StoredChatMessage>,
+    pub db_path: String,
+    pub db_size_bytes: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveStateInput {
+    pub state_json: Value,
+    pub custom_models: Vec<StoredCustomModel>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JsonBackupEnvelope {
+    schema_version: u32,
+    exported_at: i64,
+    state_json: Option<Value>,
+    custom_models: Vec<StoredCustomModel>,
+    chat_messages: Vec<StoredChatMessage>,
+}
+
+fn now_epoch_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+fn init_schema(conn: &Connection) -> Result<(), String> {
+    conn.execute_batch(
+        "
+        PRAGMA journal_mode = WAL;
+        PRAGMA foreign_keys = ON;
+
+        CREATE TABLE IF NOT EXISTS schema_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value_json TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS custom_models (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            subtitle TEXT NOT NULL,
+            model_url TEXT NOT NULL,
+            format TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT 'custom',
+            created_at INTEGER NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS chat_messages (
+            id TEXT PRIMARY KEY,
+            model_id TEXT NOT NULL,
+            sender TEXT NOT NULL,
+            text TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_chat_messages_created
+            ON chat_messages(created_at);
+        ",
+    )
+    .map_err(|e| format!("Gagal menginisialisasi skema SQLite: {e}"))?;
+
+    conn.execute(
+        "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', '1')",
+        [],
+    )
+    .map_err(|e| format!("Gagal menulis schema_meta: {e}"))?;
+
+    Ok(())
+}
+
+pub fn init_database(app: &AppHandle) -> Result<DatabaseState, String> {
+    let app_dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|e| format!("Gagal mendapatkan direktori AppData: {e}"))?;
+    fs::create_dir_all(&app_dir)
+        .map_err(|e| format!("Gagal membuat direktori AppData: {e}"))?;
+
+    let db_path = app_dir.join("ruriru.db");
+    let conn = Connection::open(&db_path)
+        .map_err(|e| format!("Gagal membuka database SQLite ({}): {e}", db_path.display()))?;
+    init_schema(&conn)?;
+
+    Ok(DatabaseState {
+        db_path,
+        conn: Mutex::new(conn),
+    })
+}
+
+fn read_snapshot_locked(conn: &Connection, db_path: &Path) -> Result<DatabaseSnapshot, String> {
+    let state_raw: Option<String> = conn
+        .query_row(
+            "SELECT value_json FROM app_settings WHERE key = 'app_state'",
+            [],
+            |row| row.get(0),
+        )
+        .ok();
+
+    let state_json = state_raw
+        .as_deref()
+        .and_then(|s| serde_json::from_str::<Value>(s).ok());
+    let has_saved_state = state_json.is_some();
+
+    let mut models_stmt = conn
+        .prepare(
+            "SELECT id, name, subtitle, model_url, format, source
+             FROM custom_models ORDER BY created_at ASC",
+        )
+        .map_err(|e| format!("Query custom_models gagal: {e}"))?;
+
+    let custom_models = models_stmt
+        .query_map([], |row| {
+            Ok(StoredCustomModel {
+                id: row.get(0)?,
+                name: row.get(1)?,
+                subtitle: row.get(2)?,
+                model_url: row.get(3)?,
+                format: row.get(4)?,
+                source: row.get(5)?,
+            })
+        })
+        .map_err(|e| format!("Membaca custom_models gagal: {e}"))?
+        .filter_map(Result::ok)
+        .collect::<Vec<_>>();
+
+    let mut chat_stmt = conn
+        .prepare(
+            "SELECT id, model_id, sender, text, created_at
+             FROM chat_messages ORDER BY created_at ASC LIMIT 200",
+        )
+        .map_err(|e| format!("Query chat_messages gagal: {e}"))?;
+
+    let chat_messages = chat_stmt
+        .query_map([], |row| {
+            Ok(StoredChatMessage {
+                id: row.get(0)?,
+                model_id: row.get(1)?,
+                sender: row.get(2)?,
+                text: row.get(3)?,
+                created_at: row.get(4)?,
+            })
+        })
+        .map_err(|e| format!("Membaca chat_messages gagal: {e}"))?
+        .filter_map(Result::ok)
+        .collect::<Vec<_>>();
+
+    let db_size_bytes = fs::metadata(db_path).map(|m| m.len()).unwrap_or(0);
+
+    Ok(DatabaseSnapshot {
+        has_saved_state,
+        state_json,
+        custom_models,
+        chat_messages,
+        db_path: db_path.to_string_lossy().to_string(),
+        db_size_bytes,
+    })
+}
+
+#[tauri::command]
+pub fn db_load_state(db: State<'_, DatabaseState>) -> Result<DatabaseSnapshot, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    read_snapshot_locked(&conn, &db.db_path)
+}
+
+#[tauri::command]
+pub fn db_save_state(
+    db: State<'_, DatabaseState>,
+    payload: SaveStateInput,
+) -> Result<(), String> {
+    let mut conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    let tx = conn
+        .transaction()
+        .map_err(|e| format!("Gagal memulai transaksi SQLite: {e}"))?;
+
+    let serialized = serde_json::to_string(&payload.state_json)
+        .map_err(|e| format!("Gagal serialisasi state JSON: {e}"))?;
+    let ts = now_epoch_ms();
+
+    tx.execute(
+        "INSERT OR REPLACE INTO app_settings (key, value_json, updated_at)
+         VALUES ('app_state', ?1, ?2)",
+        params![serialized, ts],
+    )
+    .map_err(|e| format!("Gagal menyimpan app_settings: {e}"))?;
+
+    tx.execute("DELETE FROM custom_models", [])
+        .map_err(|e| format!("Gagal menyinkronkan custom_models: {e}"))?;
+
+    for (idx, model) in payload.custom_models.iter().enumerate() {
+        tx.execute(
+            "INSERT OR REPLACE INTO custom_models
+             (id, name, subtitle, model_url, format, source, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                model.id,
+                model.name,
+                model.subtitle,
+                model.model_url,
+                model.format,
+                model.source,
+                ts + idx as i64
+            ],
+        )
+        .map_err(|e| format!("Gagal menyimpan custom model {}: {e}", model.id))?;
+    }
+
+    tx.commit()
+        .map_err(|e| format!("Gagal commit transaksi SQLite: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn db_append_chat_message(
+    db: State<'_, DatabaseState>,
+    id: String,
+    model_id: String,
+    sender: String,
+    text: String,
+) -> Result<StoredChatMessage, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    let created_at = now_epoch_ms();
+    conn.execute(
+        "INSERT OR REPLACE INTO chat_messages (id, model_id, sender, text, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![id, model_id, sender, text, created_at],
+    )
+    .map_err(|e| format!("Gagal menyimpan pesan chat: {e}"))?;
+
+    Ok(StoredChatMessage {
+        id,
+        model_id,
+        sender,
+        text,
+        created_at,
+    })
+}
+
+#[tauri::command]
+pub fn db_clear_chat_messages(db: State<'_, DatabaseState>) -> Result<(), String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    conn.execute("DELETE FROM chat_messages", [])
+        .map_err(|e| format!("Gagal menghapus riwayat chat: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub fn db_reset_settings(db: State<'_, DatabaseState>) -> Result<(), String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    conn.execute("DELETE FROM app_settings", [])
+        .map_err(|e| format!("Gagal mereset app_settings: {e}"))?;
+    Ok(())
+}
+
+/// Exports a full backup of all settings, AI config, custom model metadata, and chat logs
+/// as either a portable SQLite `.db` file or human-readable `.json` file.
+#[tauri::command]
+pub async fn db_backup_export(app: AppHandle) -> Result<Option<String>, String> {
+    let snapshot = {
+        let db = app.state::<DatabaseState>();
+        let conn = db
+            .conn
+            .lock()
+            .map_err(|_| "Database lock terganggu".to_string())?;
+        // Flush WAL into main ruriru.db so a direct file copy is 100% consistent
+        let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        let snap = read_snapshot_locked(&conn, &db.db_path)?;
+        (snap, db.db_path.clone())
+    };
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let (snap, db_path) = snapshot;
+        let Some(save_path) = rfd::FileDialog::new()
+            .set_title("Simpan Backup Database Ruriru")
+            .set_file_name("ruriru-backup.db")
+            .add_filter("SQLite Database Backup", &["db"])
+            .add_filter("Portable JSON Backup", &["json"])
+            .save_file()
+        else {
+            return Ok(None);
+        };
+
+        let is_json = save_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(|e| e.eq_ignore_ascii_case("json"))
+            .unwrap_or(false);
+
+        if is_json {
+            let envelope = JsonBackupEnvelope {
+                schema_version: 1,
+                exported_at: now_epoch_ms(),
+                state_json: snap.state_json,
+                custom_models: snap.custom_models,
+                chat_messages: snap.chat_messages,
+            };
+            let pretty = serde_json::to_string_pretty(&envelope)
+                .map_err(|e| format!("Gagal menyusun JSON backup: {e}"))?;
+            fs::write(&save_path, pretty)
+                .map_err(|e| format!("Gagal menulis file backup JSON: {e}"))?;
+        } else {
+            fs::copy(&db_path, &save_path)
+                .map_err(|e| format!("Gagal menyalin file SQLite backup: {e}"))?;
+        }
+
+        Ok(Some(save_path.to_string_lossy().to_string()))
+    })
+    .await
+    .map_err(|e| format!("Task backup terhenti: {e}"))?
+}
+
+/// Imports and restores a `.db` (SQLite) or `.json` backup into the active database
+/// and notifies all open windows to reload their state live.
+#[tauri::command]
+pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>, String> {
+    let picked = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Pilih File Backup Ruriru (.db atau .json)")
+            .add_filter("Ruriru Backup (.db, .json)", &["db", "json"])
+            .pick_file()
+    })
+    .await
+    .map_err(|e| format!("Task dialog import terhenti: {e}"))?;
+
+    let Some(import_path) = picked else {
+        return Ok(None);
+    };
+
+    let is_json = import_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("json"))
+        .unwrap_or(false);
+
+    let db = app.state::<DatabaseState>();
+    let snapshot = if is_json {
+        let raw = fs::read_to_string(&import_path)
+            .map_err(|e| format!("Gagal membaca file backup JSON: {e}"))?;
+        let parsed: JsonBackupEnvelope = serde_json::from_str(&raw)
+            .map_err(|e| format!("Format file backup JSON tidak valid: {e}"))?;
+
+        let mut conn = db
+            .conn
+            .lock()
+            .map_err(|_| "Database lock terganggu".to_string())?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Gagal memulai transaksi restore: {e}"))?;
+
+        let ts = now_epoch_ms();
+        tx.execute("DELETE FROM app_settings", [])
+            .map_err(|e| format!("Gagal membersihkan app_settings: {e}"))?;
+        if let Some(state_val) = &parsed.state_json {
+            let serialized = serde_json::to_string(state_val)
+                .map_err(|e| format!("Gagal serialisasi state: {e}"))?;
+            tx.execute(
+                "INSERT INTO app_settings (key, value_json, updated_at)
+                 VALUES ('app_state', ?1, ?2)",
+                params![serialized, ts],
+            )
+            .map_err(|e| format!("Gagal memulihkan app_settings: {e}"))?;
+        }
+
+        tx.execute("DELETE FROM custom_models", [])
+            .map_err(|e| format!("Gagal membersihkan custom_models: {e}"))?;
+        for (idx, m) in parsed.custom_models.iter().enumerate() {
+            tx.execute(
+                "INSERT OR REPLACE INTO custom_models
+                 (id, name, subtitle, model_url, format, source, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    m.id,
+                    m.name,
+                    m.subtitle,
+                    m.model_url,
+                    m.format,
+                    m.source,
+                    ts + idx as i64
+                ],
+            )
+            .map_err(|e| format!("Gagal memulihkan custom_models: {e}"))?;
+        }
+
+        tx.execute("DELETE FROM chat_messages", [])
+            .map_err(|e| format!("Gagal membersihkan chat_messages: {e}"))?;
+        for msg in &parsed.chat_messages {
+            tx.execute(
+                "INSERT OR REPLACE INTO chat_messages (id, model_id, sender, text, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![msg.id, msg.model_id, msg.sender, msg.text, msg.created_at],
+            )
+            .map_err(|e| format!("Gagal memulihkan chat_messages: {e}"))?;
+        }
+
+        tx.commit()
+            .map_err(|e| format!("Gagal commit restore JSON: {e}"))?;
+
+        read_snapshot_locked(&conn, &db.db_path)?
+    } else {
+        // Validate imported SQLite file before overwriting active ruriru.db
+        {
+            let probe = Connection::open(&import_path)
+                .map_err(|e| format!("File bukan database SQLite valid: {e}"))?;
+            let has_table: i64 = probe
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='app_settings'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap_or(0);
+            if has_table == 0 {
+                return Err(
+                    "File SQLite ini tidak memiliki tabel Ruriru (app_settings).".to_string(),
+                );
+            }
+        }
+
+        let mut conn_guard = db
+            .conn
+            .lock()
+            .map_err(|_| "Database lock terganggu".to_string())?;
+        // Flush and swap active connection cleanly
+        let _ = conn_guard.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
+        let temp_mem = Connection::open_in_memory()
+            .map_err(|e| format!("Gagal menyiapkan koneksi sementara: {e}"))?;
+        let old_conn = std::mem::replace(&mut *conn_guard, temp_mem);
+        drop(old_conn);
+
+        // Remove stale WAL/SHM sidecar files before replacing main .db
+        let wal_path = db.db_path.with_extension("db-wal");
+        let shm_path = db.db_path.with_extension("db-shm");
+        let _ = fs::remove_file(&wal_path);
+        let _ = fs::remove_file(&shm_path);
+
+        fs::copy(&import_path, &db.db_path)
+            .map_err(|e| format!("Gagal mengganti file database aktif: {e}"))?;
+
+        let reopened = Connection::open(&db.db_path)
+            .map_err(|e| format!("Gagal membuka ulang database hasil restore: {e}"))?;
+        init_schema(&reopened)?;
+        *conn_guard = reopened;
+
+        read_snapshot_locked(&conn_guard, &db.db_path)?
+    };
+
+    let _ = app.emit("db-state-restored", &snapshot);
+    Ok(Some(snapshot))
+}

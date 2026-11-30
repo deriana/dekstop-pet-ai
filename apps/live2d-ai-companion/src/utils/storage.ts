@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import type {
   CharacterModelProfile,
   CompanionSettings,
@@ -10,6 +11,9 @@ export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
   autoExpression: boolean;
+  aiProvider: string;
+  apiKey: string;
+  personaPreset: string;
 }
 
 export interface PersistedAppState {
@@ -21,11 +25,55 @@ export interface PersistedAppState {
   language: string;
 }
 
+export interface StoredChatMessage {
+  id: string;
+  modelId: string;
+  sender: "user" | "pet";
+  text: string;
+  createdAt: number;
+}
+
+export interface DatabaseMeta {
+  dbPath: string;
+  dbSizeBytes: number;
+}
+
+export interface DatabaseSnapshot {
+  hasSavedState: boolean;
+  stateJson: unknown;
+  customModels: CharacterModelProfile[];
+  chatMessages: Array<{
+    id: string;
+    modelId: string;
+    sender: string;
+    text: string;
+    createdAt: number;
+  }>;
+  dbPath: string;
+  dbSizeBytes: number;
+}
+
+export const PERSONA_PROMPTS: Record<string, string> = {
+  Playful:
+    "You are a cheerful, playful anime-style desktop companion. You speak naturally in Indonesian, respond warmly and concisely (1-3 sentences), and occasionally tease the user lightly.",
+  Cheerful:
+    "You are an energetic, warm, and encouraging anime desktop companion speaking natural Indonesian. Always cheer the user on with short, bright responses.",
+  Tsundere:
+    "You are a gentle tsundere anime desktop companion speaking casual Indonesian. You act slightly flustered when complimented but genuinely care about the user. Keep replies short.",
+  Calm:
+    "You are a calm, soothing, and thoughtful anime desktop companion speaking polite casual Indonesian. Keep responses concise, comforting, and clear.",
+  Assistant:
+    "You are a helpful, focused desktop AI companion speaking concise and natural Indonesian. Give direct, practical answers while staying friendly.",
+};
+
 export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   ...DEFAULT_SETTINGS,
   showChatBar: true,
   showSpeechBubble: true,
   autoExpression: true,
+  aiProvider: "Ollama (Lokal)",
+  apiKey: "",
+  personaPreset: "Playful",
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -39,11 +87,15 @@ export const INITIAL_PERSISTED_STATE: PersistedAppState = {
 
 const STORAGE_KEY = "ruriru_companion_state_v1";
 
+function isTauriEnv(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function sanitizeCustomModels(raw: unknown): CharacterModelProfile[] {
+export function sanitizeCustomModels(raw: unknown): CharacterModelProfile[] {
   if (!Array.isArray(raw)) return [];
   const valid: CharacterModelProfile[] = [];
   for (const item of raw) {
@@ -75,7 +127,7 @@ function sanitizeCustomModels(raw: unknown): CharacterModelProfile[] {
   return valid;
 }
 
-function sanitizeSettings(raw: unknown): PetOverlaySettings {
+export function sanitizeSettings(raw: unknown): PetOverlaySettings {
   if (!isRecord(raw)) return { ...INITIAL_PET_SETTINGS };
 
   return {
@@ -124,9 +176,62 @@ function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.autoExpression === "boolean"
         ? raw.autoExpression
         : INITIAL_PET_SETTINGS.autoExpression,
+    aiProvider:
+      typeof raw.aiProvider === "string" && raw.aiProvider.trim()
+        ? raw.aiProvider
+        : INITIAL_PET_SETTINGS.aiProvider,
+    apiKey: typeof raw.apiKey === "string" ? raw.apiKey : INITIAL_PET_SETTINGS.apiKey,
+    personaPreset:
+      typeof raw.personaPreset === "string" && raw.personaPreset.trim()
+        ? raw.personaPreset
+        : INITIAL_PET_SETTINGS.personaPreset,
   };
 }
 
+export function sanitizePersistedState(
+  rawState: unknown,
+  overrideCustomModels?: unknown,
+): PersistedAppState {
+  const parsed = isRecord(rawState) ? rawState : {};
+  return {
+    settings: sanitizeSettings(parsed.settings),
+    selectedModelId:
+      typeof parsed.selectedModelId === "string" && parsed.selectedModelId.trim()
+        ? parsed.selectedModelId
+        : DEFAULT_MODEL_ID,
+    customModels: sanitizeCustomModels(
+      overrideCustomModels !== undefined ? overrideCustomModels : parsed.customModels,
+    ),
+    activeExpression:
+      typeof parsed.activeExpression === "string" && parsed.activeExpression.trim()
+        ? parsed.activeExpression
+        : null,
+    chatCollapsed:
+      typeof parsed.chatCollapsed === "boolean"
+        ? parsed.chatCollapsed
+        : INITIAL_PERSISTED_STATE.chatCollapsed,
+    language:
+      typeof parsed.language === "string" && parsed.language.trim()
+        ? parsed.language
+        : INITIAL_PERSISTED_STATE.language,
+  };
+}
+
+export function normalizeChatMessages(
+  rows: DatabaseSnapshot["chatMessages"],
+): StoredChatMessage[] {
+  return rows.map((row) => ({
+    id: row.id,
+    modelId: row.modelId,
+    sender: row.sender === "user" ? "user" : "pet",
+    text: row.text,
+    createdAt: row.createdAt,
+  }));
+}
+
+/**
+ * Synchronous local cache read for instant initial render before SQLite hydration resolves.
+ */
 export function loadPersistedState(): PersistedAppState {
   if (typeof window === "undefined") {
     return {
@@ -135,7 +240,6 @@ export function loadPersistedState(): PersistedAppState {
       customModels: [],
     };
   }
-
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
@@ -145,36 +249,7 @@ export function loadPersistedState(): PersistedAppState {
         customModels: [],
       };
     }
-
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) {
-      return {
-        ...INITIAL_PERSISTED_STATE,
-        settings: { ...INITIAL_PET_SETTINGS },
-        customModels: [],
-      };
-    }
-
-    return {
-      settings: sanitizeSettings(parsed.settings),
-      selectedModelId:
-        typeof parsed.selectedModelId === "string" && parsed.selectedModelId.trim()
-          ? parsed.selectedModelId
-          : DEFAULT_MODEL_ID,
-      customModels: sanitizeCustomModels(parsed.customModels),
-      activeExpression:
-        typeof parsed.activeExpression === "string" && parsed.activeExpression.trim()
-          ? parsed.activeExpression
-          : null,
-      chatCollapsed:
-        typeof parsed.chatCollapsed === "boolean"
-          ? parsed.chatCollapsed
-          : INITIAL_PERSISTED_STATE.chatCollapsed,
-      language:
-        typeof parsed.language === "string" && parsed.language.trim()
-          ? parsed.language
-          : INITIAL_PERSISTED_STATE.language,
-    };
+    return sanitizePersistedState(JSON.parse(raw));
   } catch {
     return {
       ...INITIAL_PERSISTED_STATE,
@@ -184,45 +259,174 @@ export function loadPersistedState(): PersistedAppState {
   }
 }
 
-export function savePersistedState(patch: Partial<PersistedAppState>): void {
+let pendingDbSaveTimer: number | null = null;
+
+function mirrorToLocalCache(state: PersistedAppState): void {
   if (typeof window === "undefined") return;
   try {
-    const current = loadPersistedState();
-    const next: PersistedAppState = {
-      settings: patch.settings
-        ? sanitizeSettings({ ...current.settings, ...patch.settings })
-        : current.settings,
-      selectedModelId:
-        typeof patch.selectedModelId === "string" && patch.selectedModelId.trim()
-          ? patch.selectedModelId
-          : current.selectedModelId,
-      customModels: patch.customModels
-        ? sanitizeCustomModels(patch.customModels)
-        : current.customModels,
-      activeExpression:
-        patch.activeExpression !== undefined
-          ? patch.activeExpression
-          : current.activeExpression,
-      chatCollapsed:
-        typeof patch.chatCollapsed === "boolean"
-          ? patch.chatCollapsed
-          : current.chatCollapsed,
-      language:
-        typeof patch.language === "string" && patch.language.trim()
-          ? patch.language
-          : current.language,
-    };
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage quota or private-mode errors
+    // Ignore
+  }
+}
+
+/**
+ * Persists app settings, AI configuration, and custom models to SQLite (`ruriru.db`)
+ * in Tauri mode (with debounced writes to keep slider dragging silky-smooth),
+ * and mirrors to localStorage for fast boot and browser preview fallback.
+ */
+export function savePersistedState(patch: Partial<PersistedAppState>): void {
+  if (typeof window === "undefined") return;
+  const current = loadPersistedState();
+  const next: PersistedAppState = {
+    settings: patch.settings
+      ? sanitizeSettings({ ...current.settings, ...patch.settings })
+      : current.settings,
+    selectedModelId:
+      typeof patch.selectedModelId === "string" && patch.selectedModelId.trim()
+        ? patch.selectedModelId
+        : current.selectedModelId,
+    customModels: patch.customModels
+      ? sanitizeCustomModels(patch.customModels)
+      : current.customModels,
+    activeExpression:
+      patch.activeExpression !== undefined
+        ? patch.activeExpression
+        : current.activeExpression,
+    chatCollapsed:
+      typeof patch.chatCollapsed === "boolean"
+        ? patch.chatCollapsed
+        : current.chatCollapsed,
+    language:
+      typeof patch.language === "string" && patch.language.trim()
+        ? patch.language
+        : current.language,
+  };
+
+  mirrorToLocalCache(next);
+
+  if (isTauriEnv()) {
+    if (pendingDbSaveTimer !== null) {
+      window.clearTimeout(pendingDbSaveTimer);
+    }
+    pendingDbSaveTimer = window.setTimeout(() => {
+      pendingDbSaveTimer = null;
+      const latest = loadPersistedState();
+      void invoke("db_save_state", {
+        payload: {
+          stateJson: {
+            settings: latest.settings,
+            selectedModelId: latest.selectedModelId,
+            activeExpression: latest.activeExpression,
+            chatCollapsed: latest.chatCollapsed,
+            language: latest.language,
+          },
+          customModels: latest.customModels,
+        },
+      }).catch((err) => {
+        console.error("[SQLite] db_save_state failed:", err);
+      });
+    }, 100);
+  }
+}
+
+/**
+ * Hydrates state, custom models, chat history, and DB metadata from SQLite (`ruriru.db`).
+ * Automatically migrates legacy localStorage settings into SQLite on first run.
+ */
+export async function hydrateFromSQLite(): Promise<{
+  state: PersistedAppState;
+  chatMessages: StoredChatMessage[];
+  meta: DatabaseMeta | null;
+}> {
+  const cached = loadPersistedState();
+  if (!isTauriEnv()) {
+    return { state: cached, chatMessages: [], meta: null };
+  }
+
+  try {
+    const snap = await invoke<DatabaseSnapshot>("db_load_state");
+    const meta: DatabaseMeta = {
+      dbPath: snap.dbPath,
+      dbSizeBytes: snap.dbSizeBytes,
+    };
+
+    if (!snap.hasSavedState) {
+      // First SQLite boot: migrate any existing localStorage data cleanly into ruriru.db
+      await invoke("db_save_state", {
+        payload: {
+          stateJson: {
+            settings: cached.settings,
+            selectedModelId: cached.selectedModelId,
+            activeExpression: cached.activeExpression,
+            chatCollapsed: cached.chatCollapsed,
+            language: cached.language,
+          },
+          customModels: cached.customModels,
+        },
+      });
+      return {
+        state: cached,
+        chatMessages: normalizeChatMessages(snap.chatMessages),
+        meta,
+      };
+    }
+
+    const restored = sanitizePersistedState(snap.stateJson, snap.customModels);
+    mirrorToLocalCache(restored);
+    return {
+      state: restored,
+      chatMessages: normalizeChatMessages(snap.chatMessages),
+      meta,
+    };
+  } catch (err) {
+    console.error("[SQLite] db_load_state failed, using local fallback:", err);
+    return { state: cached, chatMessages: [], meta: null };
+  }
+}
+
+export async function appendChatMessageSQLite(
+  id: string,
+  modelId: string,
+  sender: "user" | "pet",
+  text: string,
+): Promise<void> {
+  if (!isTauriEnv()) return;
+  try {
+    await invoke("db_append_chat_message", { id, modelId, sender, text });
+  } catch (err) {
+    console.error("[SQLite] db_append_chat_message failed:", err);
+  }
+}
+
+export async function clearChatMessagesSQLite(): Promise<void> {
+  if (!isTauriEnv()) return;
+  try {
+    await invoke("db_clear_chat_messages");
+  } catch (err) {
+    console.error("[SQLite] db_clear_chat_messages failed:", err);
   }
 }
 
 export function clearPersistedState(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ignore
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
   }
+  if (isTauriEnv()) {
+    void invoke("db_reset_settings").catch(() => {});
+  }
+}
+
+export async function exportDatabaseBackup(): Promise<string | null> {
+  if (!isTauriEnv()) return null;
+  return invoke<string | null>("db_backup_export");
+}
+
+export async function importDatabaseBackup(): Promise<DatabaseSnapshot | null> {
+  if (!isTauriEnv()) return null;
+  return invoke<DatabaseSnapshot | null>("db_backup_import");
 }

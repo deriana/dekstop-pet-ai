@@ -1,3 +1,4 @@
+mod db;
 mod models;
 
 use std::{
@@ -450,6 +451,10 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            let db_state = db::init_database(app.handle())
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+            app.manage(db_state);
+
             if let Some(dash_window) = app.get_webview_window("dashboard") {
                 lock_webview_zoom(&dash_window);
             }
@@ -611,7 +616,14 @@ pub fn run() {
             exit_companion,
             models::import_model_zip,
             models::import_model_folder,
-            models::delete_custom_model
+            models::delete_custom_model,
+            db::db_load_state,
+            db::db_save_state,
+            db::db_append_chat_message,
+            db::db_clear_chat_messages,
+            db::db_reset_settings,
+            db::db_backup_export,
+            db::db_backup_import
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ruriru Companion");
