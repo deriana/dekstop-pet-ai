@@ -22,7 +22,8 @@
         "decorations": false,
         "alwaysOnTop": true,
         "shadow": false,
-        "resizable": true,
+        "resizable": false,
+        "zoomHotkeysEnabled": false,
         "skipTaskbar": true,
         "center": true
       },
@@ -39,6 +40,7 @@
         "alwaysOnTop": false,
         "shadow": true,
         "resizable": true,
+        "zoomHotkeysEnabled": false,
         "skipTaskbar": false,
         "center": true
       }

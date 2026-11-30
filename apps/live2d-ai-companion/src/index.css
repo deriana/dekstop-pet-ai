@@ -34,8 +34,21 @@ body.mode-dashboard #root {
   position: relative;
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow: hidden !important;
+  overscroll-behavior: none;
   background: transparent !important;
+}
+
+html:not(.mode-dashboard),
+html:not(.mode-dashboard) body,
+html:not(.mode-dashboard) #root {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+}
+
+html:not(.mode-dashboard)::-webkit-scrollbar,
+html:not(.mode-dashboard) body::-webkit-scrollbar {
+  display: none;
 }
 
 .live2d-stage {

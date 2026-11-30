@@ -233,10 +233,10 @@ export function DashboardApp() {
               value={selectedCharacter}
               onChange={(e) => {
                 setSelectedCharacter(e.target.value);
-                showToast("Slot switcher masih mock — model aktif: Witch (魔女)");
+                showToast("Slot switcher masih mock — model aktif: Huohuo (霍霍)");
               }}
             >
-              <option value="witch">Utama • Witch (魔女)</option>
+              <option value="witch">Utama • Huohuo (霍霍)</option>
               <option value="kamiya">Arsip • Kamiyahakuko (Mock)</option>
             </select>
           </label>
@@ -338,11 +338,11 @@ export function DashboardApp() {
               <div className="dash-grid-2">
                 <div className="dash-card is-selected">
                   <div className="dash-card-top">
-                    <strong>Witch (魔女)</strong>
+                    <strong>Huohuo (霍霍)</strong>
                     <span className="dash-badge-live">Aktif</span>
                   </div>
                   <p className="dash-muted">
-                    Live2D Cubism 5 • 12 Ekspresi • 1 Idle Motion • Tekstur 8192
+                    Live2D Cubism 4/5 • 6 Ekspresi • Idle & Tap Motions • Tekstur 8192
                   </p>
                   <div className="dash-control-group">
                     <div className="dash-range-head">

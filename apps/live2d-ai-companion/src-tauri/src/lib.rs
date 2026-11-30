@@ -1,6 +1,6 @@
 use std::{
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc,
     },
     thread,
@@ -20,6 +20,7 @@ const BASE_WINDOW_HEIGHT: f64 = 450.0;
 struct SharedInteractionState {
     click_through: AtomicBool,
     current_ignore: AtomicBool,
+    resize_seq: AtomicU64,
 }
 
 #[derive(Clone, Serialize)]
@@ -160,10 +161,68 @@ fn set_ignore_cursor(
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn hyprland_resize_pet_window(target_w: u32, target_h: u32) -> bool {
+    let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") else {
+        return false;
+    };
+    let Ok(sig) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE") else {
+        return false;
+    };
+    let socket_path = format!("{runtime_dir}/hypr/{sig}/.socket.sock");
+
+    let Some(clients_raw) = hyprland_ipc_request(&socket_path, "j/clients") else {
+        return false;
+    };
+    let Ok(clients) = serde_json::from_str::<serde_json::Value>(&clients_raw) else {
+        return false;
+    };
+    let Some(arr) = clients.as_array() else {
+        return false;
+    };
+    let Some(pet) = arr.iter().find(|c| {
+        c.get("class").and_then(|v| v.as_str()) == Some("live2d-ai-companion")
+            && matches!(
+                c.get("title").and_then(|v| v.as_str()),
+                Some("Ruriru Companion — Pet Overlay") | Some("Live2D Pet Overlay")
+            )
+    }) else {
+        return false;
+    };
+    let Some(addr) = pet.get("address").and_then(|v| v.as_str()) else {
+        return false;
+    };
+
+    let cmd = format!("dispatch resizewindowpixel exact {target_w} {target_h},address:{addr}");
+    hyprland_ipc_request(&socket_path, &cmd).is_some()
+}
+
+/// Locks WebView zoom level to 1.0 (disables native WebKitGTK pinch-to-zoom & zoom hotkeys).
+fn lock_webview_zoom(win: &tauri::WebviewWindow) {
+    let _ = win.set_zoom(1.0);
+    #[cfg(target_os = "linux")]
+    {
+        let _ = win.with_webview(|wv| {
+            use webkit2gtk::WebViewExt;
+            let view = wv.inner();
+            view.set_zoom_level(1.0);
+            view.connect_zoom_level_notify(|v| {
+                if (v.zoom_level() - 1.0).abs() > 0.001 {
+                    v.set_zoom_level(1.0);
+                }
+            });
+        });
+    }
+}
+
 /// Dynamically resizes the transparent pet overlay window proportionally to character scale
-/// while keeping the character centered at the same screen coordinates.
+/// while keeping mouse edge-resizing locked off afterwards.
 #[tauri::command]
-fn set_window_scale(app: AppHandle, scale: f64) -> Result<(), String> {
+fn set_window_scale(
+    app: AppHandle,
+    state: State<'_, Arc<SharedInteractionState>>,
+    scale: f64,
+) -> Result<(), String> {
     let Some(pet) = app.get_webview_window("main") else {
         return Ok(());
     };
@@ -171,23 +230,42 @@ fn set_window_scale(app: AppHandle, scale: f64) -> Result<(), String> {
     let target_w = (BASE_WINDOW_WIDTH * clamped).round();
     let target_h = (BASE_WINDOW_HEIGHT * clamped).round();
 
+    let seq = state.resize_seq.fetch_add(1, Ordering::SeqCst) + 1;
+    let _ = pet.set_resizable(true);
+
     let scale_factor = pet.scale_factor().unwrap_or(1.0);
     let old_pos = pet.outer_position().ok();
     let old_size = pet.outer_size().ok();
 
-    pet.set_size(LogicalSize::new(target_w, target_h))
-        .map_err(|err| format!("Failed to resize pet window: {err}"))?;
+    let _ = pet.set_size(LogicalSize::new(target_w, target_h));
 
-    if let (Some(pos), Some(size)) = (old_pos, old_size) {
-        let old_lx = pos.x as f64 / scale_factor;
-        let old_ly = pos.y as f64 / scale_factor;
-        let old_lw = size.width as f64 / scale_factor;
-        let old_lh = size.height as f64 / scale_factor;
+    #[cfg(target_os = "linux")]
+    let resized_via_hyprland = hyprland_resize_pet_window(target_w as u32, target_h as u32);
+    #[cfg(not(target_os = "linux"))]
+    let resized_via_hyprland = false;
 
-        let new_x = old_lx + (old_lw - target_w) * 0.5;
-        let new_y = old_ly + (old_lh - target_h) * 0.5;
-        let _ = pet.set_position(LogicalPosition::new(new_x.round(), new_y.round()));
+    if !resized_via_hyprland {
+        if let (Some(pos), Some(size)) = (old_pos, old_size) {
+            let old_lx = pos.x as f64 / scale_factor;
+            let old_ly = pos.y as f64 / scale_factor;
+            let old_lw = size.width as f64 / scale_factor;
+            let old_lh = size.height as f64 / scale_factor;
+
+            let new_x = old_lx + (old_lw - target_w) * 0.5;
+            let new_y = old_ly + (old_lh - target_h) * 0.5;
+            let _ = pet.set_position(LogicalPosition::new(new_x.round(), new_y.round()));
+        }
     }
+
+    // Re-lock mouse edge-resizing shortly after the latest scale adjustment settles
+    let pet_clone = pet.clone();
+    let state_clone = state.inner().clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(180));
+        if state_clone.resize_seq.load(Ordering::SeqCst) == seq {
+            let _ = pet_clone.set_resizable(false);
+        }
+    });
 
     Ok(())
 }
@@ -216,10 +294,12 @@ fn ensure_pet_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
         .find(|w| w.label == "main")
         .cloned()
         .ok_or_else(|| "Pet window configuration ('main') not found".to_string())?;
-    WebviewWindowBuilder::from_config(app, &cfg)
+    let pet = WebviewWindowBuilder::from_config(app, &cfg)
         .map_err(|e| format!("Failed to prepare pet window builder: {e}"))?
         .build()
-        .map_err(|e| format!("Failed to recreate pet window: {e}"))
+        .map_err(|e| format!("Failed to recreate pet window: {e}"))?;
+    lock_webview_zoom(&pet);
+    Ok(pet)
 }
 
 /// Returns whether the pet overlay window (`main`) currently exists and is visible.
@@ -289,6 +369,7 @@ pub fn run() {
     let shared_state = Arc::new(SharedInteractionState {
         click_through: AtomicBool::new(false),
         current_ignore: AtomicBool::new(false),
+        resize_seq: AtomicU64::new(0),
     });
 
     tauri::Builder::default()
@@ -312,7 +393,12 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            if let Some(dash_window) = app.get_webview_window("dashboard") {
+                lock_webview_zoom(&dash_window);
+            }
+
             if let Some(pet_window) = app.get_webview_window("main") {
+                lock_webview_zoom(&pet_window);
                 let _ = pet_window.set_ignore_cursor_events(false);
 
                 // Lightweight 20Hz OS cursor monitor on the pet overlay:
