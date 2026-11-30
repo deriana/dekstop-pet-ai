@@ -46,11 +46,12 @@ Centang = sudah diimplementasi, lolos `pnpm typecheck` + `pnpm build:web` (+ `ca
 Urutan kira-kira dari paling ringan. Satu fitur = satu commit `feat(...)`.
 
 - [x] **Auto Reaksi & Pengingat Istirahat** — sub-tab Chat → Reaksi: ekspresi kaget & dialog sesuai arah drag (atas/bawah/kiri/kanan), elus kepala & pegang tahan, sapaan saat app dibuka, serta timer istirahat/minum/custom (on/off + interval, tersimpan di SQLite) dengan bubble khusus pengingat.
-- [ ] **Simpan posisi terakhir pet + Snap ke taskbar** — posisi X/Y di SQLite, toggle snap di tab Environment. Hati-hati di Wayland/Hyprland (posisi window dikontrol compositor).
-- [x] **Live2D Parameter Tester** — tab Live2D Editor: daftar parameter Cubism asli model aktif + slider manual dengan override real-time & tombol reset.
+- [x] **Simpan posisi terakhir pet + Snap ke taskbar** — posisi X/Y di SQLite (`petPosition`, `snapToTaskbar`), tombol Snap Sekarang di tab Environment (`get_pet_position`, `set_pet_position`, `snap_pet_to_taskbar` dengan guard `cfg(target_os = "linux")` untuk Wayland/Hyprland).
+- [x] **Live2D Parameter Tester** — tab Live2D Editor: daftar parameter Cubism asli model aktif + slider manual dengan override real-time & tombol reset + Visual Preview Live2D (scroll zoom & drag pan).
 - [x] **Tombol "Tes Koneksi Ollama & Provider AI"** di Chat → API Key — mendukung Ollama lokal (`checkOllamaConnection()`), Google Gemini, OpenRouter, dan OpenAI-compatible (`src/services/aiConnection.ts`), plus enkripsi `apiKey` AES-256-GCM di SQLite (`src-tauri/src/crypto.rs`).
 - [x] **Developer Terminal Log** — tab Developer di Control Center untuk memantau log real-time aktivitas Model, API Key/LLM, TTS, SQLite, dan sistem (dengan filter kategori/level, pencarian, salin, bersihkan).
-- [ ] **Multi-bahasa UI (ID/EN/JP)** — dropdown bahasa sekarang hanya tersimpan, belum menerjemahkan label.
+- [x] **Multi-bahasa UI (ID/EN/JP)** — `src/utils/i18n.ts` menerjemahkan navigasi, topbar, pet overlay, dan halaman Home secara live saat dropdown bahasa diubah.
+- [x] **Tab Home / Beranda** — `src/components/HomeTab.tsx` berisi sambutan, akses cepat, panduan kontrol karakter, dan kredit pembuat (`Deryana`).
 
 ## 4. TODO — Fitur Major (jadwalkan hari libur, JANGAN dikerjakan di sesi minor)
 
