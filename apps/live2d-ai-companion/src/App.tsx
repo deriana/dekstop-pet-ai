@@ -586,6 +586,7 @@ export function App() {
       className="companion-root"
       onContextMenu={(e) => {
         e.preventDefault();
+        if (windowInteraction.consumeSuppressContextMenu()) return;
         void windowInteraction.openDashboard();
       }}
     >

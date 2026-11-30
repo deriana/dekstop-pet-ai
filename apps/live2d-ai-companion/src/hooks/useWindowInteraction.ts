@@ -39,6 +39,8 @@ export function useWindowInteraction({
   const pointerDownPosRef = useRef<{ x: number; y: number; lx: number; ly: number } | null>(null);
   const draggingRef = useRef<boolean>(false);
   const rightPettingRef = useRef<boolean>(false);
+  const rightStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressContextMenuRef = useRef<boolean>(false);
   const holdTriggeredRef = useRef<boolean>(false);
   const holdTimerRef = useRef<number | null>(null);
   const petGestureRef = useRef<{
@@ -292,6 +294,8 @@ export function useWindowInteraction({
       // Right-click drag: stroke/pet the character without moving the window
       if (e.button === 2) {
         rightPettingRef.current = true;
+        rightStartPosRef.current = { x: e.clientX, y: e.clientY };
+        suppressContextMenuRef.current = false;
         petGestureRef.current.lastX = localX;
         petGestureRef.current.lastDir = 0;
         petGestureRef.current.reversals = 0;
@@ -350,6 +354,15 @@ export function useWindowInteraction({
       }
 
       if (rightPettingRef.current) {
+        if (
+          rightStartPosRef.current &&
+          Math.hypot(
+            e.clientX - rightStartPosRef.current.x,
+            e.clientY - rightStartPosRef.current.y,
+          ) > 4
+        ) {
+          suppressContextMenuRef.current = true;
+        }
         const rect = e.currentTarget.getBoundingClientRect();
         detectHeadPet(e.clientX - rect.left, e.clientY - rect.top, rect.height, true);
         return;
@@ -404,6 +417,12 @@ export function useWindowInteraction({
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button === 2 || rightPettingRef.current) {
         rightPettingRef.current = false;
+        rightStartPosRef.current = null;
+        if (suppressContextMenuRef.current) {
+          window.setTimeout(() => {
+            suppressContextMenuRef.current = false;
+          }, 120);
+        }
         try {
           if (e.currentTarget.hasPointerCapture(e.pointerId)) {
             e.currentTarget.releasePointerCapture(e.pointerId);
@@ -441,6 +460,12 @@ export function useWindowInteraction({
     holdTriggeredRef.current = false;
   }, [clearHoldTimer]);
 
+  const consumeSuppressContextMenu = useCallback((): boolean => {
+    const shouldSuppress = suppressContextMenuRef.current;
+    suppressContextMenuRef.current = false;
+    return shouldSuppress;
+  }, []);
+
   return {
     isTauri: isTauriRuntime(),
     setIgnoreCursor,
@@ -449,6 +474,7 @@ export function useWindowInteraction({
     startWindowDrag,
     minimizeWindow,
     exitApplication,
+    consumeSuppressContextMenu,
     handleCanvasPointerDown,
     handleCanvasPointerMove,
     handleCanvasPointerUp,
