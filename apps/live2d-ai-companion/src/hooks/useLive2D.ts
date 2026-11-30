@@ -187,6 +187,10 @@ export function useLive2D({
     engineRef.current?.setNormalizedPointer(nx, ny);
   }, []);
 
+  const setPan = useCallback((x: number, y: number) => {
+    engineRef.current?.setPan(x, y);
+  }, []);
+
   const getCurrentFps = useCallback((): number => {
     return engineRef.current?.getCurrentFps() ?? 0;
   }, []);
@@ -214,6 +218,7 @@ export function useLive2D({
     setParameter,
     resetParameters,
     setPointerNormalized,
+    setPan,
     isPointInsideCharacter,
     getCurrentFps,
     getKeyRigTelemetry,

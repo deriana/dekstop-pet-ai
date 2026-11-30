@@ -229,6 +229,8 @@ export class Live2DEngine {
 
   private destroyed = false;
   private userScale = 1.0;
+  private panX = 0;
+  private panY = 0;
   private sensitivity = 0.75;
   private targetFps = 60;
   private targetPointerX = 0;
@@ -390,7 +392,13 @@ export class Live2DEngine {
   }
 
   setScale(scale: number): void {
-    this.userScale = clamp(scale, 0.5, 2.0);
+    this.userScale = clamp(scale, 0.35, 3.0);
+    this.layoutModel();
+  }
+
+  setPan(x: number, y: number): void {
+    this.panX = x;
+    this.panY = y;
     this.layoutModel();
   }
 
@@ -565,8 +573,8 @@ export class Live2DEngine {
 
     this.model.scale.set(scale);
     this.model.anchor.set(0.5, 0.5);
-    this.model.x = width * 0.5;
-    this.model.y = height * 0.53;
+    this.model.x = width * 0.5 + this.panX;
+    this.model.y = height * 0.53 + this.panY;
   }
 
   private handleVisibilityChange(): void {

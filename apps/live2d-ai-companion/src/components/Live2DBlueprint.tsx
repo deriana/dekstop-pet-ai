@@ -78,6 +78,12 @@ export function Live2DBlueprint({
     prevOverridesRef.current = overrides;
   }, [live2d.loadState, live2d.resetParameters, live2d.setParameter, overrides]);
 
+  // Sync pan offset directly into PIXI model position so zooming never clips the character
+  useEffect(() => {
+    if (live2d.loadState !== "ready") return;
+    live2d.setPan(panOffset.x, panOffset.y);
+  }, [live2d.loadState, live2d.setPan, panOffset.x, panOffset.y]);
+
   // Attach non-passive wheel listener so mouse-wheel zoom doesn't scroll the dashboard
   useEffect(() => {
     const el = stageRef.current;
@@ -132,7 +138,7 @@ export function Live2DBlueprint({
         ref={stageRef}
         style={{
           position: "relative",
-          height: 320,
+          height: 380,
           borderRadius: 12,
           overflow: "hidden",
           border: "1px solid rgba(56, 189, 248, 0.28)",
@@ -207,7 +213,6 @@ export function Live2DBlueprint({
           style={{
             width: "100%",
             height: "100%",
-            transform: `translate(${panOffset.x}px, ${panOffset.y}px)`,
           }}
         />
 
