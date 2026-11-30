@@ -112,8 +112,18 @@ export class Live2DParameterManager {
   }
 }
 
+export interface Live2DMotionEntry {
+  group: string;
+  index: number;
+  file: string;
+}
+
 export interface Live2DEngineCallbacks {
-  onReady?: (expressions: string[], parameters: string[]) => void;
+  onReady?: (
+    expressions: string[],
+    parameters: string[],
+    motions: Live2DMotionEntry[],
+  ) => void;
   onError?: (code: Live2DErrorCode, message: string) => void;
 }
 
@@ -137,7 +147,9 @@ export class Live2DEngine {
   private pointerActive = false;
   private pointerIdleSeconds = 0;
   private availableExpressions: string[] = [];
+  private availableMotions: Live2DMotionEntry[] = [];
   private isSpeaking = false;
+  private autoExpression = true;
 
   private readonly handleResizeBound: () => void;
   private readonly handleVisibilityBound: () => void;
@@ -238,6 +250,19 @@ export class Live2DEngine {
         .map((exp) => exp.Name ?? exp.name ?? "")
         .filter((name: string): name is string => Boolean(name));
 
+      // Register available motion groups cleanly
+      const motionDefs = (loadedModel.internalModel?.motionManager?.definitions ??
+        {}) as Record<string, Array<{ File?: string; file?: string }> | undefined>;
+      const parsedMotions: Live2DMotionEntry[] = [];
+      for (const [group, list] of Object.entries(motionDefs)) {
+        if (!Array.isArray(list)) continue;
+        list.forEach((entry, index) => {
+          const file = entry?.File ?? entry?.file ?? `${group}_${index}`;
+          parsedMotions.push({ group, index, file });
+        });
+      }
+      this.availableMotions = parsedMotions;
+
       this.app.stage.addChild(loadedModel);
       this.layoutModel();
 
@@ -260,6 +285,7 @@ export class Live2DEngine {
       this.callbacks.onReady?.(
         this.availableExpressions,
         this.paramManager.getAvailableParameters(),
+        this.availableMotions,
       );
     } catch (err: unknown) {
       if (this.destroyed) return;
@@ -283,6 +309,10 @@ export class Live2DEngine {
   setSpeaking(speaking: boolean): void {
     this.isSpeaking = speaking;
     this.lipSyncDriver.setSpeaking(speaking);
+  }
+
+  setAutoExpression(enabled: boolean): void {
+    this.autoExpression = enabled;
   }
 
   setNormalizedPointer(nx: number, ny: number): void {
@@ -329,6 +359,28 @@ export class Live2DEngine {
     void this.model.expression(name);
   }
 
+  resetExpression(): void {
+    if (!this.model) return;
+    try {
+      const expMgr = this.model.internalModel?.motionManager?.expressionManager as
+        | { resetExpression?: () => void }
+        | undefined;
+      expMgr?.resetExpression?.();
+    } catch {
+      // Safely ignore if expression manager is unavailable
+    }
+  }
+
+  triggerMotion(group: string, index = 0): void {
+    if (!this.model) return;
+    try {
+      this.model.internalModel?.motionManager?.stopAllMotions();
+      void this.model.motion(group, index, 3);
+    } catch {
+      // Ignore missing motion
+    }
+  }
+
   triggerMood(mood: CompanionMood): string | null {
     if (!this.model || this.availableExpressions.length === 0) return null;
 
@@ -366,7 +418,7 @@ export class Live2DEngine {
     }
 
     let triggeredExpression: string | null = null;
-    if (this.availableExpressions.length > 0) {
+    if (this.autoExpression && this.availableExpressions.length > 0) {
       triggeredExpression = pickRandom(this.availableExpressions);
       void this.model.expression(triggeredExpression);
     }
@@ -471,8 +523,13 @@ export class Live2DEngine {
       this.paramManager.set("ParamMouthForm", 0.35);
     }
 
-    // Sparse, calm idle expression variation when not actively speaking
-    if (idle.shouldCycleExpression && !this.isSpeaking && this.availableExpressions.length > 0) {
+    // Sparse, calm idle expression variation when autoExpression is enabled
+    if (
+      this.autoExpression &&
+      idle.shouldCycleExpression &&
+      !this.isSpeaking &&
+      this.availableExpressions.length > 0
+    ) {
       const calmCandidates = this.availableExpressions.filter(
         (name) => !name.toLowerCase().includes("shake"),
       );

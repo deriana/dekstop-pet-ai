@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
+import type { Live2DMotionEntry } from "../services/live2d";
 import { pickRandom } from "../utils/animation";
 import {
   DEFAULT_SETTINGS,
@@ -33,20 +34,51 @@ interface MockLogMessage {
   text: string;
 }
 
-const DEFAULT_WITCH_EXPRESSIONS = [
-  "StarEyes",
-  "HeartEyes",
+const DEFAULT_HUOHUO_EXPRESSIONS = [
+  "HugPillow",
+  "Flag1",
+  "Flag2",
   "Angry",
   "Cry",
-  "DarkFace",
-  "HatToggle",
-  "GlassesToggle",
-  "RibbonToggle",
-  "GhostToggle",
-  "StaffSummon",
-  "GamingPose",
-  "MicPose",
+  "WhiteEyes",
 ];
+
+const DEFAULT_HUOHUO_MOTIONS: Live2DMotionEntry[] = [
+  { group: "Idle", index: 0, file: "Scene1.motion3.json" },
+  { group: "TapBody", index: 0, file: "haoqi.motion3.json" },
+  { group: "TapBody", index: 1, file: "yaotou.motion3.json" },
+  { group: "TapBody", index: 2, file: "qizi.motion3.json" },
+  { group: "TapBody", index: 3, file: "keshui.motion3.json" },
+  { group: "TapBody", index: 4, file: "linghun.motion3.json" },
+  { group: "TapBody", index: 5, file: "zhentou.motion3.json" },
+];
+
+const EXPRESSION_LABELS: Record<string, string> = {
+  HugPillow: "Bawa Bantal",
+  Flag1: "Tongkat Bendera 1",
+  Flag2: "Tongkat Bendera 2",
+  Angry: "Marah",
+  Cry: "Menangis",
+  WhiteEyes: "Kaget",
+};
+
+const MOTION_LABELS: Record<string, string> = {
+  "Scene1.motion3.json": "Idle Ekor",
+  "haoqi.motion3.json": "Penasaran",
+  "yaotou.motion3.json": "Geleng Kepala",
+  "qizi.motion3.json": "Ayun Tongkat",
+  "keshui.motion3.json": "Mengantuk",
+  "linghun.motion3.json": "Roh Keluar",
+  "zhentou.motion3.json": "Peluk Bantal",
+};
+
+function formatExpressionLabel(name: string): string {
+  return EXPRESSION_LABELS[name] ?? name;
+}
+
+function formatMotionLabel(entry: Live2DMotionEntry): string {
+  return MOTION_LABELS[entry.file] ?? entry.file.replace(/\.motion3\.json$/i, "");
+}
 
 const INITIAL_MOCK_CHAT: MockLogMessage[] = [
   {
@@ -73,8 +105,11 @@ export function DashboardApp() {
     ...DEFAULT_SETTINGS,
     showChatBar: true,
     showSpeechBubble: true,
+    autoExpression: true,
   });
-  const [expressions, setExpressions] = useState<string[]>(DEFAULT_WITCH_EXPRESSIONS);
+  const [expressions, setExpressions] = useState<string[]>(DEFAULT_HUOHUO_EXPRESSIONS);
+  const [motions, setMotions] = useState<Live2DMotionEntry[]>(DEFAULT_HUOHUO_MOTIONS);
+  const [activeExpression, setActiveExpression] = useState<string | null>(null);
 
   // Mock UI state for rich preview tabs
   const [selectedCharacter, setSelectedCharacter] = useState<string>("witch");
@@ -137,10 +172,32 @@ export function DashboardApp() {
 
   const triggerExpression = useCallback(
     (name: string) => {
+      setActiveExpression(name);
       if (inTauri) {
         void emit(PET_EVENTS.TRIGGER_EXPRESSION, { name }).catch(() => {});
       }
-      showToast(`Ekspresi "${name}" diterapkan ke karakter`);
+      showToast(`Mode "${formatExpressionLabel(name)}" diaktifkan`);
+    },
+    [inTauri, showToast],
+  );
+
+  const resetExpression = useCallback(() => {
+    setActiveExpression(null);
+    if (inTauri) {
+      void emit(PET_EVENTS.RESET_EXPRESSION).catch(() => {});
+    }
+    showToast("Karakter dikembalikan ke mode Normal");
+  }, [inTauri, showToast]);
+
+  const triggerMotion = useCallback(
+    (entry: Live2DMotionEntry) => {
+      if (inTauri) {
+        void emit(PET_EVENTS.TRIGGER_MOTION, {
+          group: entry.group,
+          index: entry.index,
+        }).catch(() => {});
+      }
+      showToast(`Animasi "${formatMotionLabel(entry)}" diputar`);
     },
     [inTauri, showToast],
   );
@@ -169,10 +226,14 @@ export function DashboardApp() {
 
     listen<{
       expressions?: string[];
+      motions?: Live2DMotionEntry[];
       settings?: PetOverlaySettings;
     }>(PET_EVENTS.STATE_SYNC, (e) => {
       if (e.payload?.expressions && e.payload.expressions.length > 0) {
         setExpressions(e.payload.expressions);
+      }
+      if (e.payload?.motions && e.payload.motions.length > 0) {
+        setMotions(e.payload.motions);
       }
       if (e.payload?.settings) {
         setSettings(e.payload.settings);
@@ -378,6 +439,28 @@ export function DashboardApp() {
                       }
                     />
                   </div>
+                  <div className="dash-control-group">
+                    <label className="dash-field">
+                      <span>Mode / Properti Cepat</span>
+                      <select
+                        value={activeExpression ?? "__normal__"}
+                        onChange={(e) => {
+                          if (e.target.value === "__normal__") {
+                            resetExpression();
+                          } else {
+                            triggerExpression(e.target.value);
+                          }
+                        }}
+                      >
+                        <option value="__normal__">Normal (Default)</option>
+                        {expressions.map((exp) => (
+                          <option key={exp} value={exp}>
+                            {formatExpressionLabel(exp)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
                 </div>
 
                 <div className="dash-card">
@@ -405,52 +488,74 @@ export function DashboardApp() {
           {activeTab === "animation" && (
             <section className="dash-section">
               <div className="dash-section-head">
-                <h1>Animasi & Ekspresi</h1>
+                <h1>Mode, Ekspresi & Animasi</h1>
                 <span className="dash-badge-live">Live Control</span>
               </div>
 
               <div className="dash-card">
-                <h3>Ekspresi Karakter ({expressions.length})</h3>
+                <h3>Mode & Properti Karakter ({expressions.length})</h3>
                 <p className="dash-muted">
-                  Klik tombol di bawah untuk langsung memicu ekspresi pada karakter di desktop.
+                  Ganti pose, properti (seperti bantal / tongkat bendera), atau ekspresi karakter
+                  secara langsung.
                 </p>
                 <div className="dash-chip-grid">
+                  <button
+                    type="button"
+                    className={`dash-chip-btn ${activeExpression === null ? "is-active" : ""}`}
+                    onClick={resetExpression}
+                  >
+                    Normal (Reset)
+                  </button>
                   {expressions.map((exp) => (
                     <button
                       key={exp}
                       type="button"
-                      className="dash-chip-btn"
+                      className={`dash-chip-btn ${activeExpression === exp ? "is-active" : ""}`}
                       onClick={() => triggerExpression(exp)}
                     >
-                      {exp}
+                      {formatExpressionLabel(exp)}
                     </button>
                   ))}
                 </div>
               </div>
 
               <div className="dash-card">
-                <h3>Perilaku Idle & Motion (Mock)</h3>
+                <h3>Putar Animasi / Motion ({motions.length})</h3>
+                <p className="dash-muted">
+                  Klik untuk memutar animasi gerak Live2D secara langsung pada karakter.
+                </p>
+                <div className="dash-chip-grid">
+                  {motions.map((m) => (
+                    <button
+                      key={`${m.group}-${m.index}-${m.file}`}
+                      type="button"
+                      className="dash-chip-btn"
+                      onClick={() => triggerMotion(m)}
+                    >
+                      {formatMotionLabel(m)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="dash-card">
+                <h3>Pengaturan Mode Otomatis</h3>
                 <div className="dash-toggle-list">
                   <label className="dash-switch-row">
                     <div>
-                      <strong>Natural Eye Blink</strong>
-                      <small>Kedipan mata otomatis dengan interval acak</small>
+                      <strong>Otomatis Ganti Mode (Idle & Klik)</strong>
+                      <small>
+                        Matikan untuk mengunci mode pilihan dari Dashboard (misal tetap bawa bantal
+                        atau tongkat)
+                      </small>
                     </div>
-                    <input type="checkbox" defaultChecked />
-                  </label>
-                  <label className="dash-switch-row">
-                    <div>
-                      <strong>Breathing & Gentle Sway</strong>
-                      <small>Gerakan napas halus dan ayunan kepala ringan</small>
-                    </div>
-                    <input type="checkbox" defaultChecked />
-                  </label>
-                  <label className="dash-switch-row">
-                    <div>
-                      <strong>Global Desktop Eye Tracking</strong>
-                      <small>Mata karakter mengikuti kursor di seluruh monitor</small>
-                    </div>
-                    <input type="checkbox" defaultChecked />
+                    <input
+                      type="checkbox"
+                      checked={settings.autoExpression}
+                      onChange={(e) =>
+                        patchPetSettings({ autoExpression: e.target.checked })
+                      }
+                    />
                   </label>
                 </div>
               </div>

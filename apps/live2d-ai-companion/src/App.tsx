@@ -17,12 +17,14 @@ import {
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
+  autoExpression: boolean;
 }
 
 const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   ...DEFAULT_SETTINGS,
   showChatBar: true,
   showSpeechBubble: true,
+  autoExpression: true,
 };
 
 /**
@@ -83,6 +85,7 @@ export function App() {
     sensitivity: settings.interactionSensitivity,
     isSpeaking,
     mood,
+    autoExpression: settings.autoExpression,
   });
 
   const handleCharacterClick = useCallback(
@@ -136,15 +139,22 @@ export function App() {
     [inTauri, settings.showSpeechBubble, speakMock],
   );
 
-  // Sync expressions list & state to the separate Control Center window
+  // Sync expressions list, motions & state to the separate Control Center window
   const publishState = useCallback(() => {
     if (!inTauri) return;
     void emit(PET_EVENTS.STATE_SYNC, {
       expressions: live2d.availableExpressions,
+      motions: live2d.availableMotions,
       loadState: live2d.loadState,
       settings,
     }).catch(() => {});
-  }, [inTauri, live2d.availableExpressions, live2d.loadState, settings]);
+  }, [
+    inTauri,
+    live2d.availableExpressions,
+    live2d.availableMotions,
+    live2d.loadState,
+    settings,
+  ]);
 
   useEffect(() => {
     publishState();
@@ -162,6 +172,16 @@ export function App() {
     listen<{ name: string }>(PET_EVENTS.TRIGGER_EXPRESSION, (e) => {
       if (e.payload?.name) {
         live2d.triggerExpression(e.payload.name);
+      }
+    }).then((fn) => unlisteners.push(fn));
+
+    listen(PET_EVENTS.RESET_EXPRESSION, () => {
+      live2d.resetExpression();
+    }).then((fn) => unlisteners.push(fn));
+
+    listen<{ group: string; index?: number }>(PET_EVENTS.TRIGGER_MOTION, (e) => {
+      if (e.payload?.group) {
+        live2d.triggerMotion(e.payload.group, e.payload.index ?? 0);
       }
     }).then((fn) => unlisteners.push(fn));
 

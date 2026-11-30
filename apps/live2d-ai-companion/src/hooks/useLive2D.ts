@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Live2DEngine } from "../services/live2d";
+import { Live2DEngine, type Live2DMotionEntry } from "../services/live2d";
 import type {
   CharacterTapEvent,
   CompanionMood,
@@ -13,6 +13,7 @@ export interface UseLive2DOptions {
   sensitivity: number;
   isSpeaking: boolean;
   mood: CompanionMood;
+  autoExpression?: boolean;
   modelUrl?: string;
 }
 
@@ -21,6 +22,7 @@ export function useLive2D({
   sensitivity,
   isSpeaking,
   mood,
+  autoExpression = true,
   modelUrl = MODEL_URL,
 }: UseLive2DOptions) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -30,6 +32,7 @@ export function useLive2D({
   const [errorCode, setErrorCode] = useState<Live2DErrorCode | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [availableExpressions, setAvailableExpressions] = useState<string[]>([]);
+  const [availableMotions, setAvailableMotions] = useState<Live2DMotionEntry[]>([]);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   // Initialize PIXI & Live2D engine once per modelUrl / explicit reload
@@ -42,8 +45,9 @@ export function useLive2D({
     setErrorMessage(null);
 
     const engine = new Live2DEngine(container, {
-      onReady: (expressions) => {
+      onReady: (expressions, _parameters, motions) => {
         setAvailableExpressions(expressions);
+        setAvailableMotions(motions);
         setLoadState("ready");
       },
       onError: (code, message) => {
@@ -57,6 +61,7 @@ export function useLive2D({
     engine.setScale(scale);
     engine.setSensitivity(sensitivity);
     engine.setSpeaking(isSpeaking);
+    engine.setAutoExpression(autoExpression);
 
     void engine.initialize(modelUrl);
 
@@ -83,10 +88,14 @@ export function useLive2D({
   }, [isSpeaking]);
 
   useEffect(() => {
-    if (loadState === "ready") {
+    engineRef.current?.setAutoExpression(autoExpression);
+  }, [autoExpression]);
+
+  useEffect(() => {
+    if (loadState === "ready" && autoExpression) {
       engineRef.current?.triggerMood(mood);
     }
-  }, [mood, loadState]);
+  }, [mood, loadState, autoExpression]);
 
   // Window-wide smooth pointer tracking (zero React setState per frame)
   useEffect(() => {
@@ -133,6 +142,14 @@ export function useLive2D({
     engineRef.current?.triggerExpressionByName(name);
   }, []);
 
+  const resetExpression = useCallback(() => {
+    engineRef.current?.resetExpression();
+  }, []);
+
+  const triggerMotion = useCallback((group: string, index = 0) => {
+    engineRef.current?.triggerMotion(group, index);
+  }, []);
+
   const setPointerNormalized = useCallback((nx: number, ny: number) => {
     engineRef.current?.setNormalizedPointer(nx, ny);
   }, []);
@@ -147,8 +164,11 @@ export function useLive2D({
     errorCode,
     errorMessage,
     availableExpressions,
+    availableMotions,
     triggerTap,
     triggerExpression,
+    resetExpression,
+    triggerMotion,
     setPointerNormalized,
     isPointInsideCharacter,
     reloadModel,
