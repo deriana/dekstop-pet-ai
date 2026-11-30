@@ -26,7 +26,7 @@ public/cubism/live2dcubismcore.min.js
 apps/*/public/cubism/live2dcubismcore.min.js
 
 # Extracted heavy Live2D binary assets (kept locally on disk; model3 config tracked)
-apps/*/public/models/character/*.moc3
-apps/*/public/models/character/*.png
-apps/*/public/models/character/*.4096/
-apps/*/public/models/character/*.8192/
+apps/*/public/models/*/*.moc3
+apps/*/public/models/*/*.png
+apps/*/public/models/*/*.4096/
+apps/*/public/models/*/*.8192/

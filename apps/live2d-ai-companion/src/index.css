@@ -296,14 +296,29 @@ body.mode-dashboard #root {
 .dash-inline-field select,
 .dash-lang-select,
 .dash-compact-select {
-  background: #232730;
+  color-scheme: dark;
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: #232730;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
   border: 1px solid #343946;
   color: #f1f5f9;
   border-radius: 7px;
-  padding: 5px 10px;
+  padding: 5px 26px 5px 10px;
   font: inherit;
   font-size: 12.5px;
   outline: none;
+  cursor: pointer;
+}
+
+.dash-inline-field select option,
+.dash-lang-select option,
+.dash-compact-select option,
+.dash-field select option {
+  background-color: #1e222b;
+  color: #f1f5f9;
 }
 
 .dash-check {
@@ -766,6 +781,7 @@ body.mode-dashboard #root {
 .dash-field input,
 .dash-field select,
 .dash-field textarea {
+  color-scheme: dark;
   background: #171920;
   border: 1px solid #323746;
   border-radius: 8px;
@@ -775,6 +791,17 @@ body.mode-dashboard #root {
   font-size: 13px;
   outline: none;
   user-select: text;
+}
+
+.dash-field select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: #171920;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 28px;
+  cursor: pointer;
 }
 
 .dash-table {
