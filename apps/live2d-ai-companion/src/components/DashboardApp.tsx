@@ -166,7 +166,6 @@ export function DashboardApp() {
   const [mockAutoHideFullscreen, setMockAutoHideFullscreen] = useState<boolean>(true);
   const [mockWindStrength, setMockWindStrength] = useState<number>(0.35);
   const [liveFps, setLiveFps] = useState<number | null>(null);
-  const [autostartEnabled, setAutostartEnabled] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [devLogs, setDevLogs] = useState<DevLogEntry[]>([]);
   const [devCategoryFilter, setDevCategoryFilter] = useState<"all" | DevLogCategory>("all");
@@ -1903,29 +1902,13 @@ export function DashboardApp() {
                 <div className="dash-toggle-list">
                   <label className="dash-switch-row">
                     <div>
-                      <strong>Jalankan Otomatis Saat Startup OS</strong>
-                      <small>Auto-start saat login (Windows Registry / Linux XDG Autostart)</small>
+                      <strong>Jalankan Otomatis Saat Startup OS (Nonaktif Saat Dev)</strong>
+                      <small>Dimatikan sementara selama tahap development agar tidak mendaftarkan binary debug</small>
                     </div>
                     <input
                       type="checkbox"
-                      checked={autostartEnabled}
-                      onChange={async (e) => {
-                        const target = e.target.checked;
-                        if (!inTauri) {
-                          setAutostartEnabled(target);
-                          return;
-                        }
-                        try {
-                          const next = await invoke<boolean>("set_autostart_enabled", { enabled: target });
-                          setAutostartEnabled(next);
-                          pushDevLog("system", "info", next ? "Autostart OS diaktifkan" : "Autostart OS dinonaktifkan");
-                          showToast(next ? "Autostart OS diaktifkan" : "Autostart OS dinonaktifkan");
-                        } catch (err: unknown) {
-                          const msg = err instanceof Error ? err.message : String(err);
-                          pushDevLog("system", "error", "Gagal mengubah autostart OS", msg);
-                          showToast(`Gagal ubah autostart: ${msg}`);
-                        }
-                      }}
+                      checked={false}
+                      disabled
                     />
                   </label>
                   <div className="dash-switch-row">
