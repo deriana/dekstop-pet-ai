@@ -6,6 +6,7 @@ import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import {
   getProviderPreset,
   isKnownDefaultEndpoint,
+  isKnownDefaultModel,
   testAiConnection,
   type AiConnectionTestResult,
 } from "../services/aiConnection";
@@ -1056,6 +1057,9 @@ export function DashboardApp() {
                           if (isKnownDefaultEndpoint(settings.ollamaEndpoint)) {
                             patch.ollamaEndpoint = nextPreset.defaultEndpoint;
                           }
+                          if (isKnownDefaultModel(settings.model)) {
+                            patch.model = nextPreset.defaultModel;
+                          }
                           patchPetSettings(patch);
                           setConnectionTestResult(null);
                         }}
@@ -1079,7 +1083,7 @@ export function DashboardApp() {
                       />
                     </label>
                     <label className="dash-field">
-                      <span>Model</span>
+                      <span>Model ({providerPreset.id})</span>
                       <input
                         type="text"
                         value={settings.model}
@@ -1087,6 +1091,20 @@ export function DashboardApp() {
                         onChange={(e) => patchPetSettings({ model: e.target.value })}
                       />
                     </label>
+                    <div className="dash-chip-grid">
+                      {providerPreset.suggestedModels.map((presetModel) => (
+                        <button
+                          key={presetModel}
+                          type="button"
+                          className={`dash-chip-btn ${
+                            settings.model === presetModel ? "is-active" : ""
+                          }`}
+                          onClick={() => patchPetSettings({ model: presetModel })}
+                        >
+                          {presetModel}
+                        </button>
+                      ))}
+                    </div>
                     <label className="dash-field">
                       <span>
                         API Key{" "}

@@ -10,7 +10,9 @@ export interface ProviderPreset {
   id: AiProviderId;
   defaultEndpoint: string;
   endpointPlaceholder: string;
+  defaultModel: string;
   modelPlaceholder: string;
+  suggestedModels: readonly string[];
   requiresApiKey: boolean;
 }
 
@@ -19,28 +21,50 @@ export const PROVIDER_PRESETS: Record<AiProviderId, ProviderPreset> = {
     id: "Ollama (Lokal)",
     defaultEndpoint: "http://localhost:11434",
     endpointPlaceholder: "http://localhost:11434",
+    defaultModel: "qwen2.5:3b",
     modelPlaceholder: "qwen2.5:3b",
+    suggestedModels: ["qwen2.5:3b", "qwen2.5:7b", "llama3.2:3b", "gemma2:2b"],
     requiresApiKey: false,
   },
   "OpenAI Compatible": {
     id: "OpenAI Compatible",
     defaultEndpoint: "https://api.openai.com/v1",
     endpointPlaceholder: "https://api.openai.com/v1 (atau http://localhost:1234/v1)",
+    defaultModel: "gpt-4o-mini",
     modelPlaceholder: "gpt-4o-mini",
+    suggestedModels: [
+      "gpt-4o-mini",
+      "gpt-4o",
+      "deepseek-chat",
+      "llama-3.3-70b-versatile",
+    ],
     requiresApiKey: false,
   },
   "Google Gemini": {
     id: "Google Gemini",
     defaultEndpoint: "https://generativelanguage.googleapis.com",
     endpointPlaceholder: "https://generativelanguage.googleapis.com",
+    defaultModel: "gemini-2.5-flash",
     modelPlaceholder: "gemini-2.5-flash",
+    suggestedModels: [
+      "gemini-2.5-flash",
+      "gemini-2.5-pro",
+      "gemini-2.0-flash",
+    ],
     requiresApiKey: true,
   },
   OpenRouter: {
     id: "OpenRouter",
     defaultEndpoint: "https://openrouter.ai/api/v1",
     endpointPlaceholder: "https://openrouter.ai/api/v1",
+    defaultModel: "google/gemini-2.5-flash",
     modelPlaceholder: "google/gemini-2.5-flash",
+    suggestedModels: [
+      "google/gemini-2.5-flash",
+      "anthropic/claude-3.5-sonnet",
+      "openai/gpt-4o-mini",
+      "deepseek/deepseek-chat",
+    ],
     requiresApiKey: true,
   },
 };
@@ -70,6 +94,16 @@ export function isKnownDefaultEndpoint(endpoint: string): boolean {
   if (!normalized) return true;
   return Object.values(PROVIDER_PRESETS).some(
     (preset) => preset.defaultEndpoint === normalized,
+  );
+}
+
+export function isKnownDefaultModel(model: string): boolean {
+  const normalized = model.trim();
+  if (!normalized) return true;
+  return Object.values(PROVIDER_PRESETS).some(
+    (preset) =>
+      preset.defaultModel === normalized ||
+      preset.suggestedModels.includes(normalized),
   );
 }
 
