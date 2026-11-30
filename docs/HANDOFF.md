@@ -47,8 +47,9 @@ Urutan kira-kira dari paling ringan. Satu fitur = satu commit `feat(...)`.
 
 - [ ] **Auto Reaksi & Pengingat Istirahat** — hidupkan sub-tab Chat → Reaksi (saat tidak lagi mock): ekspresi kaget saat drag, sapaan saat app dibuka, timer istirahat/minum (on/off + interval, simpan di SQLite).
 - [ ] **Simpan posisi terakhir pet + Snap ke taskbar** — posisi X/Y di SQLite, toggle snap di tab Environment. Hati-hati di Wayland/Hyprland (posisi window dikontrol compositor).
-- [ ] **Live2D Parameter Tester** — tab Live2D Editor: daftar parameter Cubism asli model aktif + slider manual. (`availableParameters` sudah ada di `useLive2D`, baru jumlahnya yang dikirim ke Dashboard.)
-- [x] **Tombol "Tes Koneksi Ollama & Provider AI"** di Chat → API Key — mendukung Ollama lokal (`checkOllamaConnection()`), Google Gemini, OpenRouter, dan OpenAI-compatible (`src/services/aiConnection.ts`).
+- [x] **Live2D Parameter Tester** — tab Live2D Editor: daftar parameter Cubism asli model aktif + slider manual dengan override real-time & tombol reset.
+- [x] **Tombol "Tes Koneksi Ollama & Provider AI"** di Chat → API Key — mendukung Ollama lokal (`checkOllamaConnection()`), Google Gemini, OpenRouter, dan OpenAI-compatible (`src/services/aiConnection.ts`), plus enkripsi `apiKey` AES-256-GCM di SQLite (`src-tauri/src/crypto.rs`).
+- [x] **Developer Terminal Log** — tab Developer di Control Center untuk memantau log real-time aktivitas Model, API Key/LLM, TTS, SQLite, dan sistem (dengan filter kategori/level, pencarian, salin, bersihkan).
 - [ ] **Multi-bahasa UI (ID/EN/JP)** — dropdown bahasa sekarang hanya tersimpan, belum menerjemahkan label.
 
 ## 4. TODO — Fitur Major (jadwalkan hari libur, JANGAN dikerjakan di sesi minor)
