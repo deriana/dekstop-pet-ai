@@ -245,16 +245,33 @@ fn set_window_scale(
     let target_h = (BASE_WINDOW_HEIGHT * clamped).round();
 
     let seq = state.resize_seq.fetch_add(1, Ordering::SeqCst) + 1;
-    let _ = pet.set_resizable(true);
+    let tw_i32 = target_w as i32;
+    let th_i32 = target_h as i32;
 
-    let scale_factor = pet.scale_factor().unwrap_or(1.0);
-    let old_pos = pet.outer_position().ok();
-    let old_size = pet.outer_size().ok();
-
-    let _ = pet.set_size(LogicalSize::new(target_w, target_h));
+    #[cfg(target_os = "linux")]
+    {
+        let pet_gtk = pet.clone();
+        let _ = pet.run_on_main_thread(move || {
+            use gtk::prelude::{GtkWindowExt, WidgetExt};
+            if let Ok(gtk_win) = pet_gtk.gtk_window() {
+                gtk_win.set_resizable(true);
+                gtk_win.set_size_request(tw_i32, th_i32);
+                gtk_win.set_default_size(tw_i32, th_i32);
+                gtk_win.resize(tw_i32, th_i32);
+            }
+        });
+    }
 
     #[cfg(not(target_os = "linux"))]
     {
+        let _ = (tw_i32, th_i32);
+        let _ = pet.set_resizable(true);
+        let scale_factor = pet.scale_factor().unwrap_or(1.0);
+        let old_pos = pet.outer_position().ok();
+        let old_size = pet.outer_size().ok();
+
+        let _ = pet.set_size(LogicalSize::new(target_w, target_h));
+
         if let (Some(pos), Some(size)) = (old_pos, old_size) {
             let old_lx = pos.x as f64 / scale_factor;
             let old_ly = pos.y as f64 / scale_factor;
@@ -267,8 +284,9 @@ fn set_window_scale(
         }
     }
 
-    // On Hyprland Wayland, wait briefly for GTK to release min/max size hints from
-    // `set_resizable(true)`, then dispatch exact resize and re-lock `resizable(false)`.
+    // On Hyprland Wayland, wait briefly for GTK to update size_request/default_size,
+    // dispatch exact resize via Hyprland Lua IPC, then re-lock `resizable(false)`
+    // (preserving the new size_request so GTK never snaps small scales back to default).
     let pet_clone = pet.clone();
     let state_clone = state.inner().clone();
     let tw_u32 = target_w as u32;
@@ -276,18 +294,30 @@ fn set_window_scale(
     thread::spawn(move || {
         #[cfg(target_os = "linux")]
         {
-            let _ = (old_pos, old_size, scale_factor);
             thread::sleep(Duration::from_millis(30));
             if state_clone.resize_seq.load(Ordering::SeqCst) == seq {
                 let _ = hyprland_resize_pet_window(tw_u32, th_u32);
             }
+            thread::sleep(Duration::from_millis(200));
+            if state_clone.resize_seq.load(Ordering::SeqCst) == seq {
+                let pet_lock = pet_clone.clone();
+                let _ = pet_clone.run_on_main_thread(move || {
+                    use gtk::prelude::{GtkWindowExt, WidgetExt};
+                    if let Ok(gtk_win) = pet_lock.gtk_window() {
+                        gtk_win.set_size_request(tw_i32, th_i32);
+                        gtk_win.set_default_size(tw_i32, th_i32);
+                        gtk_win.set_resizable(false);
+                    }
+                });
+            }
         }
         #[cfg(not(target_os = "linux"))]
-        let _ = (tw_u32, th_u32);
-
-        thread::sleep(Duration::from_millis(200));
-        if state_clone.resize_seq.load(Ordering::SeqCst) == seq {
-            let _ = pet_clone.set_resizable(false);
+        {
+            let _ = (tw_u32, th_u32);
+            thread::sleep(Duration::from_millis(200));
+            if state_clone.resize_seq.load(Ordering::SeqCst) == seq {
+                let _ = pet_clone.set_resizable(false);
+            }
         }
     });
 
