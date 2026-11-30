@@ -33,6 +33,7 @@ export function Live2DCanvas({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
+      onContextMenu={(e) => e.preventDefault()}
     >
       <div ref={containerRef} className="live2d-canvas-host" />
 

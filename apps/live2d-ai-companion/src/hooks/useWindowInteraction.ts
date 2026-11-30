@@ -38,6 +38,7 @@ export function useWindowInteraction({
 }: UseWindowInteractionOptions) {
   const pointerDownPosRef = useRef<{ x: number; y: number; lx: number; ly: number } | null>(null);
   const draggingRef = useRef<boolean>(false);
+  const rightPettingRef = useRef<boolean>(false);
   const holdTriggeredRef = useRef<boolean>(false);
   const holdTimerRef = useRef<number | null>(null);
   const petGestureRef = useRef<{
@@ -57,10 +58,12 @@ export function useWindowInteraction({
   onCharacterPetRef.current = onCharacterPet;
 
   const detectHeadPet = useCallback(
-    (localX: number, localY: number, areaHeight: number) => {
+    (localX: number, localY: number, areaHeight: number, forceAllow = false) => {
       if (clickThroughRef.current || draggingRef.current || !onCharacterPetRef.current) return;
-      if (localY < 0 || localY > areaHeight * 0.5) return;
-      if (isPointInsideCharacter && !isPointInsideCharacter(localX, localY)) return;
+      if (!forceAllow) {
+        if (localY < 0 || localY > areaHeight * 0.5) return;
+        if (isPointInsideCharacter && !isPointInsideCharacter(localX, localY)) return;
+      }
 
       const now = Date.now();
       const g = petGestureRef.current;
@@ -277,7 +280,7 @@ export function useWindowInteraction({
 
   const handleCanvasPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || clickThrough) return;
+      if (clickThrough) return;
       const rect = e.currentTarget.getBoundingClientRect();
       const localX = e.clientX - rect.left;
       const localY = e.clientY - rect.top;
@@ -285,6 +288,22 @@ export function useWindowInteraction({
       if (isPointInsideCharacter && !isPointInsideCharacter(localX, localY)) {
         return;
       }
+
+      // Right-click drag: stroke/pet the character without moving the window
+      if (e.button === 2) {
+        rightPettingRef.current = true;
+        petGestureRef.current.lastX = localX;
+        petGestureRef.current.lastDir = 0;
+        petGestureRef.current.reversals = 0;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore if capture is unsupported
+        }
+        return;
+      }
+
+      if (e.button !== 0) return;
 
       clearHoldTimer();
       pointerDownPosRef.current = { x: e.clientX, y: e.clientY, lx: localX, ly: localY };
@@ -303,6 +322,12 @@ export function useWindowInteraction({
 
   const handleCanvasPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
+      if (rightPettingRef.current) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        detectHeadPet(e.clientX - rect.left, e.clientY - rect.top, rect.height, true);
+        return;
+      }
+
       const start = pointerDownPosRef.current;
       if (start && !draggingRef.current) {
         const dx = e.clientX - start.x;
@@ -346,6 +371,18 @@ export function useWindowInteraction({
 
   const handleCanvasPointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button === 2 || rightPettingRef.current) {
+        rightPettingRef.current = false;
+        try {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // Ignore
+        }
+        return;
+      }
+
       clearHoldTimer();
       const wasDown = pointerDownPosRef.current !== null;
       const wasDragging = draggingRef.current;
@@ -367,6 +404,7 @@ export function useWindowInteraction({
 
   const handleCanvasPointerCancel = useCallback(() => {
     clearHoldTimer();
+    rightPettingRef.current = false;
     pointerDownPosRef.current = null;
     draggingRef.current = false;
     holdTriggeredRef.current = false;
