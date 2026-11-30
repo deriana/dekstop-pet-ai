@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLive2D } from "../hooks/useLive2D";
+import { clamp } from "../utils/animation";
 
 export interface Live2DBlueprintProps {
   modelName: string;
@@ -27,6 +28,17 @@ export function Live2DBlueprint({
 }: Live2DBlueprintProps) {
   const [showGrid, setShowGrid] = useState(true);
   const [zoomScale, setZoomScale] = useState(1.0);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const dragStateRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  }>({ active: false, moved: false, startX: 0, startY: 0, originX: 0, originY: 0 });
   const prevOverridesRef = useRef<Record<string, number>>({});
 
   const live2d = useLive2D({
@@ -66,6 +78,19 @@ export function Live2DBlueprint({
     prevOverridesRef.current = overrides;
   }, [live2d.loadState, live2d.resetParameters, live2d.setParameter, overrides]);
 
+  // Attach non-passive wheel listener so mouse-wheel zoom doesn't scroll the dashboard
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      setZoomScale((prev) => Number(clamp(prev + delta, 0.4, 3.0).toFixed(2)));
+    };
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+  }, []);
+
   const overrideCount = Object.keys(overrides).length;
 
   return (
@@ -86,21 +111,25 @@ export function Live2DBlueprint({
           >
             Grid Blueprint
           </button>
-          <select
-            className="dash-compact-select"
-            value={zoomScale}
-            onChange={(e) => setZoomScale(Number(e.target.value))}
-            aria-label="Zoom Preview"
+          <span className="dash-muted" style={{ fontSize: 12 }}>
+            {Math.round(zoomScale * 100)}%
+          </span>
+          <button
+            type="button"
+            className="dash-btn-secondary"
+            style={{ padding: "4px 10px", fontSize: 12 }}
+            onClick={() => {
+              setZoomScale(1.0);
+              setPanOffset({ x: 0, y: 0 });
+            }}
           >
-            <option value={0.8}>Zoom 0.8x</option>
-            <option value={1.0}>Zoom 1.0x</option>
-            <option value={1.25}>Zoom 1.25x</option>
-            <option value={1.5}>Zoom 1.5x</option>
-          </select>
+            Reset View
+          </button>
         </div>
       </div>
 
       <div
+        ref={stageRef}
         style={{
           position: "relative",
           height: 320,
@@ -112,24 +141,74 @@ export function Live2DBlueprint({
             ? "linear-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.12) 1px, transparent 1px), linear-gradient(rgba(56, 189, 248, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56, 189, 248, 0.05) 1px, transparent 1px)"
             : undefined,
           backgroundSize: showGrid ? "64px 64px, 64px 64px, 16px 16px, 16px 16px" : undefined,
+          backgroundPosition: showGrid
+            ? `${panOffset.x}px ${panOffset.y}px`
+            : undefined,
+          cursor: isPanning ? "grabbing" : "grab",
+          userSelect: "none",
+        }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          dragStateRef.current = {
+            active: true,
+            moved: false,
+            startX: e.clientX,
+            startY: e.clientY,
+            originX: panOffset.x,
+            originY: panOffset.y,
+          };
+          setIsPanning(true);
         }}
         onPointerMove={(e) => {
+          const drag = dragStateRef.current;
+          if (drag.active) {
+            const dx = e.clientX - drag.startX;
+            const dy = e.clientY - drag.startY;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+              drag.moved = true;
+            }
+            setPanOffset({
+              x: clamp(drag.originX + dx, -260, 260),
+              y: clamp(drag.originY + dy, -220, 220),
+            });
+            return;
+          }
           const rect = e.currentTarget.getBoundingClientRect();
           const nx = ((e.clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
           const ny = ((e.clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1;
           live2d.setPointerNormalized(nx, ny);
         }}
-        onPointerLeave={() => {
-          live2d.setPointerNormalized(0, 0);
+        onPointerUp={(e) => {
+          const drag = dragStateRef.current;
+          if (!drag.active) return;
+          drag.active = false;
+          setIsPanning(false);
+          if (!drag.moved) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            live2d.triggerTap(
+              e.clientX - rect.left - panOffset.x,
+              e.clientY - rect.top - panOffset.y,
+            );
+          }
         }}
-        onClick={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect();
-          live2d.triggerTap(e.clientX - rect.left, e.clientY - rect.top);
+        onPointerCancel={() => {
+          dragStateRef.current.active = false;
+          setIsPanning(false);
+        }}
+        onPointerLeave={() => {
+          if (!dragStateRef.current.active) {
+            live2d.setPointerNormalized(0, 0);
+          }
         }}
       >
         <div
           ref={live2d.containerRef}
-          style={{ width: "100%", height: "100%", cursor: "crosshair" }}
+          style={{
+            width: "100%",
+            height: "100%",
+            transform: `translate(${panOffset.x}px, ${panOffset.y}px)`,
+          }}
         />
 
         {live2d.loadState === "loading" && (
