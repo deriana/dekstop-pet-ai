@@ -1,0 +1,90 @@
+# Ruriru Companion — Handoff & TODO
+
+Dokumen untuk agent/kontributor berikutnya. **Baca ini dan `AGENTS.md` sebelum mengubah apa pun.**
+Update dokumen ini setiap kali sebuah item selesai (centang) atau ada keputusan baru.
+
+Terakhir diperbarui: 2026-11-30 (setelah commit FPS cap `d3f5296`).
+
+---
+
+## 1. Ringkasan Proyek
+
+Desktop pet Live2D (Tauri v2 + Rust + React 18 + TypeScript strict + PIXI.js v7 + `pixi-live2d-display-lipsyncpatch`).
+Monorepo pnpm, dua app:
+
+| App | Fungsi |
+| --- | --- |
+| `apps/live2d-ai-companion` | Aplikasi utama (pet overlay + Control Center) |
+| `apps/live2d-prototype` | Web catalog sederhana untuk melihat model di `D:\Live2d-model` (path Windows di-hardcode di `vite.config.ts`, hanya dev tool) |
+
+- Pet overlay: window `main`, URL `/?window=pet`, transparan penuh.
+- Control Center: window `dashboard`, URL `/?window=dashboard`, gaya UI terinspirasi **Miri (Momoi)**.
+- Dikembangkan di Windows dan Linux/Wayland (Hyprland). Kode Linux wajib di bawah `cfg(target_os = "linux")`.
+
+---
+
+## 2. Sudah Selesai & Aman
+
+Centang = sudah diimplementasi, lolos `pnpm typecheck` + `pnpm build:web` (+ `cargo check` bila Rust berubah).
+
+- [x] Dual-window Tauri v2, system tray, click-through, drag vs klik, scale window.
+- [x] Live2D engine: tracking mata/kepala global, blink, breathing, mode/properti (ekspresi), motion player.
+- [x] Adapter **Cubism Core 6.x** (`ensureCubismCoreCompatibility`), guard destroy model, motion `FORCE` priority.
+- [x] Registry model dinamis (`src/utils/models.ts`) + switcher live (Witch, Huohuo, custom).
+- [x] **Upload model lewat file/folder picker** (`.zip` / folder) → `src-tauri/src/models.rs`, protokol `ruriru-model://`. *(Diimplementasi; user belum konfirmasi tes upload secara eksplisit.)*
+- [x] **SQLite** (`rusqlite` bundled, `<AppData>/ruriru.db`) untuk semua setting, config AI, persona, custom model, riwayat chat sementara → `src-tauri/src/db.rs`, `src/utils/storage.ts`. *(User konfirmasi jalan.)*
+- [x] **Backup/Import** `.db` dan `.json` di tab Settings.
+- [x] Auto-save/restore setting (SQLite + cache localStorage). *(User konfirmasi aman.)*
+- [x] Opasitas floating bar & speech bubble (15%–100%). *(Sudah diperbaiki: listener Tauri didaftarkan sekali.)*
+- [x] **Target FPS cap 30/60/120** + FPS counter live di footer sidebar (`d3f5296`). *(User konfirmasi aman.)*
+- [x] Rebrand "Ruriru Companion", LICENSE (MIT), NOTICE, `AGENTS.md`.
+
+---
+
+## 3. TODO — Fitur Minor (kerjakan saat weekdays)
+
+Urutan kira-kira dari paling ringan. Satu fitur = satu commit `feat(...)`.
+
+- [ ] **Auto Reaksi & Pengingat Istirahat** — hidupkan sub-tab Chat → Reaksi (saat tidak lagi mock): ekspresi kaget saat drag, sapaan saat app dibuka, timer istirahat/minum (on/off + interval, simpan di SQLite).
+- [ ] **Simpan posisi terakhir pet + Snap ke taskbar** — posisi X/Y di SQLite, toggle snap di tab Environment. Hati-hati di Wayland/Hyprland (posisi window dikontrol compositor).
+- [ ] **Live2D Parameter Tester** — tab Live2D Editor: daftar parameter Cubism asli model aktif + slider manual. (`availableParameters` sudah ada di `useLive2D`, baru jumlahnya yang dikirim ke Dashboard.)
+- [ ] **Tombol "Tes Koneksi Ollama"** di Chat → API Key — pakai `checkOllamaConnection()` di `src/services/ollama.ts` (sudah ada, belum dipakai UI).
+- [ ] **Multi-bahasa UI (ID/EN/JP)** — dropdown bahasa sekarang hanya tersimpan, belum menerjemahkan label.
+
+## 4. TODO — Fitur Major (jadwalkan hari libur, JANGAN dikerjakan di sesi minor)
+
+- [ ] AI chat penuh: Ollama lokal + cloud (OpenAI-compatible/Gemini/OpenRouter), streaming, auto-emosi. (`ollama.ts` dan `useChat.ts` sudah ada tapi **tidak terhubung** ke UI saat ini.)
+- [ ] **Vector database** untuk long-term memory chat (sementara pakai tabel `chat_messages` SQLite).
+- [ ] Voice TTS (VOICEVOX/AivisSpeech/Edge TTS) + lip-sync audio (`LipSyncDriver` interface sudah disiapkan di `types/character.ts`).
+- [ ] Auto-hide saat fullscreen game/video, autostart OS.
+- [ ] Multi-slot karakter bersamaan.
+
+## 5. Masih Mock (jangan dianggap fungsional)
+
+UI ada tapi belum terhubung ke apa pun: tab **Voice & Lip Sync** (engine/speed/pitch), tab **Environment** (auto-hide fullscreen, snap taskbar, wind strength), toggle "Jalankan saat startup", tombol mic, balasan chat (`MOCK_COMPANION_REPLIES` acak), tab Memori (toggle vector), tab Reaksi (tabel statis), tab "Live2D Editor" (hanya metadata).
+
+---
+
+## 6. Keputusan & Preferensi User (jangan dilanggar)
+
+1. **Commit**: 1 fitur terverifikasi = 1 commit `feat(scope)`; 1 bug yang user temukan = 1 commit `fix(scope)`. Tujuannya agar alur pembuatan terlacak. Detail di `AGENTS.md`.
+2. **Fokus saat ini**: render model & UI. **Jangan aktifkan AI chat** dulu; cukup UI/mock. Fitur besar menunggu hari libur.
+3. **Referensi UI**: Miri (Momoi) — pet overlay minimalis tanpa kotak/backdrop, bar chat kecil di kaki karakter, speech bubble di atas topi, pengaturan di window terpisah.
+4. **Upload model harus lewat file/folder picker**, bukan input path manual.
+5. **Semua setting & data aplikasi di SQLite**, wajib bisa backup/import. Vector DB nanti (major).
+6. **Hanya Cubism terbaru (3/4/5)**. Cubism 2 (`live2d.min.js`) sengaja **tidak** didukung — file resminya sudah tidak tersedia.
+7. Bahasa percakapan dengan user: Indonesia, santai dan ringkas.
+8. Jangan `git push` tanpa diminta user.
+
+## 7. Catatan Teknis / Gotcha
+
+- `live2dcubismcore.min.js` **tidak di-commit** (lisensi). Letakkan manual di `apps/live2d-ai-companion/public/cubism/`. Versi yang dipakai: Core 6.0.1 dari `CubismSdkForWeb-5-r.5`.
+- Binary model (`*.moc3`, tekstur `*.4096/` `*.8192/`, `*.zip`) di-gitignore. Di mesin Windows, model Huohuo (`public/models/huohuo/`) mungkin belum punya `.moc3`/tekstur — default model aktif adalah **Witch** (`public/models/character/`). `MODEL_URL` di `constants.ts` hanya fallback lama; model aktif ditentukan registry di `models.ts`.
+- Jangan masukkan state yang sering berubah (mis. `settings`, `publishState`) ke dependency `useEffect` yang memanggil `listen(...)` — pakai ref (penyebab bug opasitas dulu).
+- `DashboardApp.tsx` sudah sangat besar (~1400 baris). Refactor per-tab boleh, tapi sebagai commit `refactor:` terpisah.
+- `D:\Live2d-model` (clone Eikanya/Live2d-model, ~3.600 model, 1.410 Cubism 3/4+) ada di luar repo dan **tidak boleh** dimasukkan ke Git.
+
+## 8. Status Git
+
+- Branch `master`, remote `git@github.com:deriana/dekstop-pet-ai.git`.
+- Saat dokumen ini ditulis, ada **commit lokal yang belum di-push** (sejak `2cd0048`). Tanya user sebelum push.

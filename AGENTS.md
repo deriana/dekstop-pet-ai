@@ -1,5 +1,7 @@
 # Ruriru Companion — Workspace Engineering Rules
 
+> Before starting any task, read `docs/HANDOFF.md` (current status, TODO checklist, user decisions). Keep it updated when items are finished.
+
 ## 1. Git Commit & Traceability Workflow (Mandatory)
 - Make an atomic commit for every completed and verified feature: `feat(<scope>): <summary>`.
 - Make a separate atomic commit for every user-reported bug or issue fix: `fix(<scope>): <summary>` so the full development trail stays traceable.
