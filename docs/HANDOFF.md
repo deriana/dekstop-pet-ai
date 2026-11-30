@@ -45,7 +45,7 @@ Centang = sudah diimplementasi, lolos `pnpm typecheck` + `pnpm build:web` (+ `ca
 
 Urutan kira-kira dari paling ringan. Satu fitur = satu commit `feat(...)`.
 
-- [ ] **Auto Reaksi & Pengingat Istirahat** — hidupkan sub-tab Chat → Reaksi (saat tidak lagi mock): ekspresi kaget saat drag, sapaan saat app dibuka, timer istirahat/minum (on/off + interval, simpan di SQLite).
+- [x] **Auto Reaksi & Pengingat Istirahat** — sub-tab Chat → Reaksi: ekspresi kaget & dialog sesuai arah drag (atas/bawah/kiri/kanan), elus kepala & pegang tahan, sapaan saat app dibuka, serta timer istirahat/minum/custom (on/off + interval, tersimpan di SQLite) dengan bubble khusus pengingat.
 - [ ] **Simpan posisi terakhir pet + Snap ke taskbar** — posisi X/Y di SQLite, toggle snap di tab Environment. Hati-hati di Wayland/Hyprland (posisi window dikontrol compositor).
 - [x] **Live2D Parameter Tester** — tab Live2D Editor: daftar parameter Cubism asli model aktif + slider manual dengan override real-time & tombol reset.
 - [x] **Tombol "Tes Koneksi Ollama & Provider AI"** di Chat → API Key — mendukung Ollama lokal (`checkOllamaConnection()`), Google Gemini, OpenRouter, dan OpenAI-compatible (`src/services/aiConnection.ts`), plus enkripsi `apiKey` AES-256-GCM di SQLite (`src-tauri/src/crypto.rs`).
