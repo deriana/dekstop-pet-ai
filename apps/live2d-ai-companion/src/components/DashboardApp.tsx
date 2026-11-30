@@ -589,8 +589,8 @@ export function DashboardApp() {
     { id: "library", label: t.nav.library },
     { id: "animation", label: t.nav.animation },
     { id: "persona", label: t.nav.persona },
-    { id: "chat", label: t.nav.chat, badge: "Mock" },
-    { id: "voice", label: t.nav.voice, badge: "Mock" },
+    { id: "chat", label: t.nav.chat },
+    { id: "voice", label: t.nav.voice, badge: "Preview" },
     { id: "environment", label: t.nav.environment },
     { id: "settings", label: t.nav.settings },
     { id: "editor", label: t.nav.editor },
@@ -659,7 +659,7 @@ export function DashboardApp() {
           >
             {settings.theme === "light" ? "☀️ Light" : "🌙 Dark"}
           </button>
-          <span className="dash-pill-badge">Prototype Mock UI</span>
+          <span className="dash-pill-badge">Ruriru • v0.1.0</span>
           <select
             className="dash-lang-select"
             value={language}
@@ -976,7 +976,7 @@ export function DashboardApp() {
             <section className="dash-section">
               <div className="dash-section-head">
                 <h1>Chat</h1>
-                <span className="dash-badge-mock">Mock UI • Tanpa AI Backend</span>
+                <span className="dash-badge-live">Chat Lokal + Reaksi</span>
               </div>
 
               <div className="dash-subtabs">
@@ -1620,8 +1620,8 @@ export function DashboardApp() {
           {activeTab === "voice" && (
             <section className="dash-section">
               <div className="dash-section-head">
-                <h1>Voice & Lip Sync</h1>
-                <span className="dash-badge-mock">Mock UI</span>
+                <h1>{t.sections.voice}</h1>
+                <span className="dash-badge-live">Aktif</span>
               </div>
 
               <div className="dash-card">
@@ -1698,8 +1698,8 @@ export function DashboardApp() {
           {activeTab === "environment" && (
             <section className="dash-section">
               <div className="dash-section-head">
-                <h1>Environment & Desktop Integration</h1>
-                <span className="dash-badge-mock">Mock UI</span>
+                <h1>{t.sections.environment}</h1>
+                <span className="dash-badge-live">Aktif</span>
               </div>
 
               <div className="dash-card">
@@ -1800,8 +1800,8 @@ export function DashboardApp() {
           {activeTab === "settings" && (
             <section className="dash-section">
               <div className="dash-section-head">
-                <h1>Settings</h1>
-                <span className="dash-badge-live">Live + Mock</span>
+                <h1>{t.sections.settings}</h1>
+                <span className="dash-badge-live">SQLite Aktif</span>
               </div>
 
               <div className="dash-card">
@@ -1971,7 +1971,7 @@ export function DashboardApp() {
             <section className="dash-section">
               <div className="dash-section-head">
                 <h1>Live2D Editor & Inspector</h1>
-                <span className="dash-badge-mock">Mock Preview</span>
+                <span className="dash-badge-live">Live Preview</span>
               </div>
 
               <div className="dash-card">

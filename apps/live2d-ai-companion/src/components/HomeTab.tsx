@@ -104,7 +104,18 @@ export function HomeTab({
         <div className="dash-table">
           <div className="dash-table-row">
             <span>{t.home.creditsCreatorLabel}</span>
-            <strong>Deryana (deriana/dekstop-pet-ai)</strong>
+            <strong>Deryana</strong>
+          </div>
+          <div className="dash-table-row">
+            <span>{t.home.creditsRepoLabel}</span>
+            <a
+              href="https://github.com/deriana/dekstop-pet-ai"
+              target="_blank"
+              rel="noreferrer"
+              style={{ color: "#60a5fa", textDecoration: "none", fontWeight: 500 }}
+            >
+              github.com/deriana/dekstop-pet-ai
+            </a>
           </div>
           <div className="dash-table-row">
             <span>{t.home.creditsStackLabel}</span>

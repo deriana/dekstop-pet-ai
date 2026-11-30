@@ -47,6 +47,7 @@ export interface UiTranslations {
     openReactionsBtn: string;
     creditsTitle: string;
     creditsCreatorLabel: string;
+    creditsRepoLabel: string;
     creditsStackLabel: string;
     creditsLicenseLabel: string;
     creditsLicenseText: string;
@@ -91,46 +92,47 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       developer: "Developer Terminal Log",
     },
     home: {
-      welcomeTitle: "Selamat Datang di Ruriru Companion",
+      welcomeTitle: "Hai, Selamat Datang di Ruriru Companion!",
       welcomeSubtitle:
-        "Desktop pet Live2D (Cubism 3/4/5) ringan berbasis Tauri v2 + PIXI.js dengan Control Center terpisah dan penyimpanan SQLite terenkripsi.",
-      quickStartTitle: "Panduan Cepat & Kontrol Karakter",
+        "Desktop pet Live2D (Cubism 3/4/5) yang ringan dan ekspresif. Dibangun pakai Tauri v2 + PIXI.js dengan Control Center terpisah dan SQLite terenkripsi.",
+      quickStartTitle: "Cara Pakai & Kontrol Cepat",
       tutorialItems: [
         {
-          title: "1. Pindah & Reaksi Arah (Klik-Kiri Drag)",
-          desc: "Klik-kiri lalu seret karakter ke atas, bawah, kiri, atau kanan untuk memindahkan posisinya sekaligus memicu reaksi kaget.",
+          title: "1. Pindah & Reaksi Arah (Klik-Kiri Geser)",
+          desc: "Klik-kiri lalu geser karakter ke atas, bawah, kiri, atau kanan buat mindahin posisinya sambil lihat reaksi kagetnya.",
         },
         {
-          title: "2. Elus Kepala (Klik-Kanan Drag)",
-          desc: "Klik-kanan lalu gosok bolak-balik pada karakter tanpa memindahkan jendela untuk memicu reaksi elus kepala.",
+          title: "2. Elus-Elus Karakter (Klik-Kanan Geser)",
+          desc: "Tahan klik-kanan lalu gosok bolak-balik di karakter buat ngelus kepalanya tanpa bikin jendelanya ikut geser.",
         },
         {
           title: "3. Pegang Tahan & Klik Sapa",
-          desc: "Klik biasa untuk menyapa/ekspresi acak, atau tahan klik ~0.5 detik tanpa menggeser untuk reaksi pegang tahan.",
+          desc: "Klik biasa buat ganti ekspresi acak, atau tahan klik ~0.5 detik tanpa digeser biar karakter bereaksi malu.",
         },
         {
           title: "4. Pengingat Istirahat, Minum & Custom",
-          desc: "Buka Chat → Reaksi untuk menyalakan timer pengingat dengan bubble khusus berwarna kuning-amber.",
+          desc: "Masuk ke Chat → Reaksi buat pasang timer pengingat. Bubble-nya bakal muncul beda warna biar langsung ketahuan.",
         },
         {
-          title: "5. Live2D Editor & Parameter Tester",
-          desc: "Buka Live2D Editor untuk zoom (scroll mouse), geser (drag), cek atribut ekspresi, dan uji parameter Cubism secara live.",
+          title: "5. Live2D Editor & Tes Parameter",
+          desc: "Scroll mouse buat zoom, geser buat pindah posisi preview, cek ekspresi, dan coba slider parameter Cubism langsung.",
         },
         {
-          title: "6. API Key Aman & Developer Log",
-          desc: "API key dienkripsi AES-256-GCM di SQLite. Cek tab Developer kapan saja untuk memantau log Model, API, dan DB.",
+          title: "6. API Key Aman & Terminal Log",
+          desc: "API key dikunci pakai AES-256-GCM di SQLite. Kalau ada error API atau model, cek aja langsung di tab Developer.",
         },
       ],
       shortcutsTitle: "Akses Cepat",
       openLibraryBtn: "Pilih / Upload Model",
       openEditorBtn: "Buka Live2D Editor",
       openReactionsBtn: "Atur Reaksi & Timer",
-      creditsTitle: "Tentang & Kredit",
-      creditsCreatorLabel: "Pembuat & Pengembang",
-      creditsStackLabel: "Teknologi Utama",
-      creditsLicenseLabel: "Lisensi & Aset",
+      creditsTitle: "Tentang & Sumber Kode",
+      creditsCreatorLabel: "Dibuat oleh",
+      creditsRepoLabel: "Repositori GitHub",
+      creditsStackLabel: "Teknologi",
+      creditsLicenseLabel: "Lisensi & SDK",
       creditsLicenseText:
-        "Dirilis di bawah lisensi MIT. Live2D Cubism SDK Core tetap tunduk pada lisensi resmi Live2D Inc.",
+        "Open-source di bawah lisensi MIT. Live2D Cubism SDK Core mengikuti lisensi resmi Live2D Inc.",
     },
   },
   English: {
@@ -206,6 +208,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       openReactionsBtn: "Reactions & Timers",
       creditsTitle: "About & Credits",
       creditsCreatorLabel: "Creator & Developer",
+      creditsRepoLabel: "GitHub Repository",
       creditsStackLabel: "Core Stack",
       creditsLicenseLabel: "License & Assets",
       creditsLicenseText:
@@ -285,6 +288,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       openReactionsBtn: "リアクション & タイマー",
       creditsTitle: "クレジット & 情報",
       creditsCreatorLabel: "制作・開発",
+      creditsRepoLabel: "GitHub リポジトリ",
       creditsStackLabel: "使用技術",
       creditsLicenseLabel: "ライセンス",
       creditsLicenseText:

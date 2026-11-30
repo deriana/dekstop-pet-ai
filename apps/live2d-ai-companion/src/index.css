@@ -588,8 +588,9 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 
 .dash-section-head h1 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
   color: #f8fafc;
 }
 
@@ -897,6 +898,14 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   font-size: 13px;
   outline: none;
   user-select: text;
+}
+
+.dash-field input:focus,
+.dash-field select:focus,
+.dash-field textarea:focus {
+  outline: none;
+  border-color: #5b7cfa;
+  box-shadow: 0 0 0 2px rgba(91, 124, 250, 0.2);
 }
 
 .dash-field select {
