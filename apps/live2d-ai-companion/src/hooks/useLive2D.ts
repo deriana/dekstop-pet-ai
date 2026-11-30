@@ -14,6 +14,7 @@ export interface UseLive2DOptions {
   isSpeaking: boolean;
   mood: CompanionMood;
   autoExpression?: boolean;
+  targetFps?: number;
   modelUrl?: string;
 }
 
@@ -23,6 +24,7 @@ export function useLive2D({
   isSpeaking,
   mood,
   autoExpression = true,
+  targetFps = 60,
   modelUrl = MODEL_URL,
 }: UseLive2DOptions) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -67,6 +69,7 @@ export function useLive2D({
     engine.setSensitivity(sensitivity);
     engine.setSpeaking(isSpeaking);
     engine.setAutoExpression(autoExpression);
+    engine.setTargetFps(targetFps);
 
     void engine.initialize(modelUrl);
 
@@ -95,6 +98,10 @@ export function useLive2D({
   useEffect(() => {
     engineRef.current?.setAutoExpression(autoExpression);
   }, [autoExpression]);
+
+  useEffect(() => {
+    engineRef.current?.setTargetFps(targetFps);
+  }, [targetFps]);
 
   useEffect(() => {
     if (loadState === "ready" && autoExpression) {
@@ -159,6 +166,10 @@ export function useLive2D({
     engineRef.current?.setNormalizedPointer(nx, ny);
   }, []);
 
+  const getCurrentFps = useCallback((): number => {
+    return engineRef.current?.getCurrentFps() ?? 0;
+  }, []);
+
   const reloadModel = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);
@@ -177,6 +188,7 @@ export function useLive2D({
     triggerMotion,
     setPointerNormalized,
     isPointInsideCharacter,
+    getCurrentFps,
     reloadModel,
   };
 }

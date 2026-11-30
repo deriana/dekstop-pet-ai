@@ -30,6 +30,7 @@ import {
   savePersistedState,
   type DatabaseMeta,
   type DatabaseSnapshot,
+  type TargetFpsOption,
 } from "../utils/storage";
 
 type SidebarTab =
@@ -131,7 +132,7 @@ export function DashboardApp() {
   const [mockTtsPitch, setMockTtsPitch] = useState<number>(0.0);
   const [mockAutoHideFullscreen, setMockAutoHideFullscreen] = useState<boolean>(true);
   const [mockWindStrength, setMockWindStrength] = useState<number>(0.35);
-  const [mockFpsCap, setMockFpsCap] = useState<string>("60 FPS");
+  const [liveFps, setLiveFps] = useState<number | null>(null);
   const [mockStartup, setMockStartup] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -479,6 +480,12 @@ export function DashboardApp() {
       }
     }).then((fn) => unlisteners.push(fn));
 
+    listen<{ fps: number; targetFps: number }>(PET_EVENTS.FPS_UPDATE, (e) => {
+      if (typeof e.payload?.fps === "number") {
+        setLiveFps(e.payload.fps);
+      }
+    }).then((fn) => unlisteners.push(fn));
+
     listen<DatabaseSnapshot>("db-state-restored", (e) => {
       const snap = e.payload;
       if (!snap) return;
@@ -607,8 +614,20 @@ export function DashboardApp() {
               Pembaruan
             </button>
             <div className="dash-fps-row">
-              <i className="dash-dot-green" />
-              <span>{mockFpsCap} • Tauri v2</span>
+              <i
+                className="dash-dot-green"
+                style={
+                  liveFps !== null && liveFps < Math.min(20, settings.targetFps * 0.6)
+                    ? { background: "#fbbf24" }
+                    : undefined
+                }
+              />
+              <span>
+                {liveFps !== null
+                  ? `${liveFps} / ${settings.targetFps} FPS`
+                  : `${settings.targetFps} FPS cap`}{" "}
+                • Tauri v2
+              </span>
             </div>
           </div>
         </aside>
@@ -1377,17 +1396,24 @@ export function DashboardApp() {
                   </label>
                   <div className="dash-switch-row">
                     <div>
-                      <strong>Target Frame Rate</strong>
-                      <small>Batas FPS untuk menghemat daya GPU</small>
+                      <strong>Target Frame Rate (Live • SQLite)</strong>
+                      <small>
+                        Membatasi PIXI ticker maxFPS untuk menghemat daya GPU (aktual:{" "}
+                        {liveFps !== null ? `${liveFps} FPS` : "-"})
+                      </small>
                     </div>
                     <select
                       className="dash-compact-select"
-                      value={mockFpsCap}
-                      onChange={(e) => setMockFpsCap(e.target.value)}
+                      value={settings.targetFps}
+                      onChange={(e) => {
+                        const nextFps = Number(e.target.value) as TargetFpsOption;
+                        patchPetSettings({ targetFps: nextFps });
+                        showToast(`Target frame rate diatur ke ${nextFps} FPS`);
+                      }}
                     >
-                      <option>30 FPS</option>
-                      <option>60 FPS</option>
-                      <option>120 FPS</option>
+                      <option value={30}>30 FPS (Hemat Daya)</option>
+                      <option value={60}>60 FPS (Standar)</option>
+                      <option value={120}>120 FPS (Halus)</option>
                     </select>
                   </div>
                 </div>

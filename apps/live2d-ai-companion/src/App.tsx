@@ -118,8 +118,22 @@ export function App() {
     isSpeaking,
     mood,
     autoExpression: settings.autoExpression,
+    targetFps: settings.targetFps,
     modelUrl: activeModel.modelUrl,
   });
+
+  // Report live PIXI ticker FPS to the Dashboard footer once per second (zero per-frame React renders)
+  useEffect(() => {
+    if (!inTauri || live2d.loadState !== "ready") return;
+    const interval = window.setInterval(() => {
+      if (document.hidden) return;
+      void emit(PET_EVENTS.FPS_UPDATE, {
+        fps: live2d.getCurrentFps(),
+        targetFps: settings.targetFps,
+      }).catch(() => {});
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [inTauri, live2d, live2d.loadState, settings.targetFps]);
 
   // Persist overlay settings, active model & collapsed state automatically to SQLite
   useEffect(() => {

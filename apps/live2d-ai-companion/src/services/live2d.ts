@@ -140,6 +140,7 @@ export class Live2DEngine {
   private destroyed = false;
   private userScale = 1.0;
   private sensitivity = 0.75;
+  private targetFps = 60;
   private targetPointerX = 0;
   private targetPointerY = 0;
   private smoothPointerX = 0;
@@ -203,7 +204,7 @@ export class Live2DEngine {
       canvas.style.background = "transparent";
 
       this.container.replaceChildren(canvas);
-      this.app.ticker.maxFPS = 60;
+      this.app.ticker.maxFPS = this.targetFps;
       this.app.ticker.add(this.handleTickBound);
 
       window.addEventListener("resize", this.handleResizeBound);
@@ -304,6 +305,19 @@ export class Live2DEngine {
 
   setSensitivity(sensitivity: number): void {
     this.sensitivity = clamp(sensitivity, 0.1, 1.5);
+  }
+
+  setTargetFps(fps: number): void {
+    const safeFps = clamp(Math.round(fps), 15, 240);
+    this.targetFps = safeFps;
+    if (this.app) {
+      this.app.ticker.maxFPS = safeFps;
+    }
+  }
+
+  getCurrentFps(): number {
+    if (!this.app || !this.app.ticker.started) return 0;
+    return Math.round(this.app.ticker.FPS);
   }
 
   setSpeaking(speaking: boolean): void {

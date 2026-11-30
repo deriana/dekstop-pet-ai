@@ -7,10 +7,13 @@ import { clamp } from "./animation";
 import { DEFAULT_SETTINGS } from "./constants";
 import { DEFAULT_MODEL_ID } from "./models";
 
+export type TargetFpsOption = 30 | 60 | 120;
+
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
   autoExpression: boolean;
+  targetFps: TargetFpsOption;
   aiProvider: string;
   apiKey: string;
   personaPreset: string;
@@ -71,6 +74,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   showChatBar: true,
   showSpeechBubble: true,
   autoExpression: true,
+  targetFps: 60,
   aiProvider: "Ollama (Lokal)",
   apiKey: "",
   personaPreset: "Playful",
@@ -176,6 +180,10 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.autoExpression === "boolean"
         ? raw.autoExpression
         : INITIAL_PET_SETTINGS.autoExpression,
+    targetFps:
+      raw.targetFps === 30 || raw.targetFps === 60 || raw.targetFps === 120
+        ? raw.targetFps
+        : INITIAL_PET_SETTINGS.targetFps,
     aiProvider:
       typeof raw.aiProvider === "string" && raw.aiProvider.trim()
         ? raw.aiProvider
