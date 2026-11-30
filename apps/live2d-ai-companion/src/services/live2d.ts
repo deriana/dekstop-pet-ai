@@ -1,5 +1,6 @@
 import * as PIXI from "pixi.js";
 import { Live2DModel } from "pixi-live2d-display-lipsyncpatch/cubism4";
+import { logText } from "../utils/devLog";
 import type {
   CharacterTapEvent,
   CompanionMood,
@@ -272,7 +273,11 @@ export class Live2DEngine {
     if (typeof window.Live2DCubismCore === "undefined") {
       this.callbacks.onError?.(
         "CUBISM_CORE_MISSING",
-        "File Live2D Cubism Core (live2dcubismcore.min.js) belum tersedia di public/cubism/. Unduh dari Live2D Cubism SDK for Web resmi sesuai lisensinya.",
+        logText(
+          "File Live2D Cubism Core (live2dcubismcore.min.js) belum tersedia di public/cubism/. Unduh dari Live2D Cubism SDK for Web resmi sesuai lisensinya.",
+          "Live2D Cubism Core (live2dcubismcore.min.js) is missing from public/cubism/. Download it from the official Live2D Cubism SDK for Web.",
+          "Live2D Cubism Core (live2dcubismcore.min.js) が public/cubism/ に見つかりません。公式の Live2D Cubism SDK for Web から入手してください。",
+        ),
       );
       return;
     }
@@ -387,7 +392,11 @@ export class Live2DEngine {
       const reason = err instanceof Error ? err.message : String(err);
       this.callbacks.onError?.(
         "MODEL_LOAD_FAILED",
-        `Gagal memuat model Live2D (${modelUrl}): ${reason}`,
+        logText(
+          `Gagal memuat model Live2D (${modelUrl}): ${reason}`,
+          `Failed to load Live2D model (${modelUrl}): ${reason}`,
+          `Live2D モデルの読み込みに失敗しました (${modelUrl}): ${reason}`,
+        ),
       );
     }
   }

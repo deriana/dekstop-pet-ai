@@ -1,11 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
 import type { PetOverlaySettings } from "../App";
+import type { UiTranslations } from "../utils/i18n";
 import type { TargetFpsOption } from "../utils/storage";
 
 interface SettingsTabProps {
   title: string;
   sqliteStatusLabel: string;
+  t: UiTranslations["settingsPage"];
   settings: PetOverlaySettings;
   petVisible: boolean;
   liveFps: number | null;
@@ -25,12 +27,6 @@ interface SettingsTabProps {
   onShowToast: (message: string) => void;
 }
 
-const FPS_OPTIONS: Array<{ value: TargetFpsOption; label: string; hint: string }> = [
-  { value: 30, label: "30 FPS", hint: "Hemat daya" },
-  { value: 60, label: "60 FPS", hint: "Standar" },
-  { value: 120, label: "120 FPS", hint: "Halus" },
-];
-
 const LANGUAGE_OPTIONS = [
   { value: "Indonesia", label: "Indonesia" },
   { value: "English", label: "English" },
@@ -40,6 +36,7 @@ const LANGUAGE_OPTIONS = [
 export function SettingsTab({
   title,
   sqliteStatusLabel,
+  t,
   settings,
   petVisible,
   liveFps,
@@ -63,6 +60,12 @@ export function SettingsTab({
   const [confirmReset, setConfirmReset] = useState(false);
   const [copiedPath, setCopiedPath] = useState(false);
 
+  const fpsOptions: Array<{ value: TargetFpsOption; label: string; hint: string }> = [
+    { value: 30, label: "30 FPS", hint: t.fpsHints.low },
+    { value: 60, label: "60 FPS", hint: t.fpsHints.mid },
+    { value: 120, label: "120 FPS", hint: t.fpsHints.high },
+  ];
+
   useEffect(() => {
     if (!inTauri) return;
     let active = true;
@@ -82,14 +85,10 @@ export function SettingsTab({
     try {
       const saved = await invoke<boolean>("set_autostart_enabled", { enabled: next });
       setAutostartEnabled(Boolean(saved));
-      onShowToast(
-        saved
-          ? "Autostart saat login OS diaktifkan"
-          : "Autostart saat login OS dinonaktifkan",
-      );
+      onShowToast(saved ? t.autostartOnToast : t.autostartOffToast);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      onShowToast(`Gagal mengubah autostart: ${msg}`);
+      onShowToast(`${t.autostartErrToast}: ${msg}`);
     } finally {
       setAutostartBusy(false);
     }
@@ -102,50 +101,45 @@ export function SettingsTab({
       setCopiedPath(true);
       setTimeout(() => setCopiedPath(false), 1800);
     } catch {
-      onShowToast("Gagal menyalin lokasi database");
+      onShowToast(t.copyPathErrToast);
     }
   };
 
-  const dbSizeLabel = dbMeta ? `${(dbMeta.dbSizeBytes / 1024).toFixed(1)} KB` : "Belum terbaca";
+  const dbSizeLabel = dbMeta ? `${(dbMeta.dbSizeBytes / 1024).toFixed(1)} KB` : t.dbSizeUnknown;
 
   return (
     <section className="dash-section settings-page" aria-labelledby="settings-heading">
       <header className="settings-header">
         <div>
           <h1 id="settings-heading">{title}</h1>
-          <p className="settings-subtitle">
-            Atur perilaku jendela karakter, performa render, tampilan Control Center, dan cadangan
-            data lokal.
-          </p>
+          <p className="settings-subtitle">{t.subtitle}</p>
         </div>
-        <span className="dash-badge-live" title="Penyimpanan lokal aktif">
+        <span className="dash-badge-live" title={sqliteStatusLabel}>
           {sqliteStatusLabel}
         </span>
       </header>
 
-      {/* 1. Tampilan & Bahasa */}
+      {/* 1. Appearance & Language */}
       <div className="settings-group">
         <div className="settings-group-head">
-          <h2>Tampilan &amp; Bahasa</h2>
-          <span className="settings-group-meta">Control Center</span>
+          <h2>{t.appearanceTitle}</h2>
+          <span className="settings-group-meta">{t.appearanceMeta}</span>
         </div>
 
         <div className="settings-panel">
           <div className="settings-row">
             <div className="settings-row-copy">
-              <span className="settings-row-title">Tema Antarmuka</span>
-              <span className="settings-row-desc">
-                Mengubah tampilan dashboard tanpa memengaruhi transparansi jendela karakter.
-              </span>
+              <span className="settings-row-title">{t.themeLabel}</span>
+              <span className="settings-row-desc">{t.themeDesc}</span>
             </div>
-            <div className="settings-segmented" role="group" aria-label="Tema Antarmuka">
+            <div className="settings-segmented" role="group" aria-label={t.themeLabel}>
               <button
                 type="button"
                 className={`settings-seg-btn ${settings.theme === "dark" ? "is-active" : ""}`}
                 aria-pressed={settings.theme === "dark"}
                 onClick={() => onPatchSettings({ theme: "dark" })}
               >
-                Gelap
+                {t.themeDark}
               </button>
               <button
                 type="button"
@@ -153,7 +147,7 @@ export function SettingsTab({
                 aria-pressed={settings.theme === "light"}
                 onClick={() => onPatchSettings({ theme: "light" })}
               >
-                Terang
+                {t.themeLight}
               </button>
             </div>
           </div>
@@ -161,11 +155,9 @@ export function SettingsTab({
           <div className="settings-row">
             <div className="settings-row-copy">
               <label htmlFor="settings-language-select" className="settings-row-title">
-                Bahasa Antarmuka
+                {t.languageLabel}
               </label>
-              <span className="settings-row-desc">
-                Diterapkan langsung pada navigasi, kontrol utama, dan halaman Beranda.
-              </span>
+              <span className="settings-row-desc">{t.languageDesc}</span>
             </div>
             <select
               id="settings-language-select"
@@ -183,20 +175,18 @@ export function SettingsTab({
         </div>
       </div>
 
-      {/* 2. Perilaku Window Pet */}
+      {/* 2. Character Window Behavior */}
       <div className="settings-group">
         <div className="settings-group-head">
-          <h2>Perilaku Window Karakter</h2>
-          <span className="settings-group-meta">Sinkron langsung</span>
+          <h2>{t.petWindowTitle}</h2>
+          <span className="settings-group-meta">{t.petWindowMeta}</span>
         </div>
 
         <div className="settings-panel">
           <label className="settings-row settings-row-interactive">
             <div className="settings-row-copy">
-              <span className="settings-row-title">Tampilkan Karakter di Desktop</span>
-              <span className="settings-row-desc">
-                Sembunyikan sementara jendela karakter tanpa menutup aplikasi.
-              </span>
+              <span className="settings-row-title">{t.showPetLabel}</span>
+              <span className="settings-row-desc">{t.showPetDesc}</span>
             </div>
             <span className="settings-switch">
               <input
@@ -210,10 +200,8 @@ export function SettingsTab({
 
           <label className="settings-row settings-row-interactive">
             <div className="settings-row-copy">
-              <span className="settings-row-title">Selalu di Atas (Always on Top)</span>
-              <span className="settings-row-desc">
-                Jaga karakter tetap terlihat di atas jendela aplikasi lain.
-              </span>
+              <span className="settings-row-title">{t.alwaysOnTopLabel}</span>
+              <span className="settings-row-desc">{t.alwaysOnTopDesc}</span>
             </div>
             <span className="settings-switch">
               <input
@@ -227,11 +215,8 @@ export function SettingsTab({
 
           <label className="settings-row settings-row-interactive">
             <div className="settings-row-copy">
-              <span className="settings-row-title">Mode Tembus Klik (Click-Through)</span>
-              <span className="settings-row-desc">
-                Klik pada karakter diteruskan ke jendela di belakangnya. Nonaktifkan kembali dari
-                sini atau System Tray.
-              </span>
+              <span className="settings-row-title">{t.clickThroughLabel}</span>
+              <span className="settings-row-desc">{t.clickThroughDesc}</span>
             </div>
             <span className="settings-switch">
               <input
@@ -245,25 +230,23 @@ export function SettingsTab({
         </div>
       </div>
 
-      {/* 3. Performa & Sistem */}
+      {/* 3. Performance & System */}
       <div className="settings-group">
         <div className="settings-group-head">
-          <h2>Performa &amp; Sistem</h2>
+          <h2>{t.performanceTitle}</h2>
           <span className="settings-group-meta">
-            Aktual: {liveFps !== null ? `${liveFps} FPS` : "Menunggu"}
+            {t.actualFpsPrefix} {liveFps !== null ? `${liveFps} FPS` : t.waitingFps}
           </span>
         </div>
 
         <div className="settings-panel">
           <div className="settings-row settings-row-stack-sm">
             <div className="settings-row-copy">
-              <span className="settings-row-title">Batas Frame Rate (Target FPS)</span>
-              <span className="settings-row-desc">
-                Membatasi PIXI ticker untuk menyeimbangkan kehalusan animasi dan beban GPU.
-              </span>
+              <span className="settings-row-title">{t.fpsLabel}</span>
+              <span className="settings-row-desc">{t.fpsDesc}</span>
             </div>
-            <div className="settings-segmented" role="group" aria-label="Target Frame Rate">
-              {FPS_OPTIONS.map((opt) => {
+            <div className="settings-segmented" role="group" aria-label={t.fpsLabel}>
+              {fpsOptions.map((opt) => {
                 const active = settings.targetFps === opt.value;
                 return (
                   <button
@@ -274,7 +257,7 @@ export function SettingsTab({
                     title={opt.hint}
                     onClick={() => {
                       onPatchSettings({ targetFps: opt.value });
-                      onShowToast(`Target frame rate diatur ke ${opt.label}`);
+                      onShowToast(`${t.fpsToastPrefix} ${opt.label}`);
                     }}
                   >
                     {opt.label}
@@ -288,11 +271,9 @@ export function SettingsTab({
             className={`settings-row ${inTauri ? "settings-row-interactive" : "is-disabled"}`}
           >
             <div className="settings-row-copy">
-              <span className="settings-row-title">Jalankan Otomatis Saat Login OS</span>
+              <span className="settings-row-title">{t.autostartLabel}</span>
               <span className="settings-row-desc">
-                {inTauri
-                  ? "Mendaftarkan aplikasi di startup sistem operasi (Windows Registry / Linux autostart)."
-                  : "Hanya tersedia saat dijalankan sebagai aplikasi desktop Tauri."}
+                {inTauri ? t.autostartDescTauri : t.autostartDescWeb}
               </span>
             </div>
             <span className="settings-switch">
@@ -308,17 +289,17 @@ export function SettingsTab({
         </div>
       </div>
 
-      {/* 4. Penyimpanan & Cadangan SQLite */}
+      {/* 4. Storage & Backup */}
       <div className="settings-group">
         <div className="settings-group-head">
-          <h2>Penyimpanan &amp; Cadangan Data</h2>
+          <h2>{t.storageTitle}</h2>
           <span className="settings-group-meta">ruriru.db</span>
         </div>
 
         <div className="settings-panel settings-storage-panel">
           <div className="settings-kv-grid">
             <div className="settings-kv-item settings-kv-path">
-              <span className="settings-kv-label">Lokasi Berkas</span>
+              <span className="settings-kv-label">{t.dbPathLabel}</span>
               <div className="settings-path-row">
                 <code className="settings-path-code" title={dbMeta?.dbPath ?? "AppData/ruriru.db"}>
                   {dbMeta?.dbPath ?? "AppData/ruriru.db"}
@@ -328,20 +309,20 @@ export function SettingsTab({
                   className="settings-inline-btn"
                   onClick={() => void handleCopyDbPath()}
                 >
-                  {copiedPath ? "Tersalin" : "Salin"}
+                  {copiedPath ? t.copiedBtn : t.copyBtn}
                 </button>
               </div>
             </div>
 
             <div className="settings-kv-item">
-              <span className="settings-kv-label">Ukuran Berkas</span>
+              <span className="settings-kv-label">{t.dbSizeLabel}</span>
               <span className="settings-kv-value">{dbSizeLabel}</span>
             </div>
 
             <div className="settings-kv-item">
-              <span className="settings-kv-label">Isi Tersimpan</span>
+              <span className="settings-kv-label">{t.savedDataLabel}</span>
               <span className="settings-kv-value">
-                {customModelsCount} model custom, {chatMessagesCount} pesan
+                {customModelsCount} / {chatMessagesCount} ({t.savedDataValue})
               </span>
             </div>
           </div>
@@ -353,7 +334,7 @@ export function SettingsTab({
               disabled={isBusyBackup || !inTauri}
               onClick={onExportBackup}
             >
-              {isBusyBackup ? "Memproses..." : "Export Cadangan (.db / .json)"}
+              {isBusyBackup ? t.exportBusyBtn : t.exportBtn}
             </button>
             <button
               type="button"
@@ -361,20 +342,17 @@ export function SettingsTab({
               disabled={isBusyBackup || !inTauri}
               onClick={onImportBackup}
             >
-              Import &amp; Pulihkan
+              {t.importBtn}
             </button>
           </div>
         </div>
       </div>
 
-      {/* 5. Reset & Keluar */}
+      {/* 5. Reset & Exit */}
       <div className="settings-danger-zone">
         <div className="settings-danger-copy">
-          <strong>Reset Pengaturan atau Keluar</strong>
-          <span>
-            Reset mengembalikan konfigurasi ke bawaan dan menghapus daftar model custom dari sesi
-            aktif.
-          </span>
+          <strong>{t.dangerTitle}</strong>
+          <span>{t.dangerDesc}</span>
         </div>
         <div className="settings-danger-actions">
           {confirmReset ? (
@@ -387,14 +365,14 @@ export function SettingsTab({
                   setConfirmReset(false);
                 }}
               >
-                Ya, Reset Sekarang
+                {t.resetConfirmBtn}
               </button>
               <button
                 type="button"
                 className="dash-btn-secondary"
                 onClick={() => setConfirmReset(false)}
               >
-                Batal
+                {t.cancelBtn}
               </button>
             </>
           ) : (
@@ -403,7 +381,7 @@ export function SettingsTab({
               className="dash-btn-secondary"
               onClick={() => setConfirmReset(true)}
             >
-              Reset ke Bawaan
+              {t.resetBtn}
             </button>
           )}
           <button
@@ -412,7 +390,7 @@ export function SettingsTab({
             disabled={!inTauri}
             onClick={onExitApp}
           >
-            Keluar Aplikasi
+            {t.exitBtn}
           </button>
         </div>
       </div>

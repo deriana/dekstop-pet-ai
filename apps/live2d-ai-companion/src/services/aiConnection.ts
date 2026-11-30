@@ -1,5 +1,5 @@
 import { checkOllamaConnection } from "./ollama";
-import { pushDevLog } from "../utils/devLog";
+import { logText, pushDevLog } from "../utils/devLog";
 
 export type AiProviderId =
   | "Ollama (Lokal)"
@@ -178,8 +178,12 @@ export async function testAiConnection({
   pushDevLog(
     "api",
     "info",
-    `Menguji koneksi ${preset.id}`,
-    `endpoint=${targetEndpoint} | apiKey=${trimmedKey ? "diset" : "kosong"}`,
+    logText(
+      `Menguji koneksi ${preset.id}`,
+      `Testing ${preset.id} connection`,
+      `${preset.id} 接続テスト中`,
+    ),
+    `endpoint=${targetEndpoint} | apiKey=${trimmedKey ? "set" : "empty"}`,
   );
 
   if (preset.id === "Ollama (Lokal)") {
@@ -190,20 +194,47 @@ export async function testAiConnection({
     if (!res.ok) {
       const msg =
         "Gagal terhubung ke Ollama lokal. Pastikan `ollama serve` berjalan dan Endpoint URL benar.";
-      pushDevLog("api", "error", `Tes koneksi ${preset.id} gagal`, msg);
+      pushDevLog(
+        "api",
+        "error",
+        logText(
+          `Tes koneksi ${preset.id} gagal`,
+          `${preset.id} connection test failed`,
+          `${preset.id} 接続テスト失敗`,
+        ),
+        msg,
+      );
       return { ok: false, models: [], message: msg };
     }
     const msg =
       res.models.length > 0
         ? `Terhubung ke Ollama (${res.models.length} model lokal ditemukan).`
         : "Terhubung ke Ollama, tetapi belum ada model terpasang.";
-    pushDevLog("api", "info", `Tes koneksi ${preset.id} berhasil`, msg);
+    pushDevLog(
+      "api",
+      "info",
+      logText(
+        `Tes koneksi ${preset.id} berhasil`,
+        `${preset.id} connection test succeeded`,
+        `${preset.id} 接続テスト成功`,
+      ),
+      msg,
+    );
     return { ok: true, models: res.models, message: msg };
   }
 
   if (preset.requiresApiKey && !trimmedKey) {
     const msg = `API Key wajib diisi untuk ${preset.id}.`;
-    pushDevLog("api", "warn", `Tes koneksi ${preset.id} dibatalkan`, msg);
+    pushDevLog(
+      "api",
+      "warn",
+      logText(
+        `Tes koneksi ${preset.id} dibatalkan`,
+        `${preset.id} connection test cancelled`,
+        `${preset.id} 接続テスト中断`,
+      ),
+      msg,
+    );
     return { ok: false, models: [], message: msg };
   }
 
@@ -216,7 +247,16 @@ export async function testAiConnection({
       const res = await fetchJsonWithTimeout(url, { method: "GET" }, timeoutMs);
       if (!res.ok) {
         const msg = `HTTP ${res.status}: ${extractApiErrorMessage(res.data, res.statusText)}`;
-        pushDevLog("api", "error", `Tes koneksi ${preset.id} gagal`, msg);
+        pushDevLog(
+          "api",
+          "error",
+          logText(
+            `Tes koneksi ${preset.id} gagal`,
+            `${preset.id} connection test failed`,
+            `${preset.id} 接続テスト失敗`,
+          ),
+          msg,
+        );
         return { ok: false, models: [], message: msg };
       }
       const payload = res.data as {
@@ -231,7 +271,16 @@ export async function testAiConnection({
         .map((m) => (m.name ?? "").replace(/^models\//, ""))
         .filter(Boolean);
       const msg = `Terhubung ke Google Gemini (${models.length} model tersedia).`;
-      pushDevLog("api", "info", `Tes koneksi ${preset.id} berhasil`, msg);
+      pushDevLog(
+        "api",
+        "info",
+        logText(
+          `Tes koneksi ${preset.id} berhasil`,
+          `${preset.id} connection test succeeded`,
+          `${preset.id} 接続テスト成功`,
+        ),
+        msg,
+      );
       return { ok: true, models, message: msg };
     }
 
@@ -248,7 +297,16 @@ export async function testAiConnection({
       );
       if (!authRes.ok && authRes.status !== 404) {
         const msg = `HTTP ${authRes.status}: ${extractApiErrorMessage(authRes.data, authRes.statusText)}`;
-        pushDevLog("api", "error", `Tes koneksi ${preset.id} gagal`, msg);
+        pushDevLog(
+          "api",
+          "error",
+          logText(
+            `Tes koneksi ${preset.id} gagal`,
+            `${preset.id} connection test failed`,
+            `${preset.id} 接続テスト失敗`,
+          ),
+          msg,
+        );
         return { ok: false, models: [], message: msg };
       }
     }
@@ -260,7 +318,16 @@ export async function testAiConnection({
     );
     if (!modelsRes.ok) {
       const msg = `HTTP ${modelsRes.status}: ${extractApiErrorMessage(modelsRes.data, modelsRes.statusText)}`;
-      pushDevLog("api", "error", `Tes koneksi ${preset.id} gagal`, msg);
+      pushDevLog(
+        "api",
+        "error",
+        logText(
+          `Tes koneksi ${preset.id} gagal`,
+          `${preset.id} connection test failed`,
+          `${preset.id} 接続テスト失敗`,
+        ),
+        msg,
+      );
       return { ok: false, models: [], message: msg };
     }
 
@@ -270,14 +337,32 @@ export async function testAiConnection({
       models.length > 0
         ? `Terhubung ke ${preset.id} (${models.length} model tersedia).`
         : `Terhubung ke ${preset.id}.`;
-    pushDevLog("api", "info", `Tes koneksi ${preset.id} berhasil`, msg);
+    pushDevLog(
+      "api",
+      "info",
+      logText(
+        `Tes koneksi ${preset.id} berhasil`,
+        `${preset.id} connection test succeeded`,
+        `${preset.id} 接続テスト成功`,
+      ),
+      msg,
+    );
     return { ok: true, models, message: msg };
   } catch (err) {
     const isAbort = err instanceof DOMException && err.name === "AbortError";
     const msg = isAbort
       ? "Koneksi timeout. Periksa jaringan atau Endpoint URL."
       : `Gagal menghubungi ${preset.id}: ${err instanceof Error ? err.message : "Network error"}`;
-    pushDevLog("api", "error", `Tes koneksi ${preset.id} error`, msg);
+    pushDevLog(
+      "api",
+      "error",
+      logText(
+        `Tes koneksi ${preset.id} error`,
+        `${preset.id} connection test error`,
+        `${preset.id} 接続テストエラー`,
+      ),
+      msg,
+    );
     return { ok: false, models: [], message: msg };
   }
 }

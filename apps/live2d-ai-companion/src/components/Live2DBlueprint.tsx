@@ -224,12 +224,16 @@ export function Live2DBlueprint({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              background: "rgba(7, 20, 38, 0.72)",
-              fontSize: 13,
-              color: "#7dd3fc",
+              background: "rgba(11, 15, 23, 0.72)",
             }}
           >
-            Memuat visual Live2D...
+            <div className="pet-loader-pill">
+              <span className="pet-loader-spinner" aria-hidden="true" />
+              <div className="pet-loader-copy">
+                <span className="pet-loader-text">{modelName}</span>
+                <span className="pet-loader-bar" aria-hidden="true" />
+              </div>
+            </div>
           </div>
         )}
 

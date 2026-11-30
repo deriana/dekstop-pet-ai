@@ -11,7 +11,7 @@ import type {
   Live2DLoadState,
 } from "../types/character";
 import { MODEL_URL } from "../utils/constants";
-import { pushDevLog } from "../utils/devLog";
+import { logText, pushDevLog } from "../utils/devLog";
 
 export interface UseLive2DOptions {
   scale: number;
@@ -54,7 +54,12 @@ export function useLive2D({
     setAvailableExpressions([]);
     setAvailableMotions([]);
     setAvailableParameters([]);
-    pushDevLog("model", "info", "Memuat model Live2D", modelUrl);
+    pushDevLog(
+      "model",
+      "info",
+      logText("Memuat model Live2D", "Loading Live2D model", "Live2D モデルを読み込み中"),
+      modelUrl,
+    );
 
     const engine = new Live2DEngine(container, {
       onReady: (expressions, parameters, motions) => {
@@ -65,15 +70,28 @@ export function useLive2D({
         pushDevLog(
           "model",
           "info",
-          "Model Live2D siap",
-          `${expressions.length} ekspresi, ${motions.length} motion, ${parameters.length} parameter`,
+          logText("Model Live2D siap", "Live2D model ready", "Live2D モデル準備完了"),
+          logText(
+            `${expressions.length} ekspresi, ${motions.length} motion, ${parameters.length} parameter`,
+            `${expressions.length} expressions, ${motions.length} motions, ${parameters.length} parameters`,
+            `表情 ${expressions.length} / モーション ${motions.length} / パラメータ ${parameters.length}`,
+          ),
         );
       },
       onError: (code, message) => {
         setErrorCode(code);
         setErrorMessage(message);
         setLoadState("error");
-        pushDevLog("model", "error", `Gagal memuat model (${code})`, message);
+        pushDevLog(
+          "model",
+          "error",
+          logText(
+            `Gagal memuat model (${code})`,
+            `Failed to load model (${code})`,
+            `モデルの読み込みに失敗しました (${code})`,
+          ),
+          message,
+        );
       },
     });
 

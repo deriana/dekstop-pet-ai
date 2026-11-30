@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
+import { DeveloperTab } from "./DeveloperTab";
 import { HomeTab } from "./HomeTab";
 import { Live2DBlueprint } from "./Live2DBlueprint";
 import { PersonaTab } from "./PersonaTab";
@@ -28,11 +29,11 @@ import {
 import {
   appendDevLogEntry,
   clearDevLogs,
+  logText,
   pushDevLog,
+  setDevLogLanguage,
   subscribeDevLogs,
-  type DevLogCategory,
   type DevLogEntry,
-  type DevLogLevel,
 } from "../utils/devLog";
 import { getTranslations } from "../utils/i18n";
 import {
@@ -171,9 +172,6 @@ export function DashboardApp() {
   const [bootVisible, setBootVisible] = useState<boolean>(true);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [devLogs, setDevLogs] = useState<DevLogEntry[]>([]);
-  const [devCategoryFilter, setDevCategoryFilter] = useState<"all" | DevLogCategory>("all");
-  const [devLevelFilter, setDevLevelFilter] = useState<"all" | DevLogLevel>("all");
-  const [devSearch, setDevSearch] = useState<string>("");
   const [newReminderLabel, setNewReminderLabel] = useState<string>("");
   const [newReminderMsg, setNewReminderMsg] = useState<string>("");
   const [newReminderMinutes, setNewReminderMinutes] = useState<number>(30);
@@ -247,7 +245,16 @@ export function DashboardApp() {
         }).catch(() => {});
       }
 
-      pushDevLog("model", "info", `Ganti model ke "${target.name}"`, target.id);
+      pushDevLog(
+        "model",
+        "info",
+        logText(
+          `Ganti model ke "${target.name}"`,
+          `Switched model to "${target.name}"`,
+          `モデルを "${target.name}" に切り替えました`,
+        ),
+        target.id,
+      );
       showToast(`Model diganti ke "${target.name}"`);
     },
     [customModels, inTauri, showToast],
@@ -599,6 +606,7 @@ export function DashboardApp() {
   }, [inTauri]);
 
   useEffect(() => {
+    setDevLogLanguage(language);
     savePersistedState({ language });
     if (inTauri) {
       void emit(PET_EVENTS.LANGUAGE_CHANGE, { language }).catch(() => {});
@@ -607,7 +615,12 @@ export function DashboardApp() {
 
   useEffect(() => {
     const unsubscribe = subscribeDevLogs(setDevLogs);
-    pushDevLog("system", "info", "Control Center siap", `inTauri=${inTauri}`);
+    pushDevLog(
+      "system",
+      "info",
+      logText("Control Center siap", "Control Center ready", "Control Center 準備完了"),
+      `inTauri=${inTauri}`,
+    );
     return unsubscribe;
   }, [inTauri]);
 
@@ -633,6 +646,7 @@ export function DashboardApp() {
         dbReady={dbHydrated}
         modelReady={modelBootReady}
         modelName={activeModel.name}
+        t={t.boot}
       />
       {/* Top Bar — inspired by Miri */}
       <header className="dash-topbar">
@@ -922,23 +936,22 @@ export function DashboardApp() {
           {activeTab === "animation" && (
             <section className="dash-section">
               <div className="dash-section-head">
-                <h1>Mode, Ekspresi & Animasi</h1>
-                <span className="dash-badge-live">Live Control</span>
+                <h1>{t.sections.animation}</h1>
+                <span className="dash-badge-live">{t.common.livePreview}</span>
               </div>
 
               <div className="dash-card">
-                <h3>Mode & Properti Karakter ({expressions.length})</h3>
-                <p className="dash-muted">
-                  Ganti pose, properti (seperti bantal / tongkat bendera), atau ekspresi karakter
-                  secara langsung.
-                </p>
+                <h3>
+                  {t.tabs.animation.modesTitle} ({expressions.length})
+                </h3>
+                <p className="dash-muted">{t.tabs.animation.modesDesc}</p>
                 <div className="dash-chip-grid">
                   <button
                     type="button"
                     className={`dash-chip-btn ${activeExpression === null ? "is-active" : ""}`}
                     onClick={resetExpression}
                   >
-                    Normal (Reset)
+                    {t.tabs.animation.normalReset}
                   </button>
                   {expressions.map((exp) => (
                     <button
@@ -954,10 +967,10 @@ export function DashboardApp() {
               </div>
 
               <div className="dash-card">
-                <h3>Putar Animasi / Motion ({motions.length})</h3>
-                <p className="dash-muted">
-                  Klik untuk memutar animasi gerak Live2D secara langsung pada karakter.
-                </p>
+                <h3>
+                  {t.tabs.animation.motionsTitle} ({motions.length})
+                </h3>
+                <p className="dash-muted">{t.tabs.animation.motionsDesc}</p>
                 <div className="dash-chip-grid">
                   {motions.map((m) => (
                     <button
@@ -973,15 +986,12 @@ export function DashboardApp() {
               </div>
 
               <div className="dash-card">
-                <h3>Pengaturan Mode Otomatis</h3>
+                <h3>{t.tabs.animation.autoTitle}</h3>
                 <div className="dash-toggle-list">
                   <label className="dash-switch-row">
                     <div>
-                      <strong>Otomatis Ganti Mode (Idle & Klik)</strong>
-                      <small>
-                        Matikan untuk mengunci mode pilihan dari Dashboard (misal tetap bawa bantal
-                        atau tongkat)
-                      </small>
+                      <strong>{t.tabs.animation.autoModeLabel}</strong>
+                      <small>{t.tabs.animation.autoModeDesc}</small>
                     </div>
                     <input
                       type="checkbox"
@@ -1019,7 +1029,7 @@ export function DashboardApp() {
                 {(
                   [
                     ["chat", t.chatSubtabs.chat],
-                    ["display", "Tampilan Chat"],
+                    ["display", t.chatSubtabs.display],
                     ["apikey", t.chatSubtabs.apikey],
                     ["memory", t.chatSubtabs.memory],
                     ["persona", t.chatSubtabs.persona],
@@ -1041,13 +1051,15 @@ export function DashboardApp() {
                 <>
                   <div className="dash-card dash-chat-card">
                     <div className="dash-chat-header">
-                      <span>Bicara dengan {activeModel.name}</span>
+                      <span>
+                        {t.tabs.chat.talkWith} {activeModel.name}
+                      </span>
                       <button
                         type="button"
                         className="dash-btn-secondary"
                         onClick={handleClearChat}
                       >
-                        Chat Baru
+                        {t.tabs.chat.newChat}
                       </button>
                     </div>
 
@@ -1059,7 +1071,7 @@ export function DashboardApp() {
                         >
                           <div className="dash-chat-bubble">
                             <span className="dash-chat-author">
-                              {msg.sender === "user" ? "Kamu" : activeModel.name}
+                              {msg.sender === "user" ? "You" : activeModel.name}
                             </span>
                             <p>{msg.text}</p>
                           </div>
@@ -1078,45 +1090,39 @@ export function DashboardApp() {
                             sendMockChat();
                           }
                         }}
-                        placeholder="Tanyakan sesuatu... (Mock balasan + animasi mulut pet)"
+                        placeholder={t.tabs.chat.inputPlaceholder}
                       />
-                      <button
-                        type="button"
-                        className="dash-btn-icon"
-                        disabled
-                        title="Mikrofon (Mock)"
-                      >
-                        🎙
-                      </button>
                       <button
                         type="button"
                         className="dash-btn-primary"
                         onClick={sendMockChat}
                         disabled={!chatDraft.trim()}
                       >
-                        Kirim
+                        {t.tabs.chat.send}
                       </button>
                     </div>
                   </div>
 
                   <div className="dash-card">
-                    <h3>Metode jawaban (Mock)</h3>
-                    <label className="dash-check" style={{ marginBottom: 10 }}>
-                      <input
-                        type="checkbox"
-                        checked={translateEnabled}
-                        onChange={(e) => setTranslateEnabled(e.target.checked)}
-                      />
-                      <span>Gunakan bahasa & terjemahan</span>
-                    </label>
-                    <label className="dash-inline-field">
-                      <span>Terjemahkan ke bahasa:</span>
-                      <select value={language} onChange={(e) => setLanguage(e.target.value)}>
-                        <option value="Indonesia">Indonesia</option>
-                        <option value="English">English</option>
-                        <option value="日本語">日本語</option>
-                      </select>
-                    </label>
+                    <h3>{t.tabs.chat.mockMethodTitle}</h3>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                      <label className="dash-check">
+                        <input
+                          type="checkbox"
+                          checked={translateEnabled}
+                          onChange={(e) => setTranslateEnabled(e.target.checked)}
+                        />
+                        <span>{t.tabs.chat.useLangLabel}</span>
+                      </label>
+                      <label className="dash-inline-field">
+                        <span>{t.tabs.chat.translateToLabel}</span>
+                        <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+                          <option value="Indonesia">Indonesia</option>
+                          <option value="English">English</option>
+                          <option value="日本語">日本語</option>
+                        </select>
+                      </label>
+                    </div>
                   </div>
                 </>
               )}
@@ -1663,24 +1669,32 @@ export function DashboardApp() {
               <div className="dash-card">
                 <div className="dash-form-stack">
                   <label className="dash-field">
-                    <span>TTS Engine</span>
+                    <span>{t.tabs.voice.ttsEngine}</span>
                     <select
                       value={mockTtsEngine}
                       onChange={(e) => {
                         setMockTtsEngine(e.target.value);
-                        pushDevLog("tts", "info", `Engine TTS diubah ke ${e.target.value}`);
+                        pushDevLog(
+                          "tts",
+                          "info",
+                          logText(
+                            `Engine TTS diubah ke ${e.target.value}`,
+                            `TTS engine changed to ${e.target.value}`,
+                            `TTS エンジンを変更: ${e.target.value}`,
+                          ),
+                        );
                       }}
                     >
                       <option>VOICEVOX (Mock)</option>
                       <option>AivisSpeech (Mock)</option>
                       <option>Edge TTS (Mock)</option>
-                      <option>Nonaktif (Simulasi Mulut Saja)</option>
+                      <option>Off (Lip-Sync Simulation Only)</option>
                     </select>
                   </label>
 
                   <div className="dash-control-group">
                     <div className="dash-range-head">
-                      <span>Kecepatan Bicara</span>
+                      <span>{t.tabs.voice.speechSpeed}</span>
                       <strong>{mockTtsSpeed.toFixed(2)}x</strong>
                     </div>
                     <input
@@ -1695,7 +1709,7 @@ export function DashboardApp() {
 
                   <div className="dash-control-group">
                     <div className="dash-range-head">
-                      <span>Pitch Suara</span>
+                      <span>{t.tabs.voice.speechPitch}</span>
                       <strong>{mockTtsPitch.toFixed(2)}</strong>
                     </div>
                     <input
@@ -1720,10 +1734,10 @@ export function DashboardApp() {
                           reply: "Tes satu dua tiga~ Mulut aku gerak ngikutin simulasi lip-sync nih!",
                         }).catch(() => {});
                       }
-                      showToast("Simulasi Lip-Sync dikirim ke karakter!");
+                      showToast("Lip-sync simulation sent to character");
                     }}
                   >
-                    Tes Lip-Sync di Karakter
+                    {t.tabs.voice.testLipSync}
                   </button>
                 </div>
               </div>
@@ -1742,8 +1756,8 @@ export function DashboardApp() {
                 <div className="dash-toggle-list">
                   <label className="dash-switch-row">
                     <div>
-                      <strong>Auto-Hide saat Fullscreen Game / Video</strong>
-                      <small>Menyembunyikan pet otomatis ketika aplikasi fullscreen aktif</small>
+                      <strong>{t.tabs.environment.autoHideTitle}</strong>
+                      <small>{t.tabs.environment.autoHideDesc}</small>
                     </div>
                     <input
                       type="checkbox"
@@ -1753,11 +1767,8 @@ export function DashboardApp() {
                   </label>
                   <label className="dash-switch-row">
                     <div>
-                      <strong>Snap ke Taskbar Windows</strong>
-                      <small>
-                        Karakter otomatis berdiri tepat di atas taskbar (Windows/macOS; Wayland
-                        mengikuti compositor)
-                      </small>
+                      <strong>{t.tabs.environment.snapTaskbarTitle}</strong>
+                      <small>{t.tabs.environment.snapTaskbarDesc}</small>
                     </div>
                     <input
                       type="checkbox"
@@ -1781,11 +1792,11 @@ export function DashboardApp() {
                   </label>
                   <div className="dash-table-row" style={{ marginTop: 8 }}>
                     <span>
-                      Posisi Terakhir Pet:{" "}
+                      {t.tabs.environment.lastPosLabel}{" "}
                       <code>
                         {settings.petPosition
                           ? `X=${settings.petPosition.x}, Y=${settings.petPosition.y}`
-                          : "Default (Tengah)"}
+                          : "Default"}
                       </code>
                     </span>
                     <div className="dash-row-actions">
@@ -1837,6 +1848,7 @@ export function DashboardApp() {
             <SettingsTab
               title={t.sections.settings}
               sqliteStatusLabel={t.common.sqliteActive}
+              t={t.settingsPage}
               settings={settings}
               petVisible={petVisible}
               liveFps={liveFps}
@@ -1872,40 +1884,46 @@ export function DashboardApp() {
           {activeTab === "editor" && (
             <section className="dash-section">
               <div className="dash-section-head">
-                <h1>Live2D Editor & Inspector</h1>
+                <h1>{t.sections.editor}</h1>
                 <span className="dash-badge-live">{t.common.livePreview}</span>
               </div>
 
               <div className="dash-card">
-                <h3>Metadata Model Aktif</h3>
+                <h3>{t.tabs.editor.metadataTitle}</h3>
                 <div className="dash-table">
                   <div className="dash-table-row">
-                    <span>Karakter Aktif</span>
+                    <span>{t.tabs.editor.activeCharacter}</span>
                     <strong>{activeModel.name}</strong>
                   </div>
                   <div className="dash-table-row">
-                    <span>Manifest</span>
+                    <span>{t.tabs.editor.manifest}</span>
                     <code>{activeModel.modelUrl}</code>
                   </div>
                   <div className="dash-table-row">
-                    <span>Format Model</span>
+                    <span>{t.tabs.editor.modelFormat}</span>
                     <span>{activeModel.format}</span>
                   </div>
                   <div className="dash-table-row">
-                    <span>Runtime Core</span>
+                    <span>{t.tabs.editor.runtimeCore}</span>
                     <span>Cubism SDK Core 6.0.1 + Adapter</span>
                   </div>
                   <div className="dash-table-row">
-                    <span>Jumlah Ekspresi</span>
-                    <span>{expressions.length} terdaftar</span>
+                    <span>{t.tabs.editor.expressionCount}</span>
+                    <span>
+                      {expressions.length} {t.tabs.editor.registeredUnit}
+                    </span>
                   </div>
                   <div className="dash-table-row">
-                    <span>Jumlah Motion</span>
-                    <span>{motions.length} terdaftar</span>
+                    <span>{t.tabs.editor.motionCount}</span>
+                    <span>
+                      {motions.length} {t.tabs.editor.registeredUnit}
+                    </span>
                   </div>
                   <div className="dash-table-row">
-                    <span>Parameter Cubism Terdeteksi</span>
-                    <span>{parametersCount} parameter</span>
+                    <span>{t.tabs.editor.paramCount}</span>
+                    <span>
+                      {parametersCount} {t.tabs.editor.paramUnit}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -2078,185 +2096,16 @@ export function DashboardApp() {
           )}
 
           {/* TAB 8: DEVELOPER TERMINAL LOG */}
-          {activeTab === "developer" && (() => {
-            const filteredLogs = devLogs.filter((entry) => {
-              if (devCategoryFilter !== "all" && entry.category !== devCategoryFilter) {
-                return false;
-              }
-              if (devLevelFilter !== "all" && entry.level !== devLevelFilter) {
-                return false;
-              }
-              const q = devSearch.trim().toLowerCase();
-              if (!q) return true;
-              return (
-                entry.message.toLowerCase().includes(q) ||
-                (entry.detail?.toLowerCase().includes(q) ?? false) ||
-                entry.category.toLowerCase().includes(q)
-              );
-            });
-
-            const levelColor = (level: DevLogLevel): string => {
-              if (level === "error") return "#f87171";
-              if (level === "warn") return "#fbbf24";
-              return "#34d399";
-            };
-
-            return (
-              <section className="dash-section">
-                <div className="dash-section-head">
-                  <h1>{t.sections.developer}</h1>
-                  <span className="dash-badge-live">
-                    {filteredLogs.length} / {devLogs.length} log
-                  </span>
-                </div>
-
-                <div className="dash-card">
-                  <div className="dash-card-head-row" style={{ marginBottom: 12 }}>
-                    <div>
-                      <h3 style={{ margin: 0 }}>Aktivitas &amp; Diagnostik Sistem</h3>
-                      <p className="dash-muted" style={{ margin: "4px 0 0" }}>
-                        Mencatat aktivitas Model Live2D, Tes Koneksi API Key, TTS, SQLite, dan
-                        sistem secara real-time untuk keperluan debugging.
-                      </p>
-                    </div>
-                    <div className="dash-row-actions">
-                      <button
-                        type="button"
-                        className="dash-btn-secondary"
-                        disabled={filteredLogs.length === 0}
-                        onClick={async () => {
-                          const text = filteredLogs
-                            .map(
-                              (l) =>
-                                `[${l.timestamp}] [${l.level.toUpperCase()}] [${l.category}] [${l.source}] ${l.message}${l.detail ? ` — ${l.detail}` : ""}`,
-                            )
-                            .join("\n");
-                          try {
-                            await navigator.clipboard.writeText(text);
-                            showToast("Log terminal disalin ke clipboard");
-                          } catch {
-                            showToast("Gagal menyalin ke clipboard");
-                          }
-                        }}
-                      >
-                        {t.labels.copyLog}
-                      </button>
-                      <button
-                        type="button"
-                        className="dash-btn-danger"
-                        disabled={devLogs.length === 0}
-                        onClick={() => {
-                          clearDevLogs();
-                          showToast("Terminal log dibersihkan");
-                        }}
-                      >
-                        Bersihkan
-                      </button>
-                    </div>
-                  </div>
-
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: 8,
-                      alignItems: "center",
-                      marginBottom: 12,
-                    }}
-                  >
-                    <select
-                      className="dash-compact-select"
-                      value={devCategoryFilter}
-                      onChange={(e) =>
-                        setDevCategoryFilter(e.target.value as "all" | DevLogCategory)
-                      }
-                      aria-label="Filter Kategori"
-                    >
-                      <option value="all">Semua Kategori</option>
-                      <option value="model">Model</option>
-                      <option value="api">API Key / LLM</option>
-                      <option value="tts">TTS / Voice</option>
-                      <option value="db">Database / SQLite</option>
-                      <option value="system">System</option>
-                    </select>
-
-                    <select
-                      className="dash-compact-select"
-                      value={devLevelFilter}
-                      onChange={(e) => setDevLevelFilter(e.target.value as "all" | DevLogLevel)}
-                      aria-label="Filter Level"
-                    >
-                      <option value="all">Semua Level</option>
-                      <option value="info">Info</option>
-                      <option value="warn">Warn</option>
-                      <option value="error">Error</option>
-                    </select>
-
-                    <input
-                      type="text"
-                      value={devSearch}
-                      onChange={(e) => setDevSearch(e.target.value)}
-                      placeholder="Cari pesan atau error..."
-                      style={{
-                        flex: 1,
-                        minWidth: 180,
-                        padding: "6px 10px",
-                        borderRadius: 8,
-                        border: "1px solid rgba(255,255,255,0.12)",
-                        background: "rgba(0,0,0,0.22)",
-                        color: "inherit",
-                        fontSize: 12.5,
-                      }}
-                    />
-                  </div>
-
-                  <div
-                    style={{
-                      background: "#0b0f17",
-                      border: "1px solid rgba(255, 255, 255, 0.1)",
-                      borderRadius: 10,
-                      padding: "12px",
-                      fontFamily:
-                        "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
-                      fontSize: 12,
-                      lineHeight: 1.55,
-                      height: 360,
-                      overflowY: "auto",
-                      color: "#e2e8f0",
-                    }}
-                  >
-                    {filteredLogs.length === 0 ? (
-                      <div style={{ color: "#64748b" }}>
-                        $ belum ada log untuk filter saat ini...
-                      </div>
-                    ) : (
-                      filteredLogs.map((entry) => (
-                        <div
-                          key={entry.id}
-                          style={{
-                            padding: "2px 0",
-                            borderBottom: "1px dashed rgba(255,255,255,0.05)",
-                            wordBreak: "break-word",
-                          }}
-                        >
-                          <span style={{ color: "#64748b" }}>[{entry.timestamp}]</span>{" "}
-                          <span style={{ color: levelColor(entry.level), fontWeight: 600 }}>
-                            [{entry.level.toUpperCase()}]
-                          </span>{" "}
-                          <span style={{ color: "#60a5fa" }}>[{entry.category}]</span>{" "}
-                          <span style={{ color: "#a78bfa" }}>[{entry.source}]</span>{" "}
-                          <span>{entry.message}</span>
-                          {entry.detail && (
-                            <span style={{ color: "#94a3b8" }}> — {entry.detail}</span>
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </section>
-            );
-          })()}
+          {activeTab === "developer" && (
+            <DeveloperTab
+              title={t.sections.developer}
+              logs={devLogs}
+              t={t.developer}
+              copyLogLabel={t.labels.copyLog}
+              onClearLogs={clearDevLogs}
+              onShowToast={showToast}
+            />
+          )}
         </main>
       </div>
     </div>

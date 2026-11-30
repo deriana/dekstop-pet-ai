@@ -1,8 +1,11 @@
+import type { UiTranslations } from "../utils/i18n";
+
 interface StartupSplashProps {
   visible: boolean;
   dbReady: boolean;
   modelReady: boolean;
   modelName: string;
+  t: UiTranslations["boot"];
 }
 
 export function StartupSplash({
@@ -10,12 +13,13 @@ export function StartupSplash({
   dbReady,
   modelReady,
   modelName,
+  t,
 }: StartupSplashProps) {
   const statusText = !dbReady
-    ? "Memuat konfigurasi lokal..."
+    ? t.loadingConfig
     : !modelReady
-      ? `Menyiapkan model ${modelName}...`
-      : "Control Center siap";
+      ? `${t.preparingModel} ${modelName}...`
+      : t.ready;
 
   const progressPercent = dbReady ? (modelReady ? 100 : 65) : 30;
 
@@ -45,7 +49,7 @@ export function StartupSplash({
         <div className="dash-boot-steps">
           <span className="dash-boot-status">{statusText}</span>
           <span className="dash-boot-step-meta">
-            {dbReady ? "SQLite siap" : "Inisialisasi"}
+            {dbReady ? t.sqliteReady : t.initializing}
           </span>
         </div>
       </div>

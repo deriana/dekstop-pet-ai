@@ -18,7 +18,7 @@ import {
   PET_EVENTS,
   PET_HEAD_REACTIONS,
 } from "./utils/constants";
-import { pushDevLog } from "./utils/devLog";
+import { logText, pushDevLog, setDevLogLanguage } from "./utils/devLog";
 import { getTranslations } from "./utils/i18n";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
@@ -60,6 +60,11 @@ export function App() {
   );
   const [hydrated, setHydrated] = useState<boolean>(!isTauriRuntime());
   const restoredExpressionAppliedRef = useRef<boolean>(false);
+
+  // Sync devLog language with active UI language
+  useEffect(() => {
+    setDevLogLanguage(language);
+  }, [language]);
 
   // Hydrate authoritative settings & custom models from SQLite on Tauri startup
   useEffect(() => {
@@ -245,7 +250,15 @@ export function App() {
       } else {
         setMood("surprised");
       }
-      pushDevLog("system", "info", `Reaksi drag pet (${direction})`);
+      pushDevLog(
+        "system",
+        "info",
+        logText(
+          `Reaksi drag pet (${direction})`,
+          `Pet drag reaction (${direction})`,
+          `ドラッグ反応 (${direction})`,
+        ),
+      );
     },
     [
       inTauri,
@@ -263,7 +276,11 @@ export function App() {
     } else {
       setMood("blush");
     }
-    pushDevLog("system", "info", "Reaksi pegang tahan");
+    pushDevLog(
+      "system",
+      "info",
+      logText("Reaksi pegang tahan", "Pet hold reaction", "長押し反応"),
+    );
   }, [settings.reactions.petHoldReactionEnabled, settings.showSpeechBubble, speakMock]);
 
   const handleCharacterPet = useCallback(() => {
@@ -273,7 +290,11 @@ export function App() {
     } else {
       setMood("happy");
     }
-    pushDevLog("system", "info", "Reaksi elus kepala");
+    pushDevLog(
+      "system",
+      "info",
+      logText("Reaksi elus kepala", "Headpat reaction", "なでなで反応"),
+    );
   }, [settings.reactions.petHoldReactionEnabled, settings.showSpeechBubble, speakMock]);
 
   const windowInteraction = useWindowInteraction({
@@ -345,7 +366,16 @@ export function App() {
           reminderLabel: label,
           durationMs: 14_000,
         });
-        pushDevLog("system", "info", `Pengingat aktif: ${label}`, message);
+        pushDevLog(
+          "system",
+          "info",
+          logText(
+            `Pengingat aktif: ${label}`,
+            `Reminder triggered: ${label}`,
+            `リマインダー通知: ${label}`,
+          ),
+          message,
+        );
       }, ms);
       timers.push(id);
     };
@@ -562,6 +592,8 @@ export function App() {
       <Live2DCanvas
         containerRef={live2d.containerRef}
         loadState={live2d.loadState}
+        modelName={activeModel.name}
+        language={language}
         errorCode={live2d.errorCode}
         errorMessage={live2d.errorMessage}
         clickThrough={settings.clickThrough}
