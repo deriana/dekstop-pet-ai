@@ -6,26 +6,16 @@ import {
   isTauriRuntime,
   useWindowInteraction,
 } from "./hooks/useWindowInteraction";
-import type { CompanionMood, CompanionSettings } from "./types/character";
+import type { CompanionMood } from "./types/character";
 import { pickRandom } from "./utils/animation";
+import { MOCK_COMPANION_REPLIES, PET_EVENTS } from "./utils/constants";
 import {
-  DEFAULT_SETTINGS,
-  MOCK_COMPANION_REPLIES,
-  PET_EVENTS,
-} from "./utils/constants";
+  loadPersistedState,
+  savePersistedState,
+  type PetOverlaySettings,
+} from "./utils/storage";
 
-export interface PetOverlaySettings extends CompanionSettings {
-  showChatBar: boolean;
-  showSpeechBubble: boolean;
-  autoExpression: boolean;
-}
-
-const INITIAL_PET_SETTINGS: PetOverlaySettings = {
-  ...DEFAULT_SETTINGS,
-  showChatBar: true,
-  showSpeechBubble: true,
-  autoExpression: true,
-};
+export type { PetOverlaySettings };
 
 /**
  * Pure Transparent Desktop Pet Overlay (`main` window).
@@ -33,8 +23,17 @@ const INITIAL_PET_SETTINGS: PetOverlaySettings = {
  * All settings live in the separate `dashboard` Control Center window.
  */
 export function App() {
-  const [settings, setSettings] = useState<PetOverlaySettings>(INITIAL_PET_SETTINGS);
-  const [chatCollapsed, setChatCollapsed] = useState<boolean>(false);
+  const initialStateRef = useRef(loadPersistedState());
+  const [settings, setSettings] = useState<PetOverlaySettings>(
+    () => initialStateRef.current.settings,
+  );
+  const [activeExpression, setActiveExpression] = useState<string | null>(
+    () => initialStateRef.current.activeExpression,
+  );
+  const [chatCollapsed, setChatCollapsed] = useState<boolean>(
+    () => initialStateRef.current.chatCollapsed,
+  );
+  const restoredExpressionAppliedRef = useRef<boolean>(false);
   const [mockInput, setMockInput] = useState<string>("");
   const [bubbleText, setBubbleText] = useState<string>("");
   const [bubbleVisible, setBubbleVisible] = useState<boolean>(false);
@@ -87,6 +86,20 @@ export function App() {
     mood,
     autoExpression: settings.autoExpression,
   });
+
+  // Persist overlay settings & collapsed state automatically
+  useEffect(() => {
+    savePersistedState({ settings, chatCollapsed, activeExpression });
+  }, [settings, chatCollapsed, activeExpression]);
+
+  // Re-apply saved locked/active expression once the Live2D model finishes loading
+  useEffect(() => {
+    if (live2d.loadState !== "ready" || restoredExpressionAppliedRef.current) return;
+    restoredExpressionAppliedRef.current = true;
+    if (activeExpression && live2d.availableExpressions.includes(activeExpression)) {
+      live2d.triggerExpression(activeExpression);
+    }
+  }, [live2d, activeExpression]);
 
   const handleCharacterClick = useCallback(
     (localX: number, localY: number) => {
@@ -146,6 +159,7 @@ export function App() {
       expressions: live2d.availableExpressions,
       motions: live2d.availableMotions,
       loadState: live2d.loadState,
+      activeExpression,
       settings,
     }).catch(() => {});
   }, [
@@ -153,6 +167,7 @@ export function App() {
     live2d.availableExpressions,
     live2d.availableMotions,
     live2d.loadState,
+    activeExpression,
     settings,
   ]);
 
@@ -171,11 +186,13 @@ export function App() {
 
     listen<{ name: string }>(PET_EVENTS.TRIGGER_EXPRESSION, (e) => {
       if (e.payload?.name) {
+        setActiveExpression(e.payload.name);
         live2d.triggerExpression(e.payload.name);
       }
     }).then((fn) => unlisteners.push(fn));
 
     listen(PET_EVENTS.RESET_EXPRESSION, () => {
+      setActiveExpression(null);
       live2d.resetExpression();
     }).then((fn) => unlisteners.push(fn));
 

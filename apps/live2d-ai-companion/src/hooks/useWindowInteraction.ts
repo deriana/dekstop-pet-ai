@@ -31,6 +31,8 @@ export function useWindowInteraction({
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const draggingRef = useRef<boolean>(false);
   const hasMountedScaleRef = useRef<boolean>(false);
+  const initialScaleAppliedRef = useRef<boolean>(false);
+  const initialClickThroughSyncedRef = useRef<boolean>(false);
   const lastPassthroughRef = useRef<boolean | null>(null);
   const clickThroughRef = useRef<boolean>(clickThrough);
   clickThroughRef.current = clickThrough;
@@ -93,6 +95,14 @@ export function useWindowInteraction({
     if (!isTauriRuntime()) return;
     if (!hasMountedScaleRef.current) {
       hasMountedScaleRef.current = true;
+      // If a non-default scale was restored from storage, apply it once after window maps
+      if (!initialScaleAppliedRef.current && Math.abs(characterScale - 1.0) > 0.001) {
+        initialScaleAppliedRef.current = true;
+        const bootTimer = window.setTimeout(() => {
+          void invoke("set_window_scale", { scale: characterScale }).catch(() => {});
+        }, 180);
+        return () => window.clearTimeout(bootTimer);
+      }
       return;
     }
     const timer = window.setTimeout(() => {
@@ -100,6 +110,15 @@ export function useWindowInteraction({
     }, 35);
     return () => window.clearTimeout(timer);
   }, [characterScale]);
+
+  // Apply restored click-through state on boot if user saved it enabled
+  useEffect(() => {
+    if (!isTauriRuntime() || initialClickThroughSyncedRef.current) return;
+    initialClickThroughSyncedRef.current = true;
+    if (clickThrough) {
+      void setIgnoreCursor(true);
+    }
+  }, [clickThrough, setIgnoreCursor]);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;

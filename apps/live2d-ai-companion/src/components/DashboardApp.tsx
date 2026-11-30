@@ -6,10 +6,15 @@ import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import type { Live2DMotionEntry } from "../services/live2d";
 import { pickRandom } from "../utils/animation";
 import {
-  DEFAULT_SETTINGS,
   MOCK_COMPANION_REPLIES,
   PET_EVENTS,
 } from "../utils/constants";
+import {
+  clearPersistedState,
+  INITIAL_PET_SETTINGS,
+  loadPersistedState,
+  savePersistedState,
+} from "../utils/storage";
 
 type SidebarTab =
   | "library"
@@ -99,21 +104,22 @@ export function DashboardApp() {
   const [activeTab, setActiveTab] = useState<SidebarTab>("chat");
   const [chatSubTab, setChatSubTab] = useState<ChatSubTab>("chat");
 
+  const [initialPersisted] = useState(() => loadPersistedState());
+
   // Live synced state with Pet Overlay window
   const [petVisible, setPetVisible] = useState<boolean>(true);
-  const [settings, setSettings] = useState<PetOverlaySettings>({
-    ...DEFAULT_SETTINGS,
-    showChatBar: true,
-    showSpeechBubble: true,
-    autoExpression: true,
-  });
+  const [settings, setSettings] = useState<PetOverlaySettings>(
+    () => initialPersisted.settings,
+  );
   const [expressions, setExpressions] = useState<string[]>(DEFAULT_HUOHUO_EXPRESSIONS);
   const [motions, setMotions] = useState<Live2DMotionEntry[]>(DEFAULT_HUOHUO_MOTIONS);
-  const [activeExpression, setActiveExpression] = useState<string | null>(null);
+  const [activeExpression, setActiveExpression] = useState<string | null>(
+    () => initialPersisted.activeExpression,
+  );
 
   // Mock UI state for rich preview tabs
   const [selectedCharacter, setSelectedCharacter] = useState<string>("witch");
-  const [language, setLanguage] = useState<string>("Indonesia");
+  const [language, setLanguage] = useState<string>(() => initialPersisted.language);
   const [chatMessages, setChatMessages] = useState<MockLogMessage[]>(INITIAL_MOCK_CHAT);
   const [chatDraft, setChatDraft] = useState<string>("");
   const [translateEnabled, setTranslateEnabled] = useState<boolean>(true);
@@ -138,7 +144,11 @@ export function DashboardApp() {
 
   const patchPetSettings = useCallback(
     (patch: Partial<PetOverlaySettings>) => {
-      setSettings((prev) => ({ ...prev, ...patch }));
+      setSettings((prev) => {
+        const next = { ...prev, ...patch };
+        savePersistedState({ settings: next });
+        return next;
+      });
       if (!inTauri) return;
 
       void emit(PET_EVENTS.SETTINGS_PATCH, patch).catch(() => {});
@@ -173,6 +183,7 @@ export function DashboardApp() {
   const triggerExpression = useCallback(
     (name: string) => {
       setActiveExpression(name);
+      savePersistedState({ activeExpression: name });
       if (inTauri) {
         void emit(PET_EVENTS.TRIGGER_EXPRESSION, { name }).catch(() => {});
       }
@@ -183,6 +194,7 @@ export function DashboardApp() {
 
   const resetExpression = useCallback(() => {
     setActiveExpression(null);
+    savePersistedState({ activeExpression: null });
     if (inTauri) {
       void emit(PET_EVENTS.RESET_EXPRESSION).catch(() => {});
     }
@@ -227,6 +239,7 @@ export function DashboardApp() {
     listen<{
       expressions?: string[];
       motions?: Live2DMotionEntry[];
+      activeExpression?: string | null;
       settings?: PetOverlaySettings;
     }>(PET_EVENTS.STATE_SYNC, (e) => {
       if (e.payload?.expressions && e.payload.expressions.length > 0) {
@@ -234,6 +247,9 @@ export function DashboardApp() {
       }
       if (e.payload?.motions && e.payload.motions.length > 0) {
         setMotions(e.payload.motions);
+      }
+      if (e.payload?.activeExpression !== undefined) {
+        setActiveExpression(e.payload.activeExpression);
       }
       if (e.payload?.settings) {
         setSettings(e.payload.settings);
@@ -272,6 +288,10 @@ export function DashboardApp() {
       for (const fn of unlisteners) fn();
     };
   }, [inTauri]);
+
+  useEffect(() => {
+    savePersistedState({ language });
+  }, [language]);
 
   const navItems: Array<{ id: SidebarTab; label: string; badge?: string }> = [
     { id: "library", label: "Character Library" },
@@ -1038,12 +1058,13 @@ export function DashboardApp() {
                     type="button"
                     className="dash-btn-secondary"
                     onClick={() => {
+                      clearPersistedState();
+                      resetExpression();
+                      setLanguage("Indonesia");
                       patchPetSettings({
-                        ...DEFAULT_SETTINGS,
-                        showChatBar: true,
-                        showSpeechBubble: true,
+                        ...INITIAL_PET_SETTINGS,
                       });
-                      showToast("Pengaturan dikembalikan ke default");
+                      showToast("Pengaturan & penyimpanan lokal dikembalikan ke default");
                     }}
                   >
                     Reset Default
