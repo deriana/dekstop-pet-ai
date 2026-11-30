@@ -38,6 +38,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   personaPreset: string;
   snapToTaskbar: boolean;
   petPosition: { x: number; y: number } | null;
+  theme: "dark" | "light";
   reactions: ReactionSettings;
 }
 
@@ -113,6 +114,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   personaPreset: "Playful",
   snapToTaskbar: false,
   petPosition: null,
+  theme: "dark",
   reactions: DEFAULT_REACTION_SETTINGS,
 };
 
@@ -302,6 +304,7 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       Number.isFinite(raw.petPosition.y)
         ? { x: Math.round(raw.petPosition.x), y: Math.round(raw.petPosition.y) }
         : null,
+    theme: raw.theme === "light" ? "light" : "dark",
     reactions: sanitizeReactionSettings(raw.reactions),
   };
 }

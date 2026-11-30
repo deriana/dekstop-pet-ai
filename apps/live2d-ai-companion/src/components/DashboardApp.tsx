@@ -596,7 +596,7 @@ export function DashboardApp() {
   ];
 
   return (
-    <div className="dash-shell">
+    <div className="dash-shell" data-theme={settings.theme}>
       {/* Top Bar — inspired by Miri */}
       <header className="dash-topbar">
         <div className="dash-topbar-left">
@@ -644,6 +644,19 @@ export function DashboardApp() {
         </div>
 
         <div className="dash-topbar-right">
+          <button
+            type="button"
+            className="dash-btn-secondary"
+            style={{ padding: "4px 10px", fontSize: 12 }}
+            onClick={() =>
+              patchPetSettings({
+                theme: settings.theme === "light" ? "dark" : "light",
+              })
+            }
+            title="Ganti Tema Dark / Light"
+          >
+            {settings.theme === "light" ? "☀️ Light" : "🌙 Dark"}
+          </button>
           <span className="dash-pill-badge">Prototype Mock UI</span>
           <select
             className="dash-lang-select"

@@ -990,3 +990,141 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   color: #64748b;
   cursor: not-allowed;
 }
+
+/* =========================================================
+   LIGHT MODE THEME (Control Center)
+   ========================================================= */
+
+.dash-shell[data-theme="light"] {
+  background: #f3f6fb;
+  color: #0f172a;
+}
+
+.dash-shell[data-theme="light"] .dash-topbar {
+  background: #ffffff;
+  border-bottom-color: #e2e8f0;
+  color: #1e293b;
+}
+
+.dash-shell[data-theme="light"] .dash-sidebar {
+  background: #ffffff;
+  border-right-color: #e2e8f0;
+}
+
+.dash-shell[data-theme="light"] .dash-nav-item {
+  color: #475569;
+}
+
+.dash-shell[data-theme="light"] .dash-nav-item:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.dash-shell[data-theme="light"] .dash-nav-item.is-active {
+  background: #eef2ff;
+  color: #3730a3;
+  border-color: #c7d2fe;
+}
+
+.dash-shell[data-theme="light"] .dash-nav-tag {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.dash-shell[data-theme="light"] .dash-sidebar-footer {
+  border-top-color: #e2e8f0;
+}
+
+.dash-shell[data-theme="light"] .dash-footer-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.dash-shell[data-theme="light"] .dash-section-head h1,
+.dash-shell[data-theme="light"] .dash-card h3 {
+  color: #0f172a;
+}
+
+.dash-shell[data-theme="light"] .dash-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.dash-shell[data-theme="light"] .dash-muted,
+.dash-shell[data-theme="light"] .dash-switch-row small {
+  color: #64748b;
+}
+
+.dash-shell[data-theme="light"] .dash-subtabs {
+  border-bottom-color: #e2e8f0;
+}
+
+.dash-shell[data-theme="light"] .dash-subtab {
+  color: #64748b;
+}
+
+.dash-shell[data-theme="light"] .dash-subtab:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.dash-shell[data-theme="light"] .dash-subtab.is-active {
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  color: #3730a3;
+}
+
+.dash-shell[data-theme="light"] .dash-inline-field select,
+.dash-shell[data-theme="light"] .dash-lang-select,
+.dash-shell[data-theme="light"] .dash-compact-select,
+.dash-shell[data-theme="light"] .dash-field input,
+.dash-shell[data-theme="light"] .dash-field select,
+.dash-shell[data-theme="light"] .dash-field textarea {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.dash-shell[data-theme="light"] .dash-field select option,
+.dash-shell[data-theme="light"] .dash-inline-field select option,
+.dash-shell[data-theme="light"] .dash-lang-select option,
+.dash-shell[data-theme="light"] .dash-compact-select option {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.dash-shell[data-theme="light"] .dash-btn-secondary,
+.dash-shell[data-theme="light"] .dash-chip-btn {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.dash-shell[data-theme="light"] .dash-btn-secondary:hover,
+.dash-shell[data-theme="light"] .dash-chip-btn:hover {
+  background: #e2e8f0;
+}
+
+.dash-shell[data-theme="light"] .dash-chip-btn.is-active {
+  background: #eef2ff;
+  border-color: #6366f1;
+  color: #3730a3;
+}
+
+.dash-shell[data-theme="light"] .dash-switch-row,
+.dash-shell[data-theme="light"] .dash-table-row {
+  border-color: #e2e8f0;
+}
+
+.dash-shell[data-theme="light"] .dash-pill-badge {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+.dash-shell[data-theme="light"] .dash-toast {
+  background: #1e293b;
+  color: #f8fafc;
+}
