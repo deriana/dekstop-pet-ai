@@ -1,0 +1,258 @@
+import { checkOllamaConnection } from "./ollama";
+
+export type AiProviderId =
+  | "Ollama (Lokal)"
+  | "OpenAI Compatible"
+  | "Google Gemini"
+  | "OpenRouter";
+
+export interface ProviderPreset {
+  id: AiProviderId;
+  defaultEndpoint: string;
+  endpointPlaceholder: string;
+  modelPlaceholder: string;
+  requiresApiKey: boolean;
+}
+
+export const PROVIDER_PRESETS: Record<AiProviderId, ProviderPreset> = {
+  "Ollama (Lokal)": {
+    id: "Ollama (Lokal)",
+    defaultEndpoint: "http://localhost:11434",
+    endpointPlaceholder: "http://localhost:11434",
+    modelPlaceholder: "qwen2.5:3b",
+    requiresApiKey: false,
+  },
+  "OpenAI Compatible": {
+    id: "OpenAI Compatible",
+    defaultEndpoint: "https://api.openai.com/v1",
+    endpointPlaceholder: "https://api.openai.com/v1 (atau http://localhost:1234/v1)",
+    modelPlaceholder: "gpt-4o-mini",
+    requiresApiKey: false,
+  },
+  "Google Gemini": {
+    id: "Google Gemini",
+    defaultEndpoint: "https://generativelanguage.googleapis.com",
+    endpointPlaceholder: "https://generativelanguage.googleapis.com",
+    modelPlaceholder: "gemini-2.5-flash",
+    requiresApiKey: true,
+  },
+  OpenRouter: {
+    id: "OpenRouter",
+    defaultEndpoint: "https://openrouter.ai/api/v1",
+    endpointPlaceholder: "https://openrouter.ai/api/v1",
+    modelPlaceholder: "google/gemini-2.5-flash",
+    requiresApiKey: true,
+  },
+};
+
+export interface AiConnectionTestParams {
+  provider: string;
+  endpoint: string;
+  apiKey: string;
+  timeoutMs?: number;
+}
+
+export interface AiConnectionTestResult {
+  ok: boolean;
+  models: string[];
+  message: string;
+}
+
+export function getProviderPreset(provider: string): ProviderPreset {
+  if (provider in PROVIDER_PRESETS) {
+    return PROVIDER_PRESETS[provider as AiProviderId];
+  }
+  return PROVIDER_PRESETS["OpenAI Compatible"];
+}
+
+export function isKnownDefaultEndpoint(endpoint: string): boolean {
+  const normalized = endpoint.trim().replace(/\/+$/, "");
+  if (!normalized) return true;
+  return Object.values(PROVIDER_PRESETS).some(
+    (preset) => preset.defaultEndpoint === normalized,
+  );
+}
+
+async function fetchJsonWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<{ ok: boolean; status: number; statusText: string; data: unknown }> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...init, signal: controller.signal });
+    const text = await res.text();
+    let data: unknown = null;
+    if (text) {
+      try {
+        data = JSON.parse(text);
+      } catch {
+        data = text;
+      }
+    }
+    return { ok: res.ok, status: res.status, statusText: res.statusText, data };
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function extractApiErrorMessage(data: unknown, fallback: string): string {
+  if (data && typeof data === "object") {
+    const obj = data as { error?: { message?: string } | string; message?: string };
+    if (typeof obj.error === "string" && obj.error) return obj.error;
+    if (obj.error && typeof obj.error === "object" && obj.error.message) {
+      return obj.error.message;
+    }
+    if (obj.message) return obj.message;
+  }
+  if (typeof data === "string" && data.trim()) {
+    return data.slice(0, 140);
+  }
+  return fallback;
+}
+
+function normalizeHttpBase(rawEndpoint: string, fallback: string): string {
+  const trimmed = rawEndpoint.trim().replace(/\/+$/, "");
+  if (!trimmed) return fallback;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return fallback;
+    }
+    return trimmed;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Tests connectivity and API credentials for local (Ollama) and cloud/third-party
+ * providers (Google Gemini, OpenRouter, OpenAI-compatible endpoints).
+ */
+export async function testAiConnection({
+  provider,
+  endpoint,
+  apiKey,
+  timeoutMs = 8_000,
+}: AiConnectionTestParams): Promise<AiConnectionTestResult> {
+  const preset = getProviderPreset(provider);
+  const trimmedKey = apiKey.trim();
+
+  if (preset.id === "Ollama (Lokal)") {
+    const res = await checkOllamaConnection(
+      endpoint || preset.defaultEndpoint,
+      Math.min(timeoutMs, 5_000),
+    );
+    if (!res.ok) {
+      return {
+        ok: false,
+        models: [],
+        message:
+          "Gagal terhubung ke Ollama lokal. Pastikan `ollama serve` berjalan dan Endpoint URL benar.",
+      };
+    }
+    return {
+      ok: true,
+      models: res.models,
+      message:
+        res.models.length > 0
+          ? `Terhubung ke Ollama (${res.models.length} model lokal ditemukan).`
+          : "Terhubung ke Ollama, tetapi belum ada model terpasang.",
+    };
+  }
+
+  if (preset.requiresApiKey && !trimmedKey) {
+    return {
+      ok: false,
+      models: [],
+      message: `API Key wajib diisi untuk ${preset.id}.`,
+    };
+  }
+
+  const base = normalizeHttpBase(endpoint, preset.defaultEndpoint);
+
+  try {
+    if (preset.id === "Google Gemini") {
+      const geminiBase = base.replace(/\/v1beta$/, "");
+      const url = `${geminiBase}/v1beta/models?key=${encodeURIComponent(trimmedKey)}`;
+      const res = await fetchJsonWithTimeout(url, { method: "GET" }, timeoutMs);
+      if (!res.ok) {
+        return {
+          ok: false,
+          models: [],
+          message: `HTTP ${res.status}: ${extractApiErrorMessage(res.data, res.statusText)}`,
+        };
+      }
+      const payload = res.data as {
+        models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+      };
+      const models = (payload.models ?? [])
+        .filter(
+          (m) =>
+            !m.supportedGenerationMethods ||
+            m.supportedGenerationMethods.includes("generateContent"),
+        )
+        .map((m) => (m.name ?? "").replace(/^models\//, ""))
+        .filter(Boolean);
+      return {
+        ok: true,
+        models,
+        message: `Terhubung ke Google Gemini (${models.length} model tersedia).`,
+      };
+    }
+
+    const headers: Record<string, string> = {};
+    if (trimmedKey) {
+      headers.Authorization = `Bearer ${trimmedKey}`;
+    }
+
+    if (preset.id === "OpenRouter") {
+      const authRes = await fetchJsonWithTimeout(
+        `${base}/auth/key`,
+        { method: "GET", headers },
+        timeoutMs,
+      );
+      if (!authRes.ok && authRes.status !== 404) {
+        return {
+          ok: false,
+          models: [],
+          message: `HTTP ${authRes.status}: ${extractApiErrorMessage(authRes.data, authRes.statusText)}`,
+        };
+      }
+    }
+
+    const modelsRes = await fetchJsonWithTimeout(
+      `${base}/models`,
+      { method: "GET", headers },
+      timeoutMs,
+    );
+    if (!modelsRes.ok) {
+      return {
+        ok: false,
+        models: [],
+        message: `HTTP ${modelsRes.status}: ${extractApiErrorMessage(modelsRes.data, modelsRes.statusText)}`,
+      };
+    }
+
+    const payload = modelsRes.data as { data?: Array<{ id?: string }> };
+    const models = (payload.data ?? []).map((m) => m.id ?? "").filter(Boolean);
+    return {
+      ok: true,
+      models,
+      message:
+        models.length > 0
+          ? `Terhubung ke ${preset.id} (${models.length} model tersedia).`
+          : `Terhubung ke ${preset.id}.`,
+    };
+  } catch (err) {
+    const isAbort = err instanceof DOMException && err.name === "AbortError";
+    return {
+      ok: false,
+      models: [],
+      message: isAbort
+        ? "Koneksi timeout. Periksa jaringan atau Endpoint URL."
+        : `Gagal menghubungi ${preset.id}: ${err instanceof Error ? err.message : "Network error"}`,
+    };
+  }
+}

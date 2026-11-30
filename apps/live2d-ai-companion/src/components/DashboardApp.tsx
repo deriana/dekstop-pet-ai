@@ -3,6 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
+import {
+  getProviderPreset,
+  isKnownDefaultEndpoint,
+  testAiConnection,
+  type AiConnectionTestResult,
+} from "../services/aiConnection";
 import type { Live2DMotionEntry } from "../services/live2d";
 import type { CharacterModelProfile, Live2DLoadState } from "../types/character";
 import { pickRandom } from "../utils/animation";
@@ -117,6 +123,9 @@ export function DashboardApp() {
   const [isImportingModel, setIsImportingModel] = useState<boolean>(false);
   const [isBusyBackup, setIsBusyBackup] = useState<boolean>(false);
   const [dbMeta, setDbMeta] = useState<DatabaseMeta | null>(null);
+  const [isTestingConnection, setIsTestingConnection] = useState<boolean>(false);
+  const [connectionTestResult, setConnectionTestResult] =
+    useState<AiConnectionTestResult | null>(null);
 
   const allModels = getAllModels(customModels);
   const activeModel = resolveActiveModel(allModels, selectedModelId);
@@ -1022,20 +1031,34 @@ export function DashboardApp() {
                 </div>
               )}
 
-              {chatSubTab === "apikey" && (
+              {chatSubTab === "apikey" && (() => {
+                const providerPreset = getProviderPreset(settings.aiProvider);
+                return (
                 <div className="dash-card">
                   <h3>Provider &amp; API Key (Tersimpan di SQLite)</h3>
                   <p className="dash-muted">
                     Seluruh konfigurasi AI tersimpan otomatis di database SQLite lokal (
-                    <code>ruriru.db</code>) dan ikut terbawa saat Backup/Import. Koneksi AI aktif
-                    akan dihubungkan pada fase major.
+                    <code>ruriru.db</code>) dan ikut terbawa saat Backup/Import. Uji koneksi
+                    langsung untuk Ollama lokal maupun API pihak ketiga (Google Gemini, OpenRouter,
+                    OpenAI-compatible).
                   </p>
                   <div className="dash-form-stack">
                     <label className="dash-field">
                       <span>LLM Provider</span>
                       <select
                         value={settings.aiProvider}
-                        onChange={(e) => patchPetSettings({ aiProvider: e.target.value })}
+                        onChange={(e) => {
+                          const nextProvider = e.target.value;
+                          const nextPreset = getProviderPreset(nextProvider);
+                          const patch: Partial<PetOverlaySettings> = {
+                            aiProvider: nextProvider,
+                          };
+                          if (isKnownDefaultEndpoint(settings.ollamaEndpoint)) {
+                            patch.ollamaEndpoint = nextPreset.defaultEndpoint;
+                          }
+                          patchPetSettings(patch);
+                          setConnectionTestResult(null);
+                        }}
                       >
                         <option>Ollama (Lokal)</option>
                         <option>OpenAI Compatible</option>
@@ -1048,7 +1071,11 @@ export function DashboardApp() {
                       <input
                         type="text"
                         value={settings.ollamaEndpoint}
-                        onChange={(e) => patchPetSettings({ ollamaEndpoint: e.target.value })}
+                        placeholder={providerPreset.endpointPlaceholder}
+                        onChange={(e) => {
+                          patchPetSettings({ ollamaEndpoint: e.target.value });
+                          setConnectionTestResult(null);
+                        }}
                       />
                     </label>
                     <label className="dash-field">
@@ -1056,21 +1083,108 @@ export function DashboardApp() {
                       <input
                         type="text"
                         value={settings.model}
+                        placeholder={providerPreset.modelPlaceholder}
                         onChange={(e) => patchPetSettings({ model: e.target.value })}
                       />
                     </label>
                     <label className="dash-field">
-                      <span>API Key (Opsional untuk Cloud)</span>
+                      <span>
+                        API Key{" "}
+                        {providerPreset.requiresApiKey
+                          ? "(Wajib untuk Cloud)"
+                          : "(Opsional untuk Lokal / Custom)"}
+                      </span>
                       <input
                         type="password"
                         value={settings.apiKey}
-                        onChange={(e) => patchPetSettings({ apiKey: e.target.value })}
-                        placeholder="sk-••••••••••••••••"
+                        onChange={(e) => {
+                          patchPetSettings({ apiKey: e.target.value });
+                          setConnectionTestResult(null);
+                        }}
+                        placeholder={
+                          providerPreset.id === "Google Gemini"
+                            ? "AIza••••••••••••••••"
+                            : "sk-••••••••••••••••"
+                        }
                       />
                     </label>
+
+                    <div className="dash-row-actions">
+                      <button
+                        type="button"
+                        className="dash-btn-primary"
+                        disabled={isTestingConnection}
+                        onClick={async () => {
+                          setIsTestingConnection(true);
+                          setConnectionTestResult(null);
+                          try {
+                            const result = await testAiConnection({
+                              provider: settings.aiProvider,
+                              endpoint: settings.ollamaEndpoint,
+                              apiKey: settings.apiKey,
+                            });
+                            setConnectionTestResult(result);
+                          } finally {
+                            setIsTestingConnection(false);
+                          }
+                        }}
+                      >
+                        {isTestingConnection
+                          ? "Menguji koneksi..."
+                          : `Tes Koneksi ${providerPreset.id}`}
+                      </button>
+                    </div>
+
+                    {connectionTestResult && (
+                      <div
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: 10,
+                          border: `1px solid ${
+                            connectionTestResult.ok
+                              ? "rgba(34, 197, 94, 0.35)"
+                              : "rgba(239, 68, 68, 0.35)"
+                          }`,
+                          background: connectionTestResult.ok
+                            ? "rgba(34, 197, 94, 0.1)"
+                            : "rgba(239, 68, 68, 0.1)",
+                          fontSize: 12.5,
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, marginBottom: connectionTestResult.models.length > 0 ? 8 : 0 }}>
+                          {connectionTestResult.ok ? "✅ " : "❌ "}
+                          {connectionTestResult.message}
+                        </div>
+                        {connectionTestResult.models.length > 0 && (
+                          <div>
+                            <div className="dash-muted" style={{ marginBottom: 6 }}>
+                              Klik model untuk langsung memilih:
+                            </div>
+                            <div className="dash-chip-grid">
+                              {connectionTestResult.models.slice(0, 15).map((modelName) => (
+                                <button
+                                  key={modelName}
+                                  type="button"
+                                  className={`dash-chip-btn ${
+                                    settings.model === modelName ? "is-active" : ""
+                                  }`}
+                                  onClick={() => {
+                                    patchPetSettings({ model: modelName });
+                                    showToast(`Model dipilih: ${modelName}`);
+                                  }}
+                                >
+                                  {modelName}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {chatSubTab === "memory" && (
                 <div className="dash-card">
