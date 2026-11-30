@@ -739,7 +739,7 @@ export function DashboardApp() {
           {activeTab === "library" && (
             <section className="dash-section">
               <div className="dash-section-head">
-                <h1>Character Library</h1>
+                <h1>{t.sections.library}</h1>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button
                     type="button"
@@ -964,6 +964,7 @@ export function DashboardApp() {
           {/* TAB 2B: DEDICATED PERSONA & TRAITS */}
           {activeTab === "persona" && (
             <PersonaTab
+              t={t}
               title={t.sections.persona}
               settings={settings}
               patchPetSettings={patchPetSettings}
@@ -976,18 +977,18 @@ export function DashboardApp() {
             <section className="dash-section">
               <div className="dash-section-head">
                 <h1>Chat</h1>
-                <span className="dash-badge-live">Chat Lokal + Reaksi</span>
+                <span className="dash-badge-live">{t.common.localChatReactions}</span>
               </div>
 
               <div className="dash-subtabs">
                 {(
                   [
-                    ["chat", "Chat"],
+                    ["chat", t.chatSubtabs.chat],
                     ["display", "Tampilan Chat"],
-                    ["apikey", "API Key"],
-                    ["memory", "Memori"],
-                    ["persona", "Persona"],
-                    ["reactions", "Reaksi"],
+                    ["apikey", t.chatSubtabs.apikey],
+                    ["memory", t.chatSubtabs.memory],
+                    ["persona", t.chatSubtabs.persona],
+                    ["reactions", t.chatSubtabs.reactions],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -1621,7 +1622,7 @@ export function DashboardApp() {
             <section className="dash-section">
               <div className="dash-section-head">
                 <h1>{t.sections.voice}</h1>
-                <span className="dash-badge-live">Aktif</span>
+                <span className="dash-badge-live">{t.common.active}</span>
               </div>
 
               <div className="dash-card">
@@ -1699,7 +1700,7 @@ export function DashboardApp() {
             <section className="dash-section">
               <div className="dash-section-head">
                 <h1>{t.sections.environment}</h1>
-                <span className="dash-badge-live">Aktif</span>
+                <span className="dash-badge-live">{t.common.active}</span>
               </div>
 
               <div className="dash-card">
@@ -1772,7 +1773,7 @@ export function DashboardApp() {
                           }
                         }}
                       >
-                        Snap Sekarang
+                        {t.labels.snapNow}
                       </button>
                     </div>
                   </div>
@@ -1801,7 +1802,7 @@ export function DashboardApp() {
             <section className="dash-section">
               <div className="dash-section-head">
                 <h1>{t.sections.settings}</h1>
-                <span className="dash-badge-live">SQLite Aktif</span>
+                <span className="dash-badge-live">{t.common.sqliteActive}</span>
               </div>
 
               <div className="dash-card">
@@ -1851,7 +1852,7 @@ export function DashboardApp() {
               <div className="dash-card">
                 <div className="dash-card-top">
                   <h3>Database &amp; Backup (SQLite)</h3>
-                  <span className="dash-badge-live">SQLite Aktif</span>
+                  <span className="dash-badge-live">{t.common.sqliteActive}</span>
                 </div>
                 <p className="dash-muted">
                   Semua pengaturan aplikasi, konfigurasi AI, slot model custom, dan riwayat chat
@@ -1971,7 +1972,7 @@ export function DashboardApp() {
             <section className="dash-section">
               <div className="dash-section-head">
                 <h1>Live2D Editor & Inspector</h1>
-                <span className="dash-badge-live">Live Preview</span>
+                <span className="dash-badge-live">{t.common.livePreview}</span>
               </div>
 
               <div className="dash-card">
@@ -2202,7 +2203,7 @@ export function DashboardApp() {
             return (
               <section className="dash-section">
                 <div className="dash-section-head">
-                  <h1>Developer Terminal Log</h1>
+                  <h1>{t.sections.developer}</h1>
                   <span className="dash-badge-live">
                     {filteredLogs.length} / {devLogs.length} log
                   </span>
@@ -2237,7 +2238,7 @@ export function DashboardApp() {
                           }
                         }}
                       >
-                        Salin Log
+                        {t.labels.copyLog}
                       </button>
                       <button
                         type="button"

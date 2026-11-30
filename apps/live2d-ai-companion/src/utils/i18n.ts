@@ -36,6 +36,50 @@ export interface UiTranslations {
     editor: string;
     developer: string;
   };
+  common: {
+    active: string;
+    livePreview: string;
+    previewUi: string;
+    sqliteActive: string;
+    localChatReactions: string;
+    copy: string;
+    clear: string;
+    delete: string;
+    use: string;
+    add: string;
+    test: string;
+    reset: string;
+    resetAll: string;
+  };
+  chatSubtabs: {
+    chat: string;
+    display: string;
+    apikey: string;
+    memory: string;
+    persona: string;
+    reactions: string;
+  };
+  personaSubtabs: {
+    identity: string;
+    traits: string;
+    speech: string;
+    json: string;
+  };
+  labels: {
+    uploadZip: string;
+    uploadFolder: string;
+    reloadModel: string;
+    testConnection: string;
+    testingConnection: string;
+    exportBackup: string;
+    importBackup: string;
+    resetSettings: string;
+    snapNow: string;
+    copyLog: string;
+    generatePrompt: string;
+    copyJson: string;
+    savePreset: string;
+  };
   home: {
     welcomeTitle: string;
     welcomeSubtitle: string;
@@ -90,6 +134,50 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       settings: "Pengaturan & Backup SQLite",
       editor: "Live2D Editor & Blueprint",
       developer: "Developer Terminal Log",
+    },
+    common: {
+      active: "Aktif",
+      livePreview: "Live Preview",
+      previewUi: "Preview UI",
+      sqliteActive: "SQLite Aktif",
+      localChatReactions: "Chat Lokal + Reaksi",
+      copy: "Salin",
+      clear: "Bersihkan",
+      delete: "Hapus",
+      use: "Pakai",
+      add: "+ Tambah",
+      test: "Tes",
+      reset: "Reset",
+      resetAll: "Reset Semua",
+    },
+    chatSubtabs: {
+      chat: "Chat",
+      display: "Tampilan",
+      apikey: "API Key",
+      memory: "Memori",
+      persona: "Persona",
+      reactions: "Reaksi",
+    },
+    personaSubtabs: {
+      identity: "Identitas & Preset",
+      traits: "Sifat & Trigger",
+      speech: "Gaya Bicara & Dialog",
+      json: "Prompt & JSON Payload",
+    },
+    labels: {
+      uploadZip: "Upload ZIP",
+      uploadFolder: "Upload Folder",
+      reloadModel: "Muat Ulang Model",
+      testConnection: "Tes Koneksi",
+      testingConnection: "Menguji koneksi...",
+      exportBackup: "Export Backup (.db / .json)",
+      importBackup: "Import Backup",
+      resetSettings: "Reset Pengaturan",
+      snapNow: "Snap Sekarang",
+      copyLog: "Salin Log",
+      generatePrompt: "Generate dari Payload",
+      copyJson: "Salin JSON",
+      savePreset: "+ Simpan Preset",
     },
     home: {
       welcomeTitle: "Hai, Selamat Datang di Ruriru Companion!",
@@ -171,6 +259,50 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       editor: "Live2D Editor & Blueprint",
       developer: "Developer Terminal Log",
     },
+    common: {
+      active: "Active",
+      livePreview: "Live Preview",
+      previewUi: "Preview UI",
+      sqliteActive: "SQLite Active",
+      localChatReactions: "Local Chat + Reactions",
+      copy: "Copy",
+      clear: "Clear",
+      delete: "Delete",
+      use: "Use",
+      add: "+ Add",
+      test: "Test",
+      reset: "Reset",
+      resetAll: "Reset All",
+    },
+    chatSubtabs: {
+      chat: "Chat",
+      display: "Display",
+      apikey: "API Key",
+      memory: "Memory",
+      persona: "Persona",
+      reactions: "Reactions",
+    },
+    personaSubtabs: {
+      identity: "Identity & Presets",
+      traits: "Traits & Triggers",
+      speech: "Speech & Dialogue",
+      json: "Prompt & JSON Payload",
+    },
+    labels: {
+      uploadZip: "Upload ZIP",
+      uploadFolder: "Upload Folder",
+      reloadModel: "Reload Model",
+      testConnection: "Test Connection",
+      testingConnection: "Testing...",
+      exportBackup: "Export Backup (.db / .json)",
+      importBackup: "Import Backup",
+      resetSettings: "Reset Settings",
+      snapNow: "Snap Now",
+      copyLog: "Copy Log",
+      generatePrompt: "Generate from Payload",
+      copyJson: "Copy JSON",
+      savePreset: "+ Save Preset",
+    },
     home: {
       welcomeTitle: "Welcome to Ruriru Companion",
       welcomeSubtitle:
@@ -250,6 +382,50 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       settings: "設定 & SQLite バックアップ",
       editor: "Live2D エディタ & プレビュー",
       developer: "開発者ターミナルログ",
+    },
+    common: {
+      active: "有効",
+      livePreview: "ライブプレビュー",
+      previewUi: "プレビュー UI",
+      sqliteActive: "SQLite 有効",
+      localChatReactions: "ローカルチャット + 反応",
+      copy: "コピー",
+      clear: "クリア",
+      delete: "削除",
+      use: "適用",
+      add: "+ 追加",
+      test: "テスト",
+      reset: "リセット",
+      resetAll: "すべてリセット",
+    },
+    chatSubtabs: {
+      chat: "チャット",
+      display: "表示設定",
+      apikey: "API キー",
+      memory: "メモリ",
+      persona: "ペルソナ",
+      reactions: "リアクション",
+    },
+    personaSubtabs: {
+      identity: "基本情報 & プリセット",
+      traits: "性格 & トリガー",
+      speech: "話し方 & 会話例",
+      json: "プロンプト & JSON",
+    },
+    labels: {
+      uploadZip: "ZIP を追加",
+      uploadFolder: "フォルダを追加",
+      reloadModel: "モデル再読込",
+      testConnection: "接続テスト",
+      testingConnection: "接続確認中...",
+      exportBackup: "バックアップ書出 (.db / .json)",
+      importBackup: "バックアップ読込",
+      resetSettings: "設定をリセット",
+      snapNow: "今すぐスナップ",
+      copyLog: "ログをコピー",
+      generatePrompt: "ペイロードから生成",
+      copyJson: "JSON をコピー",
+      savePreset: "+ プリセット保存",
     },
     home: {
       welcomeTitle: "Ruriru Companion へようこそ",

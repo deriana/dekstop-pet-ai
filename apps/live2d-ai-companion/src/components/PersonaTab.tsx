@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { PetOverlaySettings } from "../App";
+import type { UiTranslations } from "../utils/i18n";
 import {
   compileSystemPromptFromPayload,
   PERSONA_PRESET_PAYLOADS,
@@ -111,6 +112,7 @@ function TagListEditor({
 }
 
 interface PersonaTabProps {
+  t: UiTranslations;
   title: string;
   settings: PetOverlaySettings;
   patchPetSettings: (patch: Partial<PetOverlaySettings>) => void;
@@ -118,6 +120,7 @@ interface PersonaTabProps {
 }
 
 export function PersonaTab({
+  t,
   title,
   settings,
   patchPetSettings,
@@ -174,10 +177,10 @@ export function PersonaTab({
       <div className="dash-subtabs">
         {(
           [
-            ["identity", "Identitas & Preset"],
-            ["traits", "Sifat & Trigger"],
-            ["speech", "Gaya Bicara & Dialog"],
-            ["json", "Prompt & JSON Payload"],
+            ["identity", t.personaSubtabs.identity],
+            ["traits", t.personaSubtabs.traits],
+            ["speech", t.personaSubtabs.speech],
+            ["json", t.personaSubtabs.json],
           ] as Array<[PersonaSubTab, string]>
         ).map(([id, label]) => (
           <button
@@ -353,7 +356,7 @@ export function PersonaTab({
                   showToast(`Persona "${name}" disimpan ke SQLite`);
                 }}
               >
-                + Simpan Preset
+                {t.labels.savePreset}
               </button>
             </div>
 
@@ -376,7 +379,7 @@ export function PersonaTab({
                         style={{ padding: "4px 10px", fontSize: 12 }}
                         onClick={() => applyCustomPreset(cp)}
                       >
-                        Pakai
+                        {t.common.use}
                       </button>
                       <button
                         type="button"
@@ -389,7 +392,7 @@ export function PersonaTab({
                           showToast(`Persona "${cp.name}" dihapus`);
                         }}
                       >
-                        Hapus
+                        {t.common.delete}
                       </button>
                     </div>
                   </div>
@@ -633,7 +636,7 @@ export function PersonaTab({
                   showToast("System Prompt di-generate dari Persona Payload");
                 }}
               >
-                Generate dari Payload
+                {t.labels.generatePrompt}
               </button>
             </div>
             <label className="dash-field">
@@ -660,7 +663,7 @@ export function PersonaTab({
                   }
                 }}
               >
-                Salin JSON
+                {t.labels.copyJson}
               </button>
             </div>
             <pre
