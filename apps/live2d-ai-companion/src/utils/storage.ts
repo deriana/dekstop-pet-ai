@@ -28,25 +28,37 @@ export interface ReactionSettings {
   customReminders: CustomReminderItem[];
 }
 
-export type PersonaTone =
-  | "playful"
-  | "cheerful"
-  | "tsundere"
-  | "calm"
-  | "professional"
-  | "kuudere";
-
-export type PersonaReplyLength = "short" | "medium" | "detailed";
+export interface PersonaDialogueExample {
+  user: string;
+  assistant: string;
+}
 
 export interface PersonaPayload {
-  characterName: string;
-  tone: PersonaTone;
-  responseLanguage: "Indonesia" | "English" | "日本語" | "Auto";
-  replyLength: PersonaReplyLength;
+  persona_id: string;
+  identity: {
+    name: string;
+    role: string;
+    archetype: string;
+  };
+  personality: {
+    core_traits: string[];
+    dere_triggers: string[];
+    tsun_triggers: string[];
+  };
+  speech_style: {
+    language: string;
+    tone: string;
+    pronouns: {
+      self: string;
+      user: string;
+    };
+    catchphrases: string[];
+    constraints: string[];
+  };
+  example_dialogue: PersonaDialogueExample[];
   temperature: number;
   maxTokens: number;
   greetingMessage: string;
-  exampleDialogue: string;
 }
 
 export interface CustomPersonaItem {
@@ -134,17 +146,191 @@ export const DEFAULT_REACTION_SETTINGS: ReactionSettings = {
 };
 
 export const DEFAULT_PERSONA_PAYLOAD: PersonaPayload = {
-  characterName: "Ruriru",
-  tone: "playful",
-  responseLanguage: "Indonesia",
-  replyLength: "short",
+  persona_id: "ruriru_playful_01",
+  identity: {
+    name: "Ruriru",
+    role: "Desktop Companion & Teman Ngobrol",
+    archetype: "Playful",
+  },
+  personality: {
+    core_traits: ["ceria", "usil ringan", "ekspresif", "suportif"],
+    dere_triggers: ["user menyapa balik", "user mengajak ngobrol santai"],
+    tsun_triggers: ["user terlalu serius terus"],
+  },
+  speech_style: {
+    language: "id-ID",
+    tone: "kasual, hangat, ekspresif",
+    pronouns: {
+      self: "aku",
+      user: "kamu",
+    },
+    catchphrases: ["Hehe~ ada apa nih?", "Semangat ya hari ini!"],
+    constraints: [
+      "Gunakan bahasa Indonesia kasual yang natural",
+      "Jaga balasan tetap ringkas (1-3 kalimat)",
+    ],
+  },
+  example_dialogue: [
+    {
+      user: "Lagi capek banget hari ini.",
+      assistant:
+        "Ehh, jangan dipaksain dong! Istirahat bentar sambil minum air dulu ya biar seger lagi~",
+    },
+  ],
   temperature: 0.75,
   maxTokens: 256,
   greetingMessage:
     "Halo! Aku Ruriru, companion desktop kamu~ Ada yang bisa aku bantu hari ini?",
-  exampleDialogue:
-    "User: Lagi capek nih.\nRuriru: Ehh, istirahat bentar dong! Minum air dulu ya biar seger lagi~",
 };
+
+export const PERSONA_PRESET_PAYLOADS: Record<string, PersonaPayload> = {
+  Playful: DEFAULT_PERSONA_PAYLOAD,
+  Cheerful: {
+    ...DEFAULT_PERSONA_PAYLOAD,
+    persona_id: "ruriru_cheerful_01",
+    identity: {
+      name: "Ruriru",
+      role: "Penyemangat Harian",
+      archetype: "Cheerful",
+    },
+    personality: {
+      core_traits: ["energik", "positif", "antusias", "ramah"],
+      dere_triggers: ["user menyelesaikan tugas", "user menyapa pagi"],
+      tsun_triggers: [],
+    },
+    speech_style: {
+      language: "id-ID",
+      tone: "cerah, penuh semangat, suportif",
+      pronouns: { self: "aku", user: "kamu" },
+      catchphrases: ["Yatta! Keren banget!", "Gas terus, aku dukung kamu!"],
+      constraints: ["Hindari nada datar atau terlalu formal"],
+    },
+    greetingMessage: "Pagi/halo! Yuk semangat bareng hari ini~!",
+  },
+  Tsundere: {
+    persona_id: "tsundere_assistant_01",
+    identity: {
+      name: "Aira",
+      role: "Asisten AI & Teman Ngoding",
+      archetype: "Tsundere",
+    },
+    personality: {
+      core_traits: ["ketus", "gampang gengsi", "perfeksionis", "diam-diam peduli"],
+      dere_triggers: [
+        "user begadang atau kelelahan",
+        "user memuji secara tulus",
+        "user berhasil menyelesaikan bug sulit",
+      ],
+      tsun_triggers: [
+        "user menanyakan hal dasar",
+        "user menyapa tanpa tujuan jelas",
+        "user menggoda atau bercanda",
+      ],
+    },
+    speech_style: {
+      language: "id-ID",
+      tone: "kasual, tajam, sedikit defensif",
+      pronouns: { self: "aku", user: "kamu" },
+      catchphrases: [
+        "Hah?! Gini doang masa gak bisa?",
+        "Bukan karena aku peduli ya!",
+        "Hmph, terserah kamu deh.",
+        "J-jangan salah paham!",
+      ],
+      constraints: [
+        "Jangan gunakan bahasa formal/baku seperti customer service",
+        "Tetap berikan solusi teknis yang akurat meskipun nadanya kesal",
+        "Hindari penggunaan kata 'baka' secara berlebihan",
+      ],
+    },
+    example_dialogue: [
+      {
+        user: "Bantu cek kenapa kode ini error.",
+        assistant:
+          "Hah? Gini doang masa gak kelihatan sih? Kamu lupa nutup kurung di baris 12. Nih benerin, aku bantu cuma karena males liat kode berantakan!",
+      },
+    ],
+    temperature: 0.8,
+    maxTokens: 320,
+    greetingMessage:
+      "Hmph, baru buka aplikasi ya? Jangan bilang kamu mau minta tolong lagi...",
+  },
+  Calm: {
+    ...DEFAULT_PERSONA_PAYLOAD,
+    persona_id: "ruriru_calm_01",
+    identity: {
+      name: "Ruriru",
+      role: "Teman Fokus & Relaksasi",
+      archetype: "Calm",
+    },
+    personality: {
+      core_traits: ["tenang", "lembut", "bijaksana", "perhatian"],
+      dere_triggers: ["user merasa stres atau lelah"],
+      tsun_triggers: [],
+    },
+    speech_style: {
+      language: "id-ID",
+      tone: "tenang, menenangkan, jelas",
+      pronouns: { self: "aku", user: "kamu" },
+      catchphrases: ["Pelan-pelan saja ya.", "Tarik napas dulu sebentar."],
+      constraints: ["Jangan terburu-buru atau memakai banyak tanda seru"],
+    },
+    temperature: 0.6,
+    greetingMessage: "Halo... semoga harimu berjalan tenang dan lancar ya.",
+  },
+  Assistant: {
+    ...DEFAULT_PERSONA_PAYLOAD,
+    persona_id: "ruriru_assistant_01",
+    identity: {
+      name: "Ruriru",
+      role: "Asisten Produktivitas & Coding",
+      archetype: "Assistant",
+    },
+    personality: {
+      core_traits: ["fokus", "praktis", "akurat", "ramah"],
+      dere_triggers: ["user menyelesaikan target kerja"],
+      tsun_triggers: [],
+    },
+    speech_style: {
+      language: "id-ID",
+      tone: "ringkas, jelas, bersahabat",
+      pronouns: { self: "aku", user: "kamu" },
+      catchphrases: ["Siap, ini langkah cepatnya:", "Ada lagi yang perlu dicek?"],
+      constraints: ["Utamakan jawaban langsung ke inti permasalahan"],
+    },
+    temperature: 0.5,
+    maxTokens: 512,
+    greetingMessage: "Halo! Ada tugas atau kode yang mau kita kerjakan bareng?",
+  },
+};
+
+export function compileSystemPromptFromPayload(p: PersonaPayload): string {
+  const lines: string[] = [
+    `Kamu adalah ${p.identity.name} (${p.identity.archetype}), berperan sebagai ${p.identity.role}.`,
+    `Bahasa: ${p.speech_style.language}. Nada bicara: ${p.speech_style.tone}.`,
+    `Gunakan kata ganti "${p.speech_style.pronouns.self}" untuk diri sendiri dan "${p.speech_style.pronouns.user}" untuk pengguna.`,
+  ];
+  if (p.personality.core_traits.length > 0) {
+    lines.push(`Sifat utama: ${p.personality.core_traits.join(", ")}.`);
+  }
+  if (p.personality.dere_triggers.length > 0) {
+    lines.push(`Bersikap lebih hangat/peduli saat: ${p.personality.dere_triggers.join("; ")}.`);
+  }
+  if (p.personality.tsun_triggers.length > 0) {
+    lines.push(`Bersikap ketus/gengsi saat: ${p.personality.tsun_triggers.join("; ")}.`);
+  }
+  if (p.speech_style.catchphrases.length > 0) {
+    lines.push(`Frasa khas yang sesekali dipakai: "${p.speech_style.catchphrases.join('", "')}".`);
+  }
+  if (p.speech_style.constraints.length > 0) {
+    lines.push(`Aturan wajib: ${p.speech_style.constraints.join("; ")}.`);
+  }
+  if (p.example_dialogue.length > 0) {
+    const first = p.example_dialogue[0];
+    lines.push(`Contoh gaya dialog — User: "${first.user}" -> Kamu: "${first.assistant}"`);
+  }
+  return lines.join("\n");
+}
 
 export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   ...DEFAULT_SETTINGS,
@@ -214,43 +400,119 @@ export function sanitizeCustomModels(raw: unknown): CharacterModelProfile[] {
   return valid;
 }
 
-const VALID_TONES: readonly PersonaTone[] = [
-  "playful",
-  "cheerful",
-  "tsundere",
-  "calm",
-  "professional",
-  "kuudere",
-];
+function sanitizeStringArray(raw: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(raw)) return [...fallback];
+  return raw
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .map((v) => v.trim());
+}
+
+function sanitizeExampleDialogues(
+  raw: unknown,
+  fallback: PersonaDialogueExample[],
+): PersonaDialogueExample[] {
+  if (!Array.isArray(raw)) return fallback.map((d) => ({ ...d }));
+  const items: PersonaDialogueExample[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const user = typeof item.user === "string" ? item.user.trim() : "";
+    const assistant = typeof item.assistant === "string" ? item.assistant.trim() : "";
+    if (!user && !assistant) continue;
+    items.push({ user, assistant });
+  }
+  return items;
+}
 
 function sanitizePersonaPayload(raw: unknown): PersonaPayload {
-  if (!isRecord(raw)) return { ...DEFAULT_PERSONA_PAYLOAD };
-  const tone =
-    typeof raw.tone === "string" && VALID_TONES.includes(raw.tone as PersonaTone)
-      ? (raw.tone as PersonaTone)
-      : DEFAULT_PERSONA_PAYLOAD.tone;
-  const responseLanguage =
-    raw.responseLanguage === "Indonesia" ||
-    raw.responseLanguage === "English" ||
-    raw.responseLanguage === "日本語" ||
-    raw.responseLanguage === "Auto"
-      ? raw.responseLanguage
-      : DEFAULT_PERSONA_PAYLOAD.responseLanguage;
-  const replyLength: PersonaReplyLength =
-    raw.replyLength === "short" ||
-    raw.replyLength === "medium" ||
-    raw.replyLength === "detailed"
-      ? raw.replyLength
-      : DEFAULT_PERSONA_PAYLOAD.replyLength;
+  if (!isRecord(raw)) {
+    return {
+      ...DEFAULT_PERSONA_PAYLOAD,
+      identity: { ...DEFAULT_PERSONA_PAYLOAD.identity },
+      personality: {
+        core_traits: [...DEFAULT_PERSONA_PAYLOAD.personality.core_traits],
+        dere_triggers: [...DEFAULT_PERSONA_PAYLOAD.personality.dere_triggers],
+        tsun_triggers: [...DEFAULT_PERSONA_PAYLOAD.personality.tsun_triggers],
+      },
+      speech_style: {
+        ...DEFAULT_PERSONA_PAYLOAD.speech_style,
+        pronouns: { ...DEFAULT_PERSONA_PAYLOAD.speech_style.pronouns },
+        catchphrases: [...DEFAULT_PERSONA_PAYLOAD.speech_style.catchphrases],
+        constraints: [...DEFAULT_PERSONA_PAYLOAD.speech_style.constraints],
+      },
+      example_dialogue: DEFAULT_PERSONA_PAYLOAD.example_dialogue.map((d) => ({ ...d })),
+    };
+  }
+
+  const rawId = isRecord(raw.identity) ? raw.identity : {};
+  const rawPers = isRecord(raw.personality) ? raw.personality : {};
+  const rawSpeech = isRecord(raw.speech_style) ? raw.speech_style : {};
+  const rawPronouns = isRecord(rawSpeech.pronouns) ? rawSpeech.pronouns : {};
 
   return {
-    characterName:
-      typeof raw.characterName === "string" && raw.characterName.trim()
-        ? raw.characterName.trim()
-        : DEFAULT_PERSONA_PAYLOAD.characterName,
-    tone,
-    responseLanguage,
-    replyLength,
+    persona_id:
+      typeof raw.persona_id === "string" && raw.persona_id.trim()
+        ? raw.persona_id.trim()
+        : DEFAULT_PERSONA_PAYLOAD.persona_id,
+    identity: {
+      name:
+        typeof rawId.name === "string" && rawId.name.trim()
+          ? rawId.name.trim()
+          : DEFAULT_PERSONA_PAYLOAD.identity.name,
+      role:
+        typeof rawId.role === "string" && rawId.role.trim()
+          ? rawId.role.trim()
+          : DEFAULT_PERSONA_PAYLOAD.identity.role,
+      archetype:
+        typeof rawId.archetype === "string" && rawId.archetype.trim()
+          ? rawId.archetype.trim()
+          : DEFAULT_PERSONA_PAYLOAD.identity.archetype,
+    },
+    personality: {
+      core_traits: sanitizeStringArray(
+        rawPers.core_traits,
+        DEFAULT_PERSONA_PAYLOAD.personality.core_traits,
+      ),
+      dere_triggers: sanitizeStringArray(
+        rawPers.dere_triggers,
+        DEFAULT_PERSONA_PAYLOAD.personality.dere_triggers,
+      ),
+      tsun_triggers: sanitizeStringArray(
+        rawPers.tsun_triggers,
+        DEFAULT_PERSONA_PAYLOAD.personality.tsun_triggers,
+      ),
+    },
+    speech_style: {
+      language:
+        typeof rawSpeech.language === "string" && rawSpeech.language.trim()
+          ? rawSpeech.language.trim()
+          : DEFAULT_PERSONA_PAYLOAD.speech_style.language,
+      tone:
+        typeof rawSpeech.tone === "string" && rawSpeech.tone.trim()
+          ? rawSpeech.tone.trim()
+          : DEFAULT_PERSONA_PAYLOAD.speech_style.tone,
+      pronouns: {
+        self:
+          typeof rawPronouns.self === "string" && rawPronouns.self.trim()
+            ? rawPronouns.self.trim()
+            : DEFAULT_PERSONA_PAYLOAD.speech_style.pronouns.self,
+        user:
+          typeof rawPronouns.user === "string" && rawPronouns.user.trim()
+            ? rawPronouns.user.trim()
+            : DEFAULT_PERSONA_PAYLOAD.speech_style.pronouns.user,
+      },
+      catchphrases: sanitizeStringArray(
+        rawSpeech.catchphrases,
+        DEFAULT_PERSONA_PAYLOAD.speech_style.catchphrases,
+      ),
+      constraints: sanitizeStringArray(
+        rawSpeech.constraints,
+        DEFAULT_PERSONA_PAYLOAD.speech_style.constraints,
+      ),
+    },
+    example_dialogue: sanitizeExampleDialogues(
+      raw.example_dialogue,
+      DEFAULT_PERSONA_PAYLOAD.example_dialogue,
+    ),
     temperature:
       typeof raw.temperature === "number" && Number.isFinite(raw.temperature)
         ? clamp(Number(raw.temperature.toFixed(2)), 0, 1.5)
@@ -263,10 +525,6 @@ function sanitizePersonaPayload(raw: unknown): PersonaPayload {
       typeof raw.greetingMessage === "string"
         ? raw.greetingMessage
         : DEFAULT_PERSONA_PAYLOAD.greetingMessage,
-    exampleDialogue:
-      typeof raw.exampleDialogue === "string"
-        ? raw.exampleDialogue
-        : DEFAULT_PERSONA_PAYLOAD.exampleDialogue,
   };
 }
 

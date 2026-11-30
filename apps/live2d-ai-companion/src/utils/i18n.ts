@@ -12,6 +12,7 @@ export interface UiTranslations {
     home: string;
     library: string;
     animation: string;
+    persona: string;
     chat: string;
     voice: string;
     environment: string;
@@ -27,6 +28,7 @@ export interface UiTranslations {
     home: string;
     library: string;
     animation: string;
+    persona: string;
     chat: string;
     voice: string;
     environment: string;
@@ -64,6 +66,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       home: "Beranda",
       library: "Character Library",
       animation: "Animasi",
+      persona: "Persona & Sifat",
       chat: "Chat",
       voice: "Voice & Lip Sync",
       environment: "Environment",
@@ -79,6 +82,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       home: "Beranda & Panduan",
       library: "Character Library",
       animation: "Animasi & Ekspresi",
+      persona: "Persona & Sifat Karakter",
       chat: "Chat & AI Companion",
       voice: "Voice & Lip Sync",
       environment: "Environment & Integrasi Desktop",
@@ -141,6 +145,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       home: "Home",
       library: "Character Library",
       animation: "Animation",
+      persona: "Persona & Traits",
       chat: "Chat",
       voice: "Voice & Lip Sync",
       environment: "Environment",
@@ -156,6 +161,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       home: "Home & Guide",
       library: "Character Library",
       animation: "Animation & Expressions",
+      persona: "Persona & Traits",
       chat: "Chat & AI Companion",
       voice: "Voice & Lip Sync",
       environment: "Environment & Desktop Integration",
@@ -218,6 +224,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       home: "ホーム",
       library: "モデル一覧",
       animation: "アニメーション",
+      persona: "ペルソナ設定",
       chat: "チャット",
       voice: "音声 & リップシンク",
       environment: "デスクトップ環境",
@@ -233,6 +240,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       home: "ホーム & 使い方ガイド",
       library: "キャラクターライブラリ",
       animation: "アニメーション & 表情",
+      persona: "ペルソナ & 性格設定",
       chat: "チャット & AI 設定",
       voice: "音声 & リップシンク",
       environment: "デスクトップ連携",

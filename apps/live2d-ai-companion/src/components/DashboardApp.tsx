@@ -4,6 +4,7 @@ import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
 import { HomeTab } from "./HomeTab";
 import { Live2DBlueprint } from "./Live2DBlueprint";
+import { PersonaTab } from "./PersonaTab";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import {
   getProviderPreset,
@@ -47,16 +48,11 @@ import {
   INITIAL_PET_SETTINGS,
   loadPersistedState,
   normalizeChatMessages,
-  PERSONA_PROMPTS,
   sanitizePersistedState,
   savePersistedState,
-  type CustomPersonaItem,
   type CustomReminderItem,
   type DatabaseMeta,
   type DatabaseSnapshot,
-  type PersonaPayload,
-  type PersonaReplyLength,
-  type PersonaTone,
   type ReactionSettings,
   type TargetFpsOption,
 } from "../utils/storage";
@@ -65,6 +61,7 @@ type SidebarTab =
   | "home"
   | "library"
   | "animation"
+  | "persona"
   | "chat"
   | "voice"
   | "environment"
@@ -178,8 +175,6 @@ export function DashboardApp() {
   const [newReminderLabel, setNewReminderLabel] = useState<string>("");
   const [newReminderMsg, setNewReminderMsg] = useState<string>("");
   const [newReminderMinutes, setNewReminderMinutes] = useState<number>(30);
-  const [newPersonaName, setNewPersonaName] = useState<string>("");
-  const [showPersonaJson, setShowPersonaJson] = useState<boolean>(false);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -593,6 +588,7 @@ export function DashboardApp() {
     { id: "home", label: t.nav.home },
     { id: "library", label: t.nav.library },
     { id: "animation", label: t.nav.animation },
+    { id: "persona", label: t.nav.persona },
     { id: "chat", label: t.nav.chat, badge: "Mock" },
     { id: "voice", label: t.nav.voice, badge: "Mock" },
     { id: "environment", label: t.nav.environment },
@@ -965,6 +961,16 @@ export function DashboardApp() {
             </section>
           )}
 
+          {/* TAB 2B: DEDICATED PERSONA & TRAITS */}
+          {activeTab === "persona" && (
+            <PersonaTab
+              title={t.sections.persona}
+              settings={settings}
+              patchPetSettings={patchPetSettings}
+              showToast={showToast}
+            />
+          )}
+
           {/* TAB 3: CHAT (Miri-style with 6 sub-tabs, Mock UI) */}
           {activeTab === "chat" && (
             <section className="dash-section">
@@ -1324,311 +1330,32 @@ export function DashboardApp() {
                 </div>
               )}
 
-              {chatSubTab === "persona" && (() => {
-                const pp = settings.personaPayload;
-                const patchPayload = (patch: Partial<PersonaPayload>) => {
-                  patchPetSettings({ personaPayload: { ...pp, ...patch } });
-                };
-                const builtPayloadJson = {
-                  preset: settings.personaPreset,
-                  characterName: pp.characterName,
-                  tone: pp.tone,
-                  responseLanguage: pp.responseLanguage,
-                  replyLength: pp.replyLength,
-                  temperature: pp.temperature,
-                  maxTokens: pp.maxTokens,
-                  greetingMessage: pp.greetingMessage,
-                  systemPrompt: settings.systemPrompt,
-                  exampleDialogue: pp.exampleDialogue,
-                };
-
-                return (
-                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  <div className="dash-card">
-                    <h3>Persona &amp; Kepribadian (Tersimpan di SQLite)</h3>
-                    <div className="dash-chip-grid" style={{ marginBottom: 12 }}>
-                      {Object.keys(PERSONA_PROMPTS).map((p) => (
-                        <button
-                          key={p}
-                          type="button"
-                          className={`dash-chip-btn ${settings.personaPreset === p ? "is-active" : ""}`}
-                          onClick={() =>
-                            patchPetSettings({
-                              personaPreset: p,
-                              systemPrompt: PERSONA_PROMPTS[p],
-                              personaPayload: {
-                                ...pp,
-                                tone: p.toLowerCase() as PersonaTone,
-                              },
-                            })
-                          }
-                        >
-                          {p}
-                        </button>
-                      ))}
-                      {settings.customPersonas.map((cp) => (
-                        <button
-                          key={cp.id}
-                          type="button"
-                          className={`dash-chip-btn ${
-                            settings.personaPreset === cp.name ? "is-active" : ""
-                          }`}
-                          onClick={() =>
-                            patchPetSettings({
-                              personaPreset: cp.name,
-                              systemPrompt: cp.prompt,
-                              ...(cp.payload ? { personaPayload: cp.payload } : {}),
-                            })
-                          }
-                        >
-                          ★ {cp.name}
-                        </button>
-                      ))}
+              {chatSubTab === "persona" && (
+                <div className="dash-card">
+                  <div className="dash-card-head-row">
+                    <div>
+                      <h3 style={{ margin: 0 }}>
+                        Persona Aktif: {settings.personaPayload.identity.name} ({settings.personaPayload.identity.archetype})
+                      </h3>
+                      <p className="dash-muted" style={{ margin: "4px 0 0" }}>
+                        {settings.personaPayload.identity.role} • {settings.personaPayload.personality.core_traits.join(", ")}
+                      </p>
                     </div>
-
-                    <div className="dash-grid-2" style={{ marginBottom: 12 }}>
-                      <label className="dash-field">
-                        <span>Nama Panggilan Karakter</span>
-                        <input
-                          type="text"
-                          value={pp.characterName}
-                          onChange={(e) => patchPayload({ characterName: e.target.value })}
-                          placeholder="Ruriru"
-                        />
-                      </label>
-                      <label className="dash-field">
-                        <span>Nada Bicara (Tone)</span>
-                        <select
-                          value={pp.tone}
-                          onChange={(e) => patchPayload({ tone: e.target.value as PersonaTone })}
-                        >
-                          <option value="playful">Playful</option>
-                          <option value="cheerful">Cheerful</option>
-                          <option value="tsundere">Tsundere</option>
-                          <option value="calm">Calm</option>
-                          <option value="kuudere">Kuudere</option>
-                          <option value="professional">Professional</option>
-                        </select>
-                      </label>
-                      <label className="dash-field">
-                        <span>Bahasa Balasan</span>
-                        <select
-                          value={pp.responseLanguage}
-                          onChange={(e) =>
-                            patchPayload({
-                              responseLanguage: e.target.value as PersonaPayload["responseLanguage"],
-                            })
-                          }
-                        >
-                          <option value="Indonesia">Indonesia</option>
-                          <option value="English">English</option>
-                          <option value="日本語">日本語</option>
-                          <option value="Auto">Auto</option>
-                        </select>
-                      </label>
-                      <label className="dash-field">
-                        <span>Panjang Balasan</span>
-                        <select
-                          value={pp.replyLength}
-                          onChange={(e) =>
-                            patchPayload({ replyLength: e.target.value as PersonaReplyLength })
-                          }
-                        >
-                          <option value="short">Singkat (1–2 kalimat)</option>
-                          <option value="medium">Sedang (2–4 kalimat)</option>
-                          <option value="detailed">Detail / Lengkap</option>
-                        </select>
-                      </label>
-                      <label className="dash-field">
-                        <span>Temperature ({pp.temperature.toFixed(2)})</span>
-                        <input
-                          type="range"
-                          min="0"
-                          max="1.5"
-                          step="0.05"
-                          value={pp.temperature}
-                          onChange={(e) => patchPayload({ temperature: Number(e.target.value) })}
-                        />
-                      </label>
-                      <label className="dash-field">
-                        <span>Max Tokens</span>
-                        <input
-                          type="number"
-                          min={64}
-                          max={2048}
-                          step={32}
-                          value={pp.maxTokens}
-                          onChange={(e) =>
-                            patchPayload({
-                              maxTokens: Math.max(64, Math.min(2048, Number(e.target.value) || 256)),
-                            })
-                          }
-                        />
-                      </label>
-                    </div>
-
-                    <div className="dash-form-stack">
-                      <label className="dash-field">
-                        <span>Sapaan Pembuka (Startup Greeting)</span>
-                        <input
-                          type="text"
-                          value={pp.greetingMessage}
-                          onChange={(e) => patchPayload({ greetingMessage: e.target.value })}
-                          placeholder="Halo! Aku Ruriru..."
-                        />
-                      </label>
-                      <label className="dash-field">
-                        <span>System Prompt</span>
-                        <textarea
-                          rows={4}
-                          value={settings.systemPrompt}
-                          onChange={(e) => patchPetSettings({ systemPrompt: e.target.value })}
-                        />
-                      </label>
-                      <label className="dash-field">
-                        <span>Contoh Dialog (Few-Shot / Gaya Bicara)</span>
-                        <textarea
-                          rows={3}
-                          value={pp.exampleDialogue}
-                          onChange={(e) => patchPayload({ exampleDialogue: e.target.value })}
-                        />
-                      </label>
-                    </div>
-
-                    <div className="dash-row-actions" style={{ marginTop: 12 }}>
-                      <button
-                        type="button"
-                        className="dash-btn-secondary"
-                        onClick={() => setShowPersonaJson((v) => !v)}
-                      >
-                        {showPersonaJson ? "Sembunyikan JSON Payload" : "Lihat JSON Payload"}
-                      </button>
-                      <button
-                        type="button"
-                        className="dash-btn-secondary"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(
-                              JSON.stringify(builtPayloadJson, null, 2),
-                            );
-                            showToast("Persona JSON payload disalin");
-                          } catch {
-                            showToast("Gagal menyalin payload");
-                          }
-                        }}
-                      >
-                        Salin Payload
-                      </button>
-                    </div>
-
-                    {showPersonaJson && (
-                      <pre
-                        style={{
-                          marginTop: 10,
-                          padding: 12,
-                          borderRadius: 10,
-                          background: "#0b0f17",
-                          color: "#93c5fd",
-                          border: "1px solid rgba(255,255,255,0.1)",
-                          fontSize: 11.5,
-                          overflowX: "auto",
-                        }}
-                      >
-                        {JSON.stringify(builtPayloadJson, null, 2)}
-                      </pre>
-                    )}
+                    <button
+                      type="button"
+                      className="dash-btn-primary"
+                      onClick={() => setActiveTab("persona")}
+                    >
+                      Buka Tab Persona &amp; Sifat
+                    </button>
                   </div>
-
-                  <div className="dash-card">
-                    <h3>Tambah / Kelola Persona Custom</h3>
-                    <p className="dash-muted" style={{ marginBottom: 10 }}>
-                      Simpan System Prompt &amp; seluruh Payload di atas sebagai preset persona baru
-                      agar bisa diganti-ganti kapan saja.
-                    </p>
-                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-                      <input
-                        type="text"
-                        value={newPersonaName}
-                        onChange={(e) => setNewPersonaName(e.target.value)}
-                        placeholder="Nama persona baru (misal: Kuudere, Coding Mentor)..."
-                        style={{ flex: 1, minWidth: 200 }}
-                      />
-                      <button
-                        type="button"
-                        className="dash-btn-primary"
-                        disabled={!newPersonaName.trim() || !settings.systemPrompt.trim()}
-                        onClick={() => {
-                          const name = newPersonaName.trim();
-                          const item: CustomPersonaItem = {
-                            id: `persona-${Date.now()}`,
-                            name,
-                            prompt: settings.systemPrompt.trim(),
-                            payload: { ...pp },
-                          };
-                          patchPetSettings({
-                            personaPreset: name,
-                            customPersonas: [...settings.customPersonas, item],
-                          });
-                          setNewPersonaName("");
-                          showToast(`Persona "${name}" beserta payload disimpan ke SQLite`);
-                        }}
-                      >
-                        + Simpan Persona
-                      </button>
-                    </div>
-
-                    {settings.customPersonas.length > 0 && (
-                      <div className="dash-toggle-list">
-                        {settings.customPersonas.map((cp) => (
-                          <div key={cp.id} className="dash-switch-row" style={{ gap: 8 }}>
-                            <div style={{ flex: 1, minWidth: 180 }}>
-                              <strong>★ {cp.name}</strong>
-                              <small>
-                                {cp.payload
-                                  ? `${cp.payload.characterName} • ${cp.payload.tone} • temp ${cp.payload.temperature}`
-                                  : `${cp.prompt.slice(0, 80)}...`}
-                              </small>
-                            </div>
-                            <div className="dash-row-actions">
-                              <button
-                                type="button"
-                                className="dash-btn-secondary"
-                                style={{ padding: "4px 10px", fontSize: 12 }}
-                                onClick={() =>
-                                  patchPetSettings({
-                                    personaPreset: cp.name,
-                                    systemPrompt: cp.prompt,
-                                    ...(cp.payload ? { personaPayload: cp.payload } : {}),
-                                  })
-                                }
-                              >
-                                Pakai
-                              </button>
-                              <button
-                                type="button"
-                                className="dash-btn-danger"
-                                style={{ padding: "4px 10px", fontSize: 12 }}
-                                onClick={() => {
-                                  patchPetSettings({
-                                    customPersonas: settings.customPersonas.filter(
-                                      (x) => x.id !== cp.id,
-                                    ),
-                                  });
-                                  showToast(`Persona "${cp.name}" dihapus`);
-                                }}
-                              >
-                                Hapus
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                  <p className="dash-muted" style={{ margin: 0 }}>
+                    Pengaturan lengkap sifat (core traits, dere/tsun triggers), gaya bicara,
+                    catchphrases, batasan, contoh dialog, dan JSON payload kini tersedia di tab
+                    khusus <strong>Persona &amp; Sifat</strong> di sidebar kiri.
+                  </p>
                 </div>
-                );
-              })()}
-
+              )}
               {chatSubTab === "reactions" && (() => {
                 const rx = settings.reactions;
                 const patchReactions = (patch: Partial<ReactionSettings>) => {
