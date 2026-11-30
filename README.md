@@ -123,22 +123,15 @@ hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Co
 hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_blur = true})
 hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_shadow = true})
 hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, border_size = 0})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, size = {260, 450}})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_follow_mouse = true})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, size = {265, 485}})
 
 hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, float = true})
 hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, size = {960, 640}})
 hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, center = true})
 ```
 
-**Input Focus** (agar melintasi pet tidak menutup dropdown/popup di browser):
-
-```lua
-hl.config({
-    input = {
-        follow_mouse = 2,
-    },
-})
-```
+> Rule `no_follow_mouse = true` pada window pet menjaga perilaku `follow_mouse = 1` tetap normal untuk terminal/window lain, sambil mencegah kursor yang melintas di atas pet mencuri fokus atau menutup dropdown browser.
 
 ---
 
