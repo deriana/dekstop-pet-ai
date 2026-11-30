@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Live2D AI Companion",
+  "productName": "Ruriru Companion",
   "version": "0.1.0",
   "identifier": "com.dekstoppet.live2daicompanion",
   "build": {
@@ -14,7 +14,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Live2D Pet Overlay",
+        "title": "Ruriru Companion — Pet Overlay",
         "url": "/?window=pet",
         "width": 260,
         "height": 450,
@@ -28,7 +28,7 @@
       },
       {
         "label": "dashboard",
-        "title": "Live2D Companion — Control Center",
+        "title": "Ruriru Companion — Control Center",
         "url": "/?window=dashboard",
         "width": 960,
         "height": 640,

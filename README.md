@@ -1,119 +1,144 @@
-# Live2D AI Desktop Companion — Monorepo (`dekstop-pet-ai`)
+<div align="center">
 
-Monorepo berbasis **pnpm workspace** yang memuat **dua source aplikasi** dalam satu repositori (`git@github.com:deriana/dekstop-pet-ai.git`):
+<img src="assets/ruriru-icon.png" alt="Ruriru Companion Icon" width="140" height="140" style="border-radius: 28px;" />
 
-1. **`apps/live2d-prototype`** — *Quick Live2D Web Renderer Prototype* (Vite + React 18 + TypeScript + PIXI.js v7 + `pixi-live2d-display-lipsyncpatch`) untuk langsung memverifikasi rendering model Live2D, tracking mata, ekspresi, dan `ParamMouthOpenY` di browser dalam hitungan detik.
-2. **`apps/live2d-ai-companion`** — *Production-Structured Live2D AI Desktop Companion* menggunakan **Tauri v2**, **Rust**, **React 18**, **TypeScript strict**, **PIXI.js v7**, **Live2D Cubism 4/5/6 Core**, dan fondasi integrasi **Ollama (`qwen2.5:3b`)**.
+# Ruriru Companion
 
-> **Status saat ini**: Mode default di `apps/live2d-ai-companion/src/App.tsx` berjalan sebagai **Pure Live2D Desktop Pet** (fokus render karakter transparan di desktop tanpa AI chat aktif). Seluruh service dan komponen AI (`src/services/ollama.ts`, `src/hooks/useChat.ts`, `ChatInput.tsx`, `SpeechBubble.tsx`) sudah tersedia dan siap diaktifkan kapan saja.
+**Open-Source Live2D AI Desktop Companion** berbasis **Tauri v2**, **Rust**, **React 18**, **TypeScript**, **PIXI.js v7**, **Live2D Cubism 4/5/6 Core**, dan fondasi integrasi **Ollama**.
 
-Kedua source berbagi satu direktori aset publik (`apps/live2d-ai-companion/public/`), sehingga `live2dcubismcore.min.js` dan model karakter cukup ditempatkan sekali saja.
+[![License: MIT](https://img.shields.io/badge/License-MIT-f472b6.svg)](LICENSE)
+[![Tauri v2](https://img.shields.io/badge/Tauri-v2-24c8db.svg)](https://v2.tauri.app/)
+[![React 18](https://img.shields.io/badge/React-18-61dafb.svg)](https://react.dev/)
+[![PIXI.js v7](https://img.shields.io/badge/PIXI.js-v7.4.3-e91e63.svg)](https://pixijs.com/)
+[![Platform](https://img.shields.io/badge/Platform-Linux%20(Wayland%2FX11)%20%7C%20Windows%20%7C%20macOS-6366f1.svg)](#3-dukungan-platform--panduan-linux-wayland--hyprland)
+
+*Created by **[Deryana](https://github.com/deriana)** — Free to use, modify, fork, and contribute under the MIT License.*
+
+</div>
 
 ---
 
-## 1. Struktur Monorepo & Arsitektur
+## Tentang Proyek
+
+**Ruriru Companion** adalah aplikasi *desktop companion* open-source ringan yang menampilkan karakter **Live2D Cubism** secara transparan mengambang di atas desktop kamu, dilengkapi dengan **Control Center (Dashboard)** terpisah, pelacakan mata & kepala (*eye/head tracking*), animasi idle & ekspresi, System Tray, serta arsitektur siap pakai untuk obrolan AI lokal via **Ollama**.
+
+Repositori ini menggunakan struktur **pnpm monorepo** dengan dua aplikasi yang berbagi satu direktori aset publik (`apps/live2d-ai-companion/public/`):
+
+1. **`apps/live2d-ai-companion`** — Aplikasi desktop utama **Ruriru Companion** (Tauri v2 + Rust + React 18 + PIXI.js v7 + Dual-Window Pet Overlay & Control Center).
+2. **`apps/live2d-prototype`** — *Quick Live2D Web Renderer Prototype* (Vite + React 18 + PIXI.js v7) untuk memverifikasi rendering model Live2D, tracking mata, ekspresi, dan parameter langsung di browser.
+
+---
+
+## 1. Fitur Utama
+
+- **Dual-Window Architecture**:
+  - **Ruriru Companion — Pet Overlay** (`260×450`, transparan penuh, tanpa border/shadow, always-on-top, *resizable* mengikuti skala karakter).
+  - **Ruriru Companion — Control Center** (`960×640`, panel manajemen karakter, skala, sensitivitas tracking, ekspresi, pengaturan, dan mock UI AI/Voice).
+- **Safe Close & Reopen Protection**:
+  - Menutup Pet Overlay atau Control Center tidak akan mematikan aplikasi; window cukup disembunyikan dan dapat dimunculkan kembali kapan saja lewat checkbox **Tampilkan karakter** / tombol **Munculkan Pet** di Dashboard, maupun lewat **System Tray**.
+  - Jika window pet terhapus secara tak terduga, backend Rust (`ensure_pet_window`) otomatis membuat ulang window dari konfigurasi Tauri.
+- **Natural Live2D Motion (`beforeModelUpdate` Pipeline)**:
+  - Smooth global eye & head tracking berbasis exponential damping (termasuk fallback **Hyprland IPC Unix Socket** untuk Linux Wayland).
+  - Idle motion (`Scene1.motion3.json`), natural blinking (`EyeBlink`), breathing (`ParamBreath`), physics, dan tap reactions (`TapBody` + ekspresi).
+  - Built-in **Cubism Core 6.x Compatibility Adapter** (`ensureCubismCoreCompatibility()`) agar model Cubism 4/5 tetap ter-render mulus pada `CubismSdkForWeb-5-r.5+`.
+- **Click-Through Aman & Anti-Zoom**:
+  - Mode Click-Through penuh dapat diaktifkan dan dibuka kembali kapan saja lewat **System Tray → Toggle Click-Through**.
+  - WebView zoom (`Ctrl + Scroll`, `Ctrl + +/-/0`) dinonaktifkan agar layout karakter tidak terganggu.
+- **AI Chat Service Ready (Ollama)**:
+  - Service streaming NDJSON ke `http://localhost:11434/api/chat` (`qwen2.5:3b`) dengan `AbortController`, fallback offline, dan `SpeechMouthSimulator` (`ParamMouthOpenY`) siap diaktifkan.
+
+---
+
+## 2. Struktur Monorepo & Tech Stack
 
 ```text
 dekstop-pet-ai/
+├── LICENSE                                       # Lisensi MIT — Copyright (c) 2026 Deryana
+├── NOTICE                                        # Catatan hak cipta, atribusi, dan aset pihak ketiga
+├── README.md
+├── assets/
+│   └── ruriru-icon.png                           # Ikon resmi Ruriru Companion (512x512 RGBA)
 ├── package.json                                  # Root workspace scripts
 ├── pnpm-workspace.yaml                           # pnpm workspace config (apps/*)
-├── pnpm-lock.yaml
-├── .gitignore
-├── README.md
 └── apps/
-    ├── live2d-prototype/                         # Source 1: Quick web renderer prototype
-    │   ├── index.html
-    │   ├── package.json
-    │   ├── tsconfig.json
-    │   ├── vite.config.ts                        # Shares publicDir with live2d-ai-companion
-    │   └── src/
-    │       ├── App.tsx
-    │       ├── main.tsx
-    │       └── index.css
-    └── live2d-ai-companion/                      # Source 2: Full Tauri v2 Desktop Companion
+    ├── live2d-prototype/                         # Quick web renderer prototype
+    └── live2d-ai-companion/                      # Aplikasi utama Ruriru Companion (Tauri v2)
         ├── public/
         │   ├── cubism/
         │   │   ├── README.md
         │   │   └── live2dcubismcore.min.js       # (Manual — Live2D Official SDK, di-ignore Git)
-        │   ├── models/character/
-        │   │   ├── character.model3.json         # Manifest model aktif (12 ekspresi + Idle motion)
-        │   │   ├── *.moc3                        # (Lokal, di-ignore Git)
-        │   │   ├── *.8192/ atau *.4096/          # (Tekstur lokal, di-ignore Git)
-        │   │   ├── *.physics3.json
-        │   │   ├── *.exp3.json
-        │   │   └── *.motion3.json
-        │   └── icons/
+        │   ├── icons/
+        │   │   └── ruriru-icon.png
+        │   └── models/
+        │       ├── huohuo/                       # Manifest model aktif (binari .moc3/.8192 di-ignore Git)
+        │       └── character/                    # Manifest model cadangan
         ├── src/
-        │   ├── components/
-        │   │   ├── Live2DCanvas.tsx
-        │   │   ├── SpeechBubble.tsx
-        │   │   ├── ChatInput.tsx
-        │   │   ├── FloatingToolbar.tsx
-        │   │   └── SettingsPanel.tsx
-        │   ├── hooks/
-        │   │   ├── useLive2D.ts
-        │   │   ├── useChat.ts
-        │   │   └── useWindowInteraction.ts
-        │   ├── services/
-        │   │   ├── live2d.ts                     # PIXI v7 engine + Cubism Core 6.x adapter
-        │   │   └── ollama.ts                     # Ollama NDJSON streaming service
+        │   ├── components/                       # Live2DCanvas, DashboardApp, SpeechBubble, dll.
+        │   ├── hooks/                            # useLive2D, useWindowInteraction, useChat
+        │   ├── services/                         # live2d.ts (PIXI v7 + Cubism adapter), ollama.ts
         │   ├── types/
-        │   │   ├── character.ts
-        │   │   └── chat.ts
         │   ├── utils/
-        │   │   ├── animation.ts
-        │   │   └── constants.ts
         │   ├── App.tsx
         │   ├── main.tsx
         │   └── index.css
         └── src-tauri/
             ├── capabilities/default.json
-            ├── icons/
+            ├── icons/                            # Ruriru Companion icons (32x32, 128x128, .ico)
             ├── src/
-            │   ├── lib.rs                        # Native commands + System Tray click-through unlock
+            │   ├── lib.rs                        # Commands, Tray, Hyprland IPC, GTK passthrough
             │   └── main.rs
-            ├── build.rs
             ├── Cargo.toml
-            ├── Cargo.lock
             └── tauri.conf.json
 ```
 
-### Matriks Dependency & Kompatibilitas
-
-| Package | Versi | Alasan Pemilihan |
+| Package / Komponen | Versi | Keterangan |
 | --- | --- | --- |
-| `pixi.js` | `7.4.3` | Rilis akhir paling stabil di jalur PIXI v7 dengan transparansi WebGL alpha yang solid. |
-| `pixi-live2d-display-lipsyncpatch` | `0.5.0-ls-8` | Build `pixi-live2d-display` dengan `peerDependencies: { "pixi.js": "^7.0.0" }`, ekspor ESM `./cubism4`, dan arsitektur siap lip-sync. (Paket asli `pixi-live2d-display@0.4.0` menargetkan PIXI v6). |
-| **Cubism Core 6.x Adapter** | Built-in (`live2d.ts`) | Live2D Cubism SDK for Web `5-r.5+` membawa **Cubism Core 6.0.1** yang memindahkan `renderOrders` dari `model.drawables.renderOrders` ke `model.renderOrders`. `ensureCubismCoreCompatibility()` meng-alias properti ini secara otomatis sehingga model Cubism 4 & 5 langsung ter-render mulus. |
-| `react` / `react-dom` | `18.3.1` | Stabil, kompatibel dengan Vite + TypeScript strict mode. |
-| `typescript` | `5.7.2` | Strict mode (`strict: true`, `noUnusedLocals`, `noUnusedParameters`). |
-| `vite` | `6.0.7` | Cepat, dukungan ESM penuh, konfigurasi Tauri v2 native. |
-| `@tauri-apps/api` & `@tauri-apps/cli` | `2.13.0` | Tauri v2 murni (tanpa campuran API Tauri v1). |
-| `tauri` (Rust crate) | `2` (`macos-private-api`, `tray-icon`) | Transparansi lintas OS dan System Tray untuk membuka kunci click-through kapan saja. |
+| `tauri` / `@tauri-apps/cli` | `2.13.0` | Tauri v2 murni dengan System Tray dan transparansi lintas OS. |
+| `pixi.js` | `7.4.3` | Renderer WebGL alpha transparan yang stabil. |
+| `pixi-live2d-display-lipsyncpatch` | `0.5.0-ls-8` | Integrasi Cubism 4/5 dengan dukungan PIXI v7 & lip-sync. |
+| `react` / `react-dom` | `18.3.1` | Frontend UI untuk Pet Overlay & Control Center. |
+| `typescript` | `5.7.2` | Strict mode (`strict: true`). |
+| `vite` | `6.0.7` | Dev server cepat & bundler ESM. |
 
 ---
 
-## 2. Fitur Utama
+## 3. Dukungan Platform & Panduan Linux (Wayland / Hyprland)
 
-- **Transparent Floating Desktop Pet** (`450x550`, tanpa border, tanpa shadow, always-on-top, background transparan penuh).
-- **Dynamic Click-Through Aman**: Command Rust `set_ignore_cursor(window, ignore)` + menu **System Tray → Toggle Click-Through (Unlock)** sehingga window tidak pernah terkunci permanen.
-- **Drag & Tap Tanpa Bentrok**: Pointer threshold memisahkan klik ekspresi dari drag window native Tauri v2.
-- **Live2D Natural Motion**:
-  - Smooth cursor tracking (mata & kepala) berbasis exponential damping di PIXI ticker (tanpa React `setState` per frame).
-  - Natural blinking, breathing, idle sway ringan, serta `Live2DParameterManager` yang mengecek ketersediaan parameter sebelum mengubah nilai.
-  - Auto-pause PIXI ticker saat window tersembunyi (`visibilitychange`).
-- **Model Aktif (`魔女 / Witch`, Cubism 5)**: Terdaftar di `character.model3.json` dengan 12 ekspresi (`StarEyes`, `HeartEyes`, `Angry`, `Cry`, `DarkFace`, `HatToggle`, `GlassesToggle`, `RibbonToggle`, `GhostToggle`, `StaffSummon`, `GamingPose`, `MicPose`) + motion `Scene1.motion3.json`.
-- **AI Chat Service Ready (Ollama)**: Streaming NDJSON ke `http://localhost:11434/api/chat` (`qwen2.5:3b`), pembatalan request (`AbortController`), offline fallback ramah, dan `SpeechMouthSimulator` (`ParamMouthOpenY`) siap diaktifkan saat dibutuhkan.
-
----
-
-## 3. Perbedaan Platform (Transparansi, Click-Through & Taskbar)
-
-| Fitur | Windows 10/11 | macOS | Linux (X11 / Wayland) |
+| Fitur | Linux (Wayland / Hyprland) | Windows 10/11 | macOS |
 | --- | --- | --- | --- |
-| **Window Transparan** | Didukung penuh (`transparent: true`, `shadow: false`, WebView2 alpha). | Membutuhkan `macOSPrivateApi: true` di `tauri.conf.json` & feature `macos-private-api` di `Cargo.toml` (sudah aktif). | Membutuhkan compositor (Picom/KWin/Mutter). |
-| **Click-Through** | Win32 `WS_EX_TRANSPARENT`. Buka kembali melalui **ikon System Tray → Toggle Click-Through (Unlock)**. | `NSWindow.ignoresMouseEvents`; buka kembali lewat menu tray. | Didukung di X11; bervariasi pada compositor Wayland. |
-| **Taskbar** | `skipTaskbar: false` secara default agar mudah dipulihkan dari taskbar & tray. | Mengikuti kebijakan window + menu bar tray. | Tergantung desktop environment. |
+| **Window Transparan** | Didukung penuh (`transparent: true`, `no_blur`, `no_shadow`, `border_size = 0`). | Didukung penuh (WebView2 alpha). | Didukung penuh (`macOSPrivateApi: true`). |
+| **Global Eye Tracking** | Didukung via **Hyprland IPC Socket** (`.socket.sock`). | Native OS cursor polling. | Native OS cursor polling. |
+| **Click-Through & Reopen** | Tray + tombol **Munculkan Pet** di Dashboard. | Win32 `WS_EX_TRANSPARENT` + Tray/Dashboard. | `NSWindow.ignoresMouseEvents` + Tray/Dashboard. |
+
+### Rekomendasi Konfigurasi Hyprland
+
+Agar **Ruriru Companion** tampil rapi di Hyprland (floating, tanpa border/shadow, pinned, dan tidak mencuri fokus dropdown browser saat kursor melintas):
+
+**Window Rules** (contoh format Lua di `~/.config/hypr/custom/rules.lua`, atau padanan `windowrulev2` di `hyprland.conf`):
+
+```lua
+-- Ruriru Companion (Tauri v2) Wayland/Hyprland rules
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, float = true})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, pin = true})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_blur = true})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_shadow = true})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, border_size = 0})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, size = {260, 450}})
+
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, float = true})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, size = {960, 640}})
+hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, center = true})
+```
+
+**Input Focus** (agar melintasi pet tidak menutup dropdown/popup di browser):
+
+```lua
+hl.config({
+    input = {
+        follow_mouse = 2,
+    },
+})
+```
 
 ---
 
@@ -121,110 +146,98 @@ dekstop-pet-ai/
 
 ### Prerequisites
 
-- **Node.js** v20/v22+
-- **pnpm** (`npm install -g pnpm`)
+- **Node.js** v20+ & **pnpm** (`npm install -g pnpm`)
 - **Rust** stable toolchain (`rustup`, `cargo`, `rustc`)
-- **Tauri v2 OS Prerequisites**:
-  - Windows: Microsoft Visual Studio C++ Build Tools (*Desktop development with C++*) & WebView2 Runtime.
-  - macOS: Xcode Command Line Tools.
-  - Linux: `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`.
-- *(Opsional untuk mode AI)* **Ollama** (https://ollama.com)
+- **Tauri v2 System Dependencies**:
+  - **Arch / CachyOS**: `webkit2gtk-4.1`, `gtk3`, `libayatana-appindicator`, `librsvg`, `patchelf`
+  - **Debian / Ubuntu**: `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`
+  - **Windows**: Visual Studio C++ Build Tools & WebView2 Runtime
+  - **macOS**: Xcode Command Line Tools
+- *(Opsional untuk AI Chat)* **Ollama** — https://ollama.com
 
-### 1. Clone & Install Dependency
+### Langkah 1: Clone & Install Dependency
 
 ```bash
-git clone git@github.com:deriana/dekstop-pet-ai.git
+git clone https://github.com/deriana/dekstop-pet-ai.git
 cd dekstop-pet-ai
 pnpm install
 ```
 
-### 2. Pasang Live2D Cubism Core (Manual sesuai Lisensi Live2D)
+### Langkah 2: Pasang Live2D Cubism Core (Manual sesuai Lisensi Live2D)
 
-File `live2dcubismcore.min.js` tidak disertakan di repositori demi mematuhi lisensi Live2D SDK.
+File `live2dcubismcore.min.js` **tidak disertakan** di repositori demi mematuhi lisensi resmi Live2D Inc.
 
-1. Unduh **Live2D Cubism SDK for Web** resmi (mendukung Cubism 4 / 5 / `5-r.5` Core 6.x) dari: https://www.live2d.com/en/sdk/download/web/
+1. Unduh **Live2D Cubism SDK for Web** resmi dari: https://www.live2d.com/en/sdk/download/web/
 2. Salin `Core/live2dcubismcore.min.js` ke:
    ```text
    apps/live2d-ai-companion/public/cubism/live2dcubismcore.min.js
    ```
 
-### 3. Pasang Aset Binary Model Live2D
+### Langkah 3: Pasang Aset Binary Model Live2D
 
-Karena file `.moc3` dan tekstur `4096`/`8192` berukuran besar dan di-ignore oleh Git, pastikan file `.moc3` serta folder tekstur model kamu berada di:
+File `.moc3` dan tekstur `4096`/`8192` berukuran besar dan di-ignore oleh Git. Tempatkan aset binary model milikmu ke folder model aktif (default: `apps/live2d-ai-companion/public/models/huohuo/`), lalu pastikan `MODEL_URL` di `apps/live2d-ai-companion/src/utils/constants.ts` menunjuk ke file `.model3.json` yang sesuai.
 
-```text
-apps/live2d-ai-companion/public/models/character/
-```
-
-dan path di `character.model3.json` cocok dengan nama file `.moc3` dan tekstur tersebut.
-
-### 4. Jalankan Aplikasi
-
-**Mode Desktop Pet (Tauri v2 — Transparan di Desktop):**
+### Langkah 4: Jalankan Aplikasi
 
 ```bash
+# Mode Desktop Pet (Tauri v2 — Pet Overlay + Control Center)
 pnpm dev:tauri
-```
 
-**Mode Prototype Cepat di Browser (Source 1):**
-
-```bash
+# Mode Prototype Cepat di Browser (http://localhost:5173)
 pnpm dev:proto
-```
-Lalu buka `http://localhost:5173`.
 
-**Production Build (`.exe` / Installer):**
+# Typecheck seluruh workspace
+pnpm typecheck
 
-```bash
+# Production Build
 pnpm build:tauri
 ```
-Hasil build Windows tersedia di `apps/live2d-ai-companion/src-tauri/target/release/` serta installer di `.../bundle/msi/` dan `.../bundle/nsis/`.
 
-### 5. Setup Ollama (Opsional — Saat Mengaktifkan Mode AI)
+### Langkah 5: Setup Ollama (Opsional)
 
 ```bash
 ollama pull qwen2.5:3b
-ollama serve
+OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost,http://localhost:1420 ollama serve
 ```
-
-> Untuk production Tauri jika Ollama memblokir CORS origin, jalankan dengan:
-> `OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost,http://localhost:1420 ollama serve`
 
 ---
 
 ## 5. Keamanan Tauri v2
 
-- **Capabilities Minimal** (`src-tauri/capabilities/default.json`): hanya membuka permission window yang benar-benar diperlukan pada window `main`.
-- **CSP Ketat** (`tauri.conf.json`): `script-src 'self' 'unsafe-eval'` (wajib untuk runtime WASM Cubism Core) dan `connect-src` dibatasi ke `localhost:11434` / `127.0.0.1:11434`.
-- Jangan ekspos Ollama ke `0.0.0.0` tanpa firewall/autentikasi.
+- **Minimal Capabilities** (`apps/live2d-ai-companion/src-tauri/capabilities/default.json`): hanya membuka permission window yang diperlukan untuk `main` dan `dashboard`.
+- **CSP Ketat** (`tauri.conf.json`): membatasi `connect-src` hanya ke localhost/Ollama lokal dan mengizinkan `'unsafe-eval'` semata untuk runtime WASM Cubism Core.
 
 ---
 
-## 6. Error Handling & Troubleshooting
+## 6. Troubleshooting Singkat
 
-| Masalah | Penyebab Umum | Solusi |
-| --- | --- | --- |
-| **Live2D Cubism Core not found** | `live2dcubismcore.min.js` belum ditempatkan di `public/cubism/`. | Salin dari Live2D SDK for Web resmi ke `apps/live2d-ai-companion/public/cubism/live2dcubismcore.min.js`. |
-| **Window tampil tapi model kosong (Cubism Core 6.x)** | `CubismSdkForWeb-5-r.5+` memindahkan `renderOrders` ke `model.renderOrders`. | Sudah ditangani otomatis oleh `ensureCubismCoreCompatibility()` di `live2d.ts`. |
-| **Model3 JSON failed to load** | File `.moc3` atau folder tekstur hilang/salah nama. | Pastikan path di `character.model3.json` sama persis dengan file di `public/models/character/`. |
-| **PIXI renderer initialization failed** | WebGL tidak tersedia di GPU/driver. | Perbarui driver GPU dan pastikan hardware acceleration aktif. |
-| **Model terlalu besar / kecil** | Bounding box model berbeda antar kreator. | Sesuaikan slider **Skala Karakter** di Settings Panel (`0.5x – 1.8x`). |
-| **Window transparan tampil hitam** | `transparent: true` atau CSS `background: transparent !important;` tertimpa. | Pastikan `index.css` menjaga root transparan dan `tauri.conf.json` mengaktifkan `transparent: true`. |
-| **Window terkunci saat Click-Through** | `WS_EX_TRANSPARENT` meneruskan semua klik ke aplikasi belakang. | Klik kanan **ikon System Tray → Toggle Click-Through (Unlock)**. |
-| **Tauri command not found** | Aplikasi dibuka di browser biasa atau command belum terdaftar. | Jalankan dengan `pnpm dev:tauri` (bukan `pnpm dev:web`). |
-| **Ollama connection refused** | Service Ollama belum aktif. | Jalankan `ollama serve`; aplikasi tetap aman dengan fallback offline. |
-| **CORS / permission error** | Origin Tauri ditolak oleh Ollama atau CSP. | Atur `OLLAMA_ORIGINS` dan periksa `connect-src` di `tauri.conf.json`. |
-| **Parameter / Motion / Expression hilang** | Tidak semua model memiliki parameter atau motion yang sama. | `Live2DParameterManager` mengecek ketersediaan sebelum menulis nilai agar tidak crash. |
-| **Animasi patah-patah (stutters)** | Re-render React tiap frame atau beban GPU tinggi. | Seluruh animasi berjalan di PIXI ticker (`maxFPS = 60`), pause saat hidden, tanpa `setState` per frame. |
+| Masalah | Solusi |
+| --- | --- |
+| **Live2D Cubism Core not found** | Salin `live2dcubismcore.min.js` dari Live2D SDK resmi ke `apps/live2d-ai-companion/public/cubism/`. |
+| **Model3 JSON failed to load** | Pastikan file `.moc3` dan folder tekstur cocok dengan path di `.model3.json`. |
+| **Pet tidak sengaja tertutup** | Buka **Control Center** lalu klik tombol **Munculkan Pet** / centang **Tampilkan karakter**, atau gunakan menu **System Tray**. |
+| **Dropdown tampak putih di Linux dark mode** | Sudah ditangani di `index.css` via `appearance: none` dan `color-scheme: dark`. |
+| **Skala karakter terkunci di Wayland** | Pastikan `"resizable": true` aktif pada window `main` di `tauri.conf.json` (sudah aktif). |
 
 ---
 
-## 7. Manual Testing Checklist
+## 7. Kontribusi (Open Source)
 
-- [ ] Jalankan `pnpm dev:proto` → model tampil di browser, kursor diikuti, ekspresi & mouth slider berfungsi.
-- [ ] Jalankan `pnpm dev:tauri` → window mengambang transparan tanpa border dan model tampil penuh.
-- [ ] Gerakkan kursor → mata & kepala mengikuti secara halus.
-- [ ] Klik model → memicu ekspresi tanpa memicu drag.
-- [ ] Drag model → jendela berpindah mulus tanpa memicu klik ekspresi.
-- [ ] Aktifkan Click-Through dari toolbar → klik tembus ke desktop → buka kunci dari System Tray.
-- [ ] Buka Settings Panel → uji skala karakter, opasitas toolbar, sensitivitas tracking, tombol 12 ekspresi, dan Always on Top.
+Kontribusi sangat terbuka! Kamu bebas untuk:
+- **Fork** repositori ini dan mengembangkan fitur baru.
+- Membuat **Issue** untuk laporan bug atau saran fitur.
+- Mengajukan **Pull Request** dengan perubahan yang rapi dan lolos `pnpm typecheck` serta `cargo check`.
+
+---
+
+## 8. Lisensi & Hak Cipta (License & Attribution)
+
+Proyek **Ruriru Companion** dirilis sebagai perangkat lunak **Open Source** di bawah **[MIT License](LICENSE)**.
+
+```text
+Copyright (c) 2026 Deryana (https://github.com/deriana)
+```
+
+- **Feel free to use, modify, fork, and distribute** kode sumber ini untuk kebutuhan pribadi maupun proyek lain.
+- **Hak Cipta & Atribusi**: Sesuai ketentuan MIT License dan file [`NOTICE`](NOTICE), pemberitahuan hak cipta asli (`Copyright (c) 2026 Deryana`) beserta teks lisensi wajib tetap dipertahankan pada setiap salinan atau turunan kode. Harap tidak menimpa atau mengklaim ulang kepemilikan karya asli.
+- **Aset Pihak Ketiga**: Runtime **Live2D Cubism SDK for Web** adalah hak milik Live2D Inc., dan aset model karakter Live2D (`.moc3`/tekstur) tetap tunduk pada hak cipta masing-masing kreator modelnya.

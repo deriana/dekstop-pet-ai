@@ -2,8 +2,10 @@
   "name": "live2d-ai-companion",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "author": "Deryana <https://github.com/deriana>",
   "type": "module",
-  "description": "Production-structured Live2D AI Desktop Companion built with Tauri v2, React, PIXI v7, and Ollama",
+  "description": "Ruriru Companion — Open-source Live2D AI Desktop Companion built with Tauri v2, React, PIXI v7, and Ollama",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

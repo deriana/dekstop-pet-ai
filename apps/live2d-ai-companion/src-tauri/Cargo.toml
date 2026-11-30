@@ -1,8 +1,9 @@
 [package]
 name = "live2d-ai-companion"
 version = "0.1.0"
-description = "Live2D AI Desktop Companion powered by Tauri v2, PIXI v7, and Ollama"
-authors = ["deryana"]
+description = "Ruriru Companion — Open-source Live2D AI Desktop Companion powered by Tauri v2, PIXI v7, and Ollama"
+authors = ["Deryana"]
+license = "MIT"
 edition = "2021"
 
 [lib]

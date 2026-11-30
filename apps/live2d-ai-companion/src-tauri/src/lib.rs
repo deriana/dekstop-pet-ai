@@ -62,7 +62,10 @@ fn query_hyprland_geometry() -> Option<(f64, f64, f64, f64, f64, f64)> {
     let arr = clients.as_array()?;
     let pet = arr.iter().find(|c| {
         c.get("class").and_then(|v| v.as_str()) == Some("live2d-ai-companion")
-            && c.get("title").and_then(|v| v.as_str()) == Some("Live2D Pet Overlay")
+            && matches!(
+                c.get("title").and_then(|v| v.as_str()),
+                Some("Ruriru Companion — Pet Overlay") | Some("Live2D Pet Overlay")
+            )
     })?;
 
     let at = pet.get("at")?.as_array()?;
@@ -404,7 +407,7 @@ pub fn run() {
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
-                .tooltip("Live2D AI Companion")
+                .tooltip("Ruriru Companion")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open_dashboard" => {
                         if let Some(dash) = app.get_webview_window("dashboard") {
@@ -465,5 +468,5 @@ pub fn run() {
             exit_companion
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Live2D AI Companion");
+        .expect("error while running Ruriru Companion");
 }
