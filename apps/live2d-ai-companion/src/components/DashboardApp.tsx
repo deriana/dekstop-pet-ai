@@ -6,6 +6,7 @@ import { HomeTab } from "./HomeTab";
 import { Live2DBlueprint } from "./Live2DBlueprint";
 import { PersonaTab } from "./PersonaTab";
 import { SettingsTab } from "./SettingsTab";
+import { StartupSplash } from "./StartupSplash";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import {
   getProviderPreset,
@@ -166,6 +167,8 @@ export function DashboardApp() {
   const [mockAutoHideFullscreen, setMockAutoHideFullscreen] = useState<boolean>(true);
   const [mockWindStrength, setMockWindStrength] = useState<number>(0.35);
   const [liveFps, setLiveFps] = useState<number | null>(null);
+  const [dbHydrated, setDbHydrated] = useState<boolean>(!inTauri);
+  const [bootVisible, setBootVisible] = useState<boolean>(true);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [devLogs, setDevLogs] = useState<DevLogEntry[]>([]);
   const [devCategoryFilter, setDevCategoryFilter] = useState<"all" | DevLogCategory>("all");
@@ -439,24 +442,51 @@ export function DashboardApp() {
   useEffect(() => {
     if (!inTauri) return;
     let active = true;
-    hydrateFromSQLite().then(({ state, chatMessages: storedChats, meta }) => {
-      if (!active) return;
-      setSettings(state.settings);
-      setSelectedModelId(state.selectedModelId);
-      setCustomModels(state.customModels);
-      setActiveExpression(state.activeExpression);
-      setLanguage(state.language);
-      if (meta) setDbMeta(meta);
-      if (storedChats.length > 0) {
-        setChatMessages(
-          storedChats.map((m) => ({ id: m.id, sender: m.sender, text: m.text })),
-        );
-      }
-    });
+    hydrateFromSQLite()
+      .then(({ state, chatMessages: storedChats, meta }) => {
+        if (!active) return;
+        setSettings(state.settings);
+        setSelectedModelId(state.selectedModelId);
+        setCustomModels(state.customModels);
+        setActiveExpression(state.activeExpression);
+        setLanguage(state.language);
+        if (meta) setDbMeta(meta);
+        if (storedChats.length > 0) {
+          setChatMessages(
+            storedChats.map((m) => ({ id: m.id, sender: m.sender, text: m.text })),
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setDbHydrated(true);
+      });
     return () => {
       active = false;
     };
   }, [inTauri]);
+
+  const modelBootReady =
+    !inTauri || modelLoadState === "ready" || modelLoadState === "error";
+
+  // Dismiss startup splash once SQLite + initial model sync settle (with hard timeout)
+  useEffect(() => {
+    if (!bootVisible) return;
+    const hardTimeout = window.setTimeout(() => {
+      setBootVisible(false);
+    }, 2200);
+
+    let readyTimeout: number | undefined;
+    if (dbHydrated && modelBootReady) {
+      readyTimeout = window.setTimeout(() => {
+        setBootVisible(false);
+      }, 650);
+    }
+
+    return () => {
+      window.clearTimeout(hardTimeout);
+      if (readyTimeout !== undefined) window.clearTimeout(readyTimeout);
+    };
+  }, [bootVisible, dbHydrated, modelBootReady]);
 
   // Listen to state & mock chat sync from the Pet Overlay window
   useEffect(() => {
@@ -598,6 +628,12 @@ export function DashboardApp() {
 
   return (
     <div className="dash-shell" data-theme={settings.theme}>
+      <StartupSplash
+        visible={bootVisible}
+        dbReady={dbHydrated}
+        modelReady={modelBootReady}
+        modelName={activeModel.name}
+      />
       {/* Top Bar — inspired by Miri */}
       <header className="dash-topbar">
         <div className="dash-topbar-left">

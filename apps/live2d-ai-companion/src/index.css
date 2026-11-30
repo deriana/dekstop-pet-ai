@@ -1606,3 +1606,149 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
     justify-content: flex-start;
   }
 }
+
+/* =========================================================
+   STARTUP BOOT OVERLAY (Dashboard Control Center)
+   ========================================================= */
+
+.dash-boot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: #181a20;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+
+.dash-boot-overlay.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.dash-boot-overlay.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.dash-boot-card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  border-radius: 12px;
+  background: #1f222a;
+  border: 1px solid #2c313d;
+}
+
+.dash-boot-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dash-boot-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: #4f6ef7;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.dash-boot-mark::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 3px;
+  border: 2px solid #ffffff;
+}
+
+.dash-boot-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.dash-boot-sub {
+  display: block;
+  font-size: 12px;
+  color: #a3b1c6;
+  margin-top: 1px;
+}
+
+.dash-boot-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: #2b303c;
+  overflow: hidden;
+}
+
+.dash-boot-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: #4f6ef7;
+  transition: width 0.26s ease;
+}
+
+.dash-boot-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.dash-boot-status {
+  color: #cbd5e1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-boot-step-meta {
+  color: #94a3b8;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-shell[data-theme="light"] .dash-boot-overlay {
+  background: #f3f6fb;
+}
+
+.dash-shell[data-theme="light"] .dash-boot-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+.dash-shell[data-theme="light"] .dash-boot-title {
+  color: #0f172a;
+}
+
+.dash-shell[data-theme="light"] .dash-boot-sub,
+.dash-shell[data-theme="light"] .dash-boot-step-meta {
+  color: #475569;
+}
+
+.dash-shell[data-theme="light"] .dash-boot-status {
+  color: #334155;
+}
+
+.dash-shell[data-theme="light"] .dash-boot-track {
+  background: #e2e8f0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-boot-overlay,
+  .dash-boot-fill {
+    transition: none;
+  }
+}
