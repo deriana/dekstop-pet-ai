@@ -130,7 +130,6 @@ export function DashboardApp() {
   const [motions, setMotions] = useState<Live2DMotionEntry[]>([]);
   const [parametersCount, setParametersCount] = useState<number>(0);
   const [parameters, setParameters] = useState<Live2DParameterInfo[]>([]);
-  const [liveRigParams, setLiveRigParams] = useState<Record<string, number>>({});
   const [parameterOverrides, setParameterOverrides] = useState<Record<string, number>>({});
   const [paramSearch, setParamSearch] = useState<string>("");
   const [modelLoadState, setModelLoadState] = useState<Live2DLoadState>("idle");
@@ -551,12 +550,6 @@ export function DashboardApp() {
     listen<DevLogEntry>(PET_EVENTS.DEV_LOG, (e) => {
       if (e.payload?.id) {
         appendDevLogEntry(e.payload);
-      }
-    }).then((fn) => unlisteners.push(fn));
-
-    listen<{ params?: Record<string, number> }>(PET_EVENTS.LIVE_PARAMS, (e) => {
-      if (e.payload?.params) {
-        setLiveRigParams(e.payload.params);
       }
     }).then((fn) => unlisteners.push(fn));
 
@@ -1681,10 +1674,24 @@ export function DashboardApp() {
 
               <Live2DBlueprint
                 modelName={activeModel.name}
-                liveParams={liveRigParams}
-                overrides={parameterOverrides}
+                modelUrl={activeModel.modelUrl}
+                expressions={expressions}
                 activeExpression={activeExpression}
-                overrideCount={Object.keys(parameterOverrides).length}
+                overrides={parameterOverrides}
+                onSelectExpression={(name) => {
+                  setActiveExpression(name);
+                  savePersistedState({ activeExpression: name });
+                  if (inTauri) {
+                    void emit(PET_EVENTS.TRIGGER_EXPRESSION, { name }).catch(() => {});
+                  }
+                }}
+                onResetExpression={() => {
+                  setActiveExpression(null);
+                  savePersistedState({ activeExpression: null });
+                  if (inTauri) {
+                    void emit(PET_EVENTS.RESET_EXPRESSION, {}).catch(() => {});
+                  }
+                }}
               />
 
               <div className="dash-card">

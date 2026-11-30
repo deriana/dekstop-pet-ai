@@ -135,19 +135,6 @@ export function App() {
     return () => window.clearInterval(interval);
   }, [inTauri, live2d, live2d.loadState, settings.targetFps]);
 
-  // Stream lightweight key rigging telemetry (~6.5 Hz) for the Live2D Blueprint Visualizer
-  useEffect(() => {
-    if (!inTauri || live2d.loadState !== "ready") return;
-    const interval = window.setInterval(() => {
-      if (document.hidden) return;
-      const params = live2d.getKeyRigTelemetry();
-      if (Object.keys(params).length > 0) {
-        void emit(PET_EVENTS.LIVE_PARAMS, { params }).catch(() => {});
-      }
-    }, 150);
-    return () => window.clearInterval(interval);
-  }, [inTauri, live2d, live2d.loadState]);
-
   // Persist overlay settings, active model & collapsed state automatically to SQLite
   useEffect(() => {
     if (!hydrated) return;

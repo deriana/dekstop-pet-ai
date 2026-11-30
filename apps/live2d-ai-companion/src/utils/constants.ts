@@ -89,7 +89,6 @@ export const PET_EVENTS = {
   MOCK_USER_SEND: "pet:mock-user-send",
   MOCK_SPEAK: "pet:mock-speak",
   FPS_UPDATE: "pet:fps-update",
-  LIVE_PARAMS: "pet:live-params",
   DEV_LOG: "pet:dev-log",
   STATE_SYNC: "pet:state-sync",
   REQUEST_STATE: "pet:request-state",
