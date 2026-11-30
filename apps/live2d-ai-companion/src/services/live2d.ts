@@ -53,10 +53,34 @@ function ensureCubismCoreCompatibility(): void {
   coreModelClass.__cubism6Patched = true;
 }
 
+export interface Live2DParameterInfo {
+  id: string;
+  value: number;
+  min: number;
+  max: number;
+  defaultValue: number;
+}
+
 interface CubismCoreModelLike {
   _parameterIds?: string[];
+  _parameterMinimumValues?: Float32Array;
+  _parameterMaximumValues?: Float32Array;
+  _parameterDefaultValues?: Float32Array;
+  _parameterValues?: Float32Array;
+  parameters?: {
+    count?: number;
+    ids?: string[];
+    minimumValues?: Float32Array;
+    maximumValues?: Float32Array;
+    defaultValues?: Float32Array;
+    values?: Float32Array;
+  };
   getParameterCount?: () => number;
   getParameterIndex?: (id: string) => number;
+  getParameterMinimumValue?: (index: number) => number;
+  getParameterMaximumValue?: (index: number) => number;
+  getParameterDefaultValue?: (index: number) => number;
+  getParameterValueByIndex?: (index: number) => number;
   setParameterValueById?: (id: string, value: number, weight?: number) => void;
   addParameterValueById?: (id: string, value: number, weight?: number) => void;
 }
@@ -110,6 +134,51 @@ export class Live2DParameterManager {
   getAvailableParameters(): string[] {
     return Array.from(this.supported);
   }
+
+  getParameterInfos(): Live2DParameterInfo[] {
+    const core = this.coreModel;
+    if (!core) return [];
+
+    const ids =
+      (Array.isArray(core.parameters?.ids) ? core.parameters?.ids : null) ??
+      (Array.isArray(core._parameterIds) ? core._parameterIds : null) ??
+      Array.from(this.supported);
+
+    const mins = core.parameters?.minimumValues ?? core._parameterMinimumValues;
+    const maxs = core.parameters?.maximumValues ?? core._parameterMaximumValues;
+    const defs = core.parameters?.defaultValues ?? core._parameterDefaultValues;
+    const vals = core.parameters?.values ?? core._parameterValues;
+
+    return ids.map((id, i) => {
+      const rawMin =
+        mins?.[i] ??
+        (typeof core.getParameterMinimumValue === "function"
+          ? core.getParameterMinimumValue(i)
+          : -1);
+      const rawMax =
+        maxs?.[i] ??
+        (typeof core.getParameterMaximumValue === "function"
+          ? core.getParameterMaximumValue(i)
+          : 1);
+      const rawDef =
+        defs?.[i] ??
+        (typeof core.getParameterDefaultValue === "function"
+          ? core.getParameterDefaultValue(i)
+          : 0);
+      const rawVal =
+        vals?.[i] ??
+        (typeof core.getParameterValueByIndex === "function"
+          ? core.getParameterValueByIndex(i)
+          : rawDef);
+
+      const min = Number.isFinite(rawMin) ? rawMin : -1;
+      const max = Number.isFinite(rawMax) && rawMax > min ? rawMax : min + 1;
+      const defaultValue = Number.isFinite(rawDef) ? rawDef : 0;
+      const value = Number.isFinite(rawVal) ? rawVal : defaultValue;
+
+      return { id, value, min, max, defaultValue };
+    });
+  }
 }
 
 export interface Live2DMotionEntry {
@@ -121,7 +190,7 @@ export interface Live2DMotionEntry {
 export interface Live2DEngineCallbacks {
   onReady?: (
     expressions: string[],
-    parameters: string[],
+    parameters: Live2DParameterInfo[],
     motions: Live2DMotionEntry[],
   ) => void;
   onError?: (code: Live2DErrorCode, message: string) => void;
@@ -151,6 +220,7 @@ export class Live2DEngine {
   private availableMotions: Live2DMotionEntry[] = [];
   private isSpeaking = false;
   private autoExpression = true;
+  private manualParameterOverrides = new Map<string, number>();
 
   private readonly handleResizeBound: () => void;
   private readonly handleVisibilityBound: () => void;
@@ -285,7 +355,7 @@ export class Live2DEngine {
 
       this.callbacks.onReady?.(
         this.availableExpressions,
-        this.paramManager.getAvailableParameters(),
+        this.paramManager.getParameterInfos(),
         this.availableMotions,
       );
     } catch (err: unknown) {
@@ -551,6 +621,27 @@ export class Live2DEngine {
         void this.model.expression(pickRandom(calmCandidates));
       }
     }
+
+    // Apply manual parameter overrides from Live2D Parameter Tester
+    if (this.manualParameterOverrides.size > 0) {
+      for (const [paramId, paramVal] of this.manualParameterOverrides) {
+        this.paramManager.set(paramId, paramVal);
+      }
+    }
+  }
+
+  setManualParameter(id: string, value: number): void {
+    if (!this.paramManager?.has(id)) return;
+    this.manualParameterOverrides.set(id, value);
+    this.paramManager.set(id, value);
+  }
+
+  resetManualParameters(id?: string): void {
+    if (id) {
+      this.manualParameterOverrides.delete(id);
+    } else {
+      this.manualParameterOverrides.clear();
+    }
   }
 
   destroy(): void {
@@ -599,6 +690,7 @@ export class Live2DEngine {
     }
 
     this.paramManager = null;
+    this.manualParameterOverrides.clear();
     this.lipSyncDriver.reset();
   }
 }

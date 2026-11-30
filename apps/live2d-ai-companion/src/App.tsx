@@ -223,6 +223,7 @@ export function App() {
       customModels,
       expressions: live2d.availableExpressions,
       motions: live2d.availableMotions,
+      parameters: live2d.availableParameters,
       parametersCount: live2d.availableParameters.length,
       loadState: live2d.loadState,
       activeExpression,
@@ -234,7 +235,7 @@ export function App() {
     customModels,
     live2d.availableExpressions,
     live2d.availableMotions,
-    live2d.availableParameters.length,
+    live2d.availableParameters,
     live2d.loadState,
     activeExpression,
     settings,
@@ -307,6 +308,16 @@ export function App() {
       if (payload?.group) {
         live2dRef.current.triggerMotion(payload.group, payload.index ?? 0);
       }
+    });
+
+    register<{ id: string; value: number }>(PET_EVENTS.SET_PARAMETER, (payload) => {
+      if (payload?.id && typeof payload.value === "number") {
+        live2dRef.current.setParameter(payload.id, payload.value);
+      }
+    });
+
+    register<{ id?: string }>(PET_EVENTS.RESET_PARAMETERS, (payload) => {
+      live2dRef.current.resetParameters(payload?.id);
     });
 
     register<{ text: string; reply: string }>(PET_EVENTS.MOCK_USER_SEND, (payload) => {

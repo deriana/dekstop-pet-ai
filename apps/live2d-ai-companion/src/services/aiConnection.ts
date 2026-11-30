@@ -1,4 +1,5 @@
 import { checkOllamaConnection } from "./ollama";
+import { pushDevLog } from "../utils/devLog";
 
 export type AiProviderId =
   | "Ollama (Lokal)"
@@ -172,6 +173,14 @@ export async function testAiConnection({
 }: AiConnectionTestParams): Promise<AiConnectionTestResult> {
   const preset = getProviderPreset(provider);
   const trimmedKey = apiKey.trim();
+  const targetEndpoint = normalizeHttpBase(endpoint, preset.defaultEndpoint);
+
+  pushDevLog(
+    "api",
+    "info",
+    `Menguji koneksi ${preset.id}`,
+    `endpoint=${targetEndpoint} | apiKey=${trimmedKey ? "diset" : "kosong"}`,
+  );
 
   if (preset.id === "Ollama (Lokal)") {
     const res = await checkOllamaConnection(
@@ -179,32 +188,26 @@ export async function testAiConnection({
       Math.min(timeoutMs, 5_000),
     );
     if (!res.ok) {
-      return {
-        ok: false,
-        models: [],
-        message:
-          "Gagal terhubung ke Ollama lokal. Pastikan `ollama serve` berjalan dan Endpoint URL benar.",
-      };
+      const msg =
+        "Gagal terhubung ke Ollama lokal. Pastikan `ollama serve` berjalan dan Endpoint URL benar.";
+      pushDevLog("api", "error", `Tes koneksi ${preset.id} gagal`, msg);
+      return { ok: false, models: [], message: msg };
     }
-    return {
-      ok: true,
-      models: res.models,
-      message:
-        res.models.length > 0
-          ? `Terhubung ke Ollama (${res.models.length} model lokal ditemukan).`
-          : "Terhubung ke Ollama, tetapi belum ada model terpasang.",
-    };
+    const msg =
+      res.models.length > 0
+        ? `Terhubung ke Ollama (${res.models.length} model lokal ditemukan).`
+        : "Terhubung ke Ollama, tetapi belum ada model terpasang.";
+    pushDevLog("api", "info", `Tes koneksi ${preset.id} berhasil`, msg);
+    return { ok: true, models: res.models, message: msg };
   }
 
   if (preset.requiresApiKey && !trimmedKey) {
-    return {
-      ok: false,
-      models: [],
-      message: `API Key wajib diisi untuk ${preset.id}.`,
-    };
+    const msg = `API Key wajib diisi untuk ${preset.id}.`;
+    pushDevLog("api", "warn", `Tes koneksi ${preset.id} dibatalkan`, msg);
+    return { ok: false, models: [], message: msg };
   }
 
-  const base = normalizeHttpBase(endpoint, preset.defaultEndpoint);
+  const base = targetEndpoint;
 
   try {
     if (preset.id === "Google Gemini") {
@@ -212,11 +215,9 @@ export async function testAiConnection({
       const url = `${geminiBase}/v1beta/models?key=${encodeURIComponent(trimmedKey)}`;
       const res = await fetchJsonWithTimeout(url, { method: "GET" }, timeoutMs);
       if (!res.ok) {
-        return {
-          ok: false,
-          models: [],
-          message: `HTTP ${res.status}: ${extractApiErrorMessage(res.data, res.statusText)}`,
-        };
+        const msg = `HTTP ${res.status}: ${extractApiErrorMessage(res.data, res.statusText)}`;
+        pushDevLog("api", "error", `Tes koneksi ${preset.id} gagal`, msg);
+        return { ok: false, models: [], message: msg };
       }
       const payload = res.data as {
         models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
@@ -229,11 +230,9 @@ export async function testAiConnection({
         )
         .map((m) => (m.name ?? "").replace(/^models\//, ""))
         .filter(Boolean);
-      return {
-        ok: true,
-        models,
-        message: `Terhubung ke Google Gemini (${models.length} model tersedia).`,
-      };
+      const msg = `Terhubung ke Google Gemini (${models.length} model tersedia).`;
+      pushDevLog("api", "info", `Tes koneksi ${preset.id} berhasil`, msg);
+      return { ok: true, models, message: msg };
     }
 
     const headers: Record<string, string> = {};
@@ -248,11 +247,9 @@ export async function testAiConnection({
         timeoutMs,
       );
       if (!authRes.ok && authRes.status !== 404) {
-        return {
-          ok: false,
-          models: [],
-          message: `HTTP ${authRes.status}: ${extractApiErrorMessage(authRes.data, authRes.statusText)}`,
-        };
+        const msg = `HTTP ${authRes.status}: ${extractApiErrorMessage(authRes.data, authRes.statusText)}`;
+        pushDevLog("api", "error", `Tes koneksi ${preset.id} gagal`, msg);
+        return { ok: false, models: [], message: msg };
       }
     }
 
@@ -262,31 +259,25 @@ export async function testAiConnection({
       timeoutMs,
     );
     if (!modelsRes.ok) {
-      return {
-        ok: false,
-        models: [],
-        message: `HTTP ${modelsRes.status}: ${extractApiErrorMessage(modelsRes.data, modelsRes.statusText)}`,
-      };
+      const msg = `HTTP ${modelsRes.status}: ${extractApiErrorMessage(modelsRes.data, modelsRes.statusText)}`;
+      pushDevLog("api", "error", `Tes koneksi ${preset.id} gagal`, msg);
+      return { ok: false, models: [], message: msg };
     }
 
     const payload = modelsRes.data as { data?: Array<{ id?: string }> };
     const models = (payload.data ?? []).map((m) => m.id ?? "").filter(Boolean);
-    return {
-      ok: true,
-      models,
-      message:
-        models.length > 0
-          ? `Terhubung ke ${preset.id} (${models.length} model tersedia).`
-          : `Terhubung ke ${preset.id}.`,
-    };
+    const msg =
+      models.length > 0
+        ? `Terhubung ke ${preset.id} (${models.length} model tersedia).`
+        : `Terhubung ke ${preset.id}.`;
+    pushDevLog("api", "info", `Tes koneksi ${preset.id} berhasil`, msg);
+    return { ok: true, models, message: msg };
   } catch (err) {
     const isAbort = err instanceof DOMException && err.name === "AbortError";
-    return {
-      ok: false,
-      models: [],
-      message: isAbort
-        ? "Koneksi timeout. Periksa jaringan atau Endpoint URL."
-        : `Gagal menghubungi ${preset.id}: ${err instanceof Error ? err.message : "Network error"}`,
-    };
+    const msg = isAbort
+      ? "Koneksi timeout. Periksa jaringan atau Endpoint URL."
+      : `Gagal menghubungi ${preset.id}: ${err instanceof Error ? err.message : "Network error"}`;
+    pushDevLog("api", "error", `Tes koneksi ${preset.id} error`, msg);
+    return { ok: false, models: [], message: msg };
   }
 }

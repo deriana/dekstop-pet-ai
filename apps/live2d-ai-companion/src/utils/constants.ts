@@ -84,9 +84,12 @@ export const PET_EVENTS = {
   TRIGGER_EXPRESSION: "pet:trigger-expression",
   RESET_EXPRESSION: "pet:reset-expression",
   TRIGGER_MOTION: "pet:trigger-motion",
+  SET_PARAMETER: "pet:set-parameter",
+  RESET_PARAMETERS: "pet:reset-parameters",
   MOCK_USER_SEND: "pet:mock-user-send",
   MOCK_SPEAK: "pet:mock-speak",
   FPS_UPDATE: "pet:fps-update",
+  DEV_LOG: "pet:dev-log",
   STATE_SYNC: "pet:state-sync",
   REQUEST_STATE: "pet:request-state",
 } as const;

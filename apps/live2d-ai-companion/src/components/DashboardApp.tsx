@@ -10,13 +10,25 @@ import {
   testAiConnection,
   type AiConnectionTestResult,
 } from "../services/aiConnection";
-import type { Live2DMotionEntry } from "../services/live2d";
+import type {
+  Live2DMotionEntry,
+  Live2DParameterInfo,
+} from "../services/live2d";
 import type { CharacterModelProfile, Live2DLoadState } from "../types/character";
 import { pickRandom } from "../utils/animation";
 import {
   MOCK_COMPANION_REPLIES,
   PET_EVENTS,
 } from "../utils/constants";
+import {
+  appendDevLogEntry,
+  clearDevLogs,
+  pushDevLog,
+  subscribeDevLogs,
+  type DevLogCategory,
+  type DevLogEntry,
+  type DevLogLevel,
+} from "../utils/devLog";
 import {
   DEFAULT_MODEL_ID,
   getAllModels,
@@ -47,7 +59,8 @@ type SidebarTab =
   | "voice"
   | "environment"
   | "settings"
-  | "editor";
+  | "editor"
+  | "developer";
 
 type ChatSubTab =
   | "chat"
@@ -115,6 +128,9 @@ export function DashboardApp() {
   const [expressions, setExpressions] = useState<string[]>([]);
   const [motions, setMotions] = useState<Live2DMotionEntry[]>([]);
   const [parametersCount, setParametersCount] = useState<number>(0);
+  const [parameters, setParameters] = useState<Live2DParameterInfo[]>([]);
+  const [parameterOverrides, setParameterOverrides] = useState<Record<string, number>>({});
+  const [paramSearch, setParamSearch] = useState<string>("");
   const [modelLoadState, setModelLoadState] = useState<Live2DLoadState>("idle");
   const [activeExpression, setActiveExpression] = useState<string | null>(
     () => initialPersisted.activeExpression,
@@ -145,6 +161,10 @@ export function DashboardApp() {
   const [liveFps, setLiveFps] = useState<number | null>(null);
   const [mockStartup, setMockStartup] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [devLogs, setDevLogs] = useState<DevLogEntry[]>([]);
+  const [devCategoryFilter, setDevCategoryFilter] = useState<"all" | DevLogCategory>("all");
+  const [devLevelFilter, setDevLevelFilter] = useState<"all" | DevLogLevel>("all");
+  const [devSearch, setDevSearch] = useState<string>("");
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -215,6 +235,7 @@ export function DashboardApp() {
         }).catch(() => {});
       }
 
+      pushDevLog("model", "info", `Ganti model ke "${target.name}"`, target.id);
       showToast(`Model diganti ke "${target.name}"`);
     },
     [customModels, inTauri, showToast],
@@ -254,6 +275,7 @@ export function DashboardApp() {
         switchModel(profile.id, nextCustom);
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
+        pushDevLog("model", "error", `Gagal upload model (${mode})`, msg);
         showToast(`Gagal upload model: ${msg}`);
       } finally {
         setIsImportingModel(false);
@@ -360,10 +382,13 @@ export function DashboardApp() {
     try {
       const savedPath = await exportDatabaseBackup();
       if (savedPath) {
+        pushDevLog("db", "info", "Backup SQLite berhasil diekspor", savedPath);
         showToast(`Backup berhasil disimpan ke ${savedPath}`);
       }
     } catch (err: unknown) {
-      showToast(`Gagal export backup: ${err instanceof Error ? err.message : String(err)}`);
+      const msg = err instanceof Error ? err.message : String(err);
+      pushDevLog("db", "error", "Gagal ekspor backup SQLite", msg);
+      showToast(`Gagal export backup: ${msg}`);
     } finally {
       setIsBusyBackup(false);
     }
@@ -386,6 +411,7 @@ export function DashboardApp() {
       setActiveExpression(restored.activeExpression);
       setLanguage(restored.language);
       setDbMeta({ dbPath: snap.dbPath, dbSizeBytes: snap.dbSizeBytes });
+      pushDevLog("db", "info", "Backup SQLite berhasil diimpor", snap.dbPath);
       const rows = normalizeChatMessages(snap.chatMessages);
       setChatMessages(
         rows.length > 0
@@ -433,6 +459,7 @@ export function DashboardApp() {
       customModels?: CharacterModelProfile[];
       expressions?: string[];
       motions?: Live2DMotionEntry[];
+      parameters?: Live2DParameterInfo[];
       parametersCount?: number;
       loadState?: Live2DLoadState;
       activeExpression?: string | null;
@@ -449,6 +476,10 @@ export function DashboardApp() {
       }
       if (Array.isArray(e.payload?.motions)) {
         setMotions(e.payload.motions);
+      }
+      if (Array.isArray(e.payload?.parameters)) {
+        setParameters(e.payload.parameters);
+        setParameterOverrides({});
       }
       if (typeof e.payload?.parametersCount === "number") {
         setParametersCount(e.payload.parametersCount);
@@ -506,12 +537,19 @@ export function DashboardApp() {
       setActiveExpression(restored.activeExpression);
       setLanguage(restored.language);
       setDbMeta({ dbPath: snap.dbPath, dbSizeBytes: snap.dbSizeBytes });
+      pushDevLog("db", "info", "Backup SQLite berhasil diimpor", snap.dbPath);
       const rows = normalizeChatMessages(snap.chatMessages);
       setChatMessages(
         rows.length > 0
           ? rows.map((r) => ({ id: r.id, sender: r.sender, text: r.text }))
           : INITIAL_MOCK_CHAT,
       );
+    }).then((fn) => unlisteners.push(fn));
+
+    listen<DevLogEntry>(PET_EVENTS.DEV_LOG, (e) => {
+      if (e.payload?.id) {
+        appendDevLogEntry(e.payload);
+      }
     }).then((fn) => unlisteners.push(fn));
 
     void emit(PET_EVENTS.REQUEST_STATE).catch(() => {});
@@ -525,6 +563,12 @@ export function DashboardApp() {
     savePersistedState({ language });
   }, [language]);
 
+  useEffect(() => {
+    const unsubscribe = subscribeDevLogs(setDevLogs);
+    pushDevLog("system", "info", "Control Center siap", `inTauri=${inTauri}`);
+    return unsubscribe;
+  }, [inTauri]);
+
   const navItems: Array<{ id: SidebarTab; label: string; badge?: string }> = [
     { id: "library", label: "Character Library" },
     { id: "animation", label: "Animasi" },
@@ -532,7 +576,8 @@ export function DashboardApp() {
     { id: "voice", label: "Voice & Lip Sync", badge: "Mock" },
     { id: "environment", label: "Environment", badge: "Mock" },
     { id: "settings", label: "Settings" },
-    { id: "editor", label: "Live2D Editor", badge: "Mock" },
+    { id: "editor", label: "Live2D Editor" },
+    { id: "developer", label: "Developer" },
   ];
 
   return (
@@ -1302,7 +1347,10 @@ export function DashboardApp() {
                     <span>TTS Engine</span>
                     <select
                       value={mockTtsEngine}
-                      onChange={(e) => setMockTtsEngine(e.target.value)}
+                      onChange={(e) => {
+                        setMockTtsEngine(e.target.value);
+                        pushDevLog("tts", "info", `Engine TTS diubah ke ${e.target.value}`);
+                      }}
                     >
                       <option>VOICEVOX (Mock)</option>
                       <option>AivisSpeech (Mock)</option>
@@ -1622,8 +1670,332 @@ export function DashboardApp() {
                   </div>
                 </div>
               </div>
+
+              <div className="dash-card">
+                <div className="dash-card-head-row" style={{ marginBottom: 10 }}>
+                  <div>
+                    <h3 style={{ margin: 0 }}>Live2D Parameter Tester</h3>
+                    <p className="dash-muted" style={{ margin: "4px 0 0" }}>
+                      Uji parameter Cubism asli model aktif secara langsung. Nilai override
+                      dipertahankan di atas tracking/idle hingga di-reset.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="dash-btn-secondary"
+                    disabled={Object.keys(parameterOverrides).length === 0}
+                    onClick={() => {
+                      setParameterOverrides({});
+                      if (inTauri) {
+                        void emit(PET_EVENTS.RESET_PARAMETERS, {}).catch(() => {});
+                      }
+                      showToast("Semua parameter dikembalikan ke kontrol otomatis");
+                    }}
+                  >
+                    Reset Semua ({Object.keys(parameterOverrides).length})
+                  </button>
+                </div>
+
+                <div className="dash-field" style={{ marginBottom: 12 }}>
+                  <input
+                    type="text"
+                    value={paramSearch}
+                    onChange={(e) => setParamSearch(e.target.value)}
+                    placeholder="Cari parameter Cubism (misal: ParamAngle, Eye, Mouth, Cheek)..."
+                  />
+                </div>
+
+                {parameters.length === 0 ? (
+                  <p className="dash-muted">
+                    Belum ada parameter Cubism yang tersinkron dari jendela pet. Pastikan model
+                    sudah selesai dimuat.
+                  </p>
+                ) : (
+                  <div
+                    style={{
+                      maxHeight: 340,
+                      overflowY: "auto",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 10,
+                      paddingRight: 4,
+                    }}
+                  >
+                    {parameters
+                      .filter((p) =>
+                        p.id.toLowerCase().includes(paramSearch.trim().toLowerCase()),
+                      )
+                      .map((param) => {
+                        const isOverridden = param.id in parameterOverrides;
+                        const currentValue = isOverridden
+                          ? parameterOverrides[param.id]
+                          : param.value;
+                        const step = Math.max((param.max - param.min) / 100, 0.01);
+
+                        return (
+                          <div
+                            key={param.id}
+                            style={{
+                              padding: "8px 10px",
+                              borderRadius: 10,
+                              border: `1px solid ${
+                                isOverridden
+                                  ? "rgba(236, 72, 153, 0.45)"
+                                  : "rgba(255, 255, 255, 0.08)"
+                              }`,
+                              background: isOverridden
+                                ? "rgba(236, 72, 153, 0.08)"
+                                : "rgba(255, 255, 255, 0.02)",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: 8,
+                                marginBottom: 4,
+                                fontSize: 12.5,
+                              }}
+                            >
+                              <code>{param.id}</code>
+                              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                <span className="dash-muted">
+                                  {currentValue.toFixed(2)} ({param.min}..{param.max})
+                                </span>
+                                {isOverridden && (
+                                  <button
+                                    type="button"
+                                    className="dash-btn-secondary"
+                                    style={{ padding: "2px 8px", fontSize: 11 }}
+                                    onClick={() => {
+                                      setParameterOverrides((prev) => {
+                                        const next = { ...prev };
+                                        delete next[param.id];
+                                        return next;
+                                      });
+                                      if (inTauri) {
+                                        void emit(PET_EVENTS.RESET_PARAMETERS, {
+                                          id: param.id,
+                                        }).catch(() => {});
+                                      }
+                                    }}
+                                  >
+                                    Reset
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            <input
+                              type="range"
+                              min={param.min}
+                              max={param.max}
+                              step={step}
+                              value={currentValue}
+                              style={{ width: "100%" }}
+                              onChange={(e) => {
+                                const nextVal = Number(e.target.value);
+                                setParameterOverrides((prev) => ({
+                                  ...prev,
+                                  [param.id]: nextVal,
+                                }));
+                                if (inTauri) {
+                                  void emit(PET_EVENTS.SET_PARAMETER, {
+                                    id: param.id,
+                                    value: nextVal,
+                                  }).catch(() => {});
+                                }
+                              }}
+                            />
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
             </section>
           )}
+
+          {/* TAB 8: DEVELOPER TERMINAL LOG */}
+          {activeTab === "developer" && (() => {
+            const filteredLogs = devLogs.filter((entry) => {
+              if (devCategoryFilter !== "all" && entry.category !== devCategoryFilter) {
+                return false;
+              }
+              if (devLevelFilter !== "all" && entry.level !== devLevelFilter) {
+                return false;
+              }
+              const q = devSearch.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                entry.message.toLowerCase().includes(q) ||
+                (entry.detail?.toLowerCase().includes(q) ?? false) ||
+                entry.category.toLowerCase().includes(q)
+              );
+            });
+
+            const levelColor = (level: DevLogLevel): string => {
+              if (level === "error") return "#f87171";
+              if (level === "warn") return "#fbbf24";
+              return "#34d399";
+            };
+
+            return (
+              <section className="dash-section">
+                <div className="dash-section-head">
+                  <h1>Developer Terminal Log</h1>
+                  <span className="dash-badge-live">
+                    {filteredLogs.length} / {devLogs.length} log
+                  </span>
+                </div>
+
+                <div className="dash-card">
+                  <div className="dash-card-head-row" style={{ marginBottom: 12 }}>
+                    <div>
+                      <h3 style={{ margin: 0 }}>Aktivitas &amp; Diagnostik Sistem</h3>
+                      <p className="dash-muted" style={{ margin: "4px 0 0" }}>
+                        Mencatat aktivitas Model Live2D, Tes Koneksi API Key, TTS, SQLite, dan
+                        sistem secara real-time untuk keperluan debugging.
+                      </p>
+                    </div>
+                    <div className="dash-row-actions">
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        disabled={filteredLogs.length === 0}
+                        onClick={async () => {
+                          const text = filteredLogs
+                            .map(
+                              (l) =>
+                                `[${l.timestamp}] [${l.level.toUpperCase()}] [${l.category}] [${l.source}] ${l.message}${l.detail ? ` — ${l.detail}` : ""}`,
+                            )
+                            .join("\n");
+                          try {
+                            await navigator.clipboard.writeText(text);
+                            showToast("Log terminal disalin ke clipboard");
+                          } catch {
+                            showToast("Gagal menyalin ke clipboard");
+                          }
+                        }}
+                      >
+                        Salin Log
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-danger"
+                        disabled={devLogs.length === 0}
+                        onClick={() => {
+                          clearDevLogs();
+                          showToast("Terminal log dibersihkan");
+                        }}
+                      >
+                        Bersihkan
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 8,
+                      alignItems: "center",
+                      marginBottom: 12,
+                    }}
+                  >
+                    <select
+                      className="dash-compact-select"
+                      value={devCategoryFilter}
+                      onChange={(e) =>
+                        setDevCategoryFilter(e.target.value as "all" | DevLogCategory)
+                      }
+                      aria-label="Filter Kategori"
+                    >
+                      <option value="all">Semua Kategori</option>
+                      <option value="model">Model</option>
+                      <option value="api">API Key / LLM</option>
+                      <option value="tts">TTS / Voice</option>
+                      <option value="db">Database / SQLite</option>
+                      <option value="system">System</option>
+                    </select>
+
+                    <select
+                      className="dash-compact-select"
+                      value={devLevelFilter}
+                      onChange={(e) => setDevLevelFilter(e.target.value as "all" | DevLogLevel)}
+                      aria-label="Filter Level"
+                    >
+                      <option value="all">Semua Level</option>
+                      <option value="info">Info</option>
+                      <option value="warn">Warn</option>
+                      <option value="error">Error</option>
+                    </select>
+
+                    <input
+                      type="text"
+                      value={devSearch}
+                      onChange={(e) => setDevSearch(e.target.value)}
+                      placeholder="Cari pesan atau error..."
+                      style={{
+                        flex: 1,
+                        minWidth: 180,
+                        padding: "6px 10px",
+                        borderRadius: 8,
+                        border: "1px solid rgba(255,255,255,0.12)",
+                        background: "rgba(0,0,0,0.22)",
+                        color: "inherit",
+                        fontSize: 12.5,
+                      }}
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      background: "#0b0f17",
+                      border: "1px solid rgba(255, 255, 255, 0.1)",
+                      borderRadius: 10,
+                      padding: "12px",
+                      fontFamily:
+                        "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+                      fontSize: 12,
+                      lineHeight: 1.55,
+                      height: 360,
+                      overflowY: "auto",
+                      color: "#e2e8f0",
+                    }}
+                  >
+                    {filteredLogs.length === 0 ? (
+                      <div style={{ color: "#64748b" }}>
+                        $ belum ada log untuk filter saat ini...
+                      </div>
+                    ) : (
+                      filteredLogs.map((entry) => (
+                        <div
+                          key={entry.id}
+                          style={{
+                            padding: "2px 0",
+                            borderBottom: "1px dashed rgba(255,255,255,0.05)",
+                            wordBreak: "break-word",
+                          }}
+                        >
+                          <span style={{ color: "#64748b" }}>[{entry.timestamp}]</span>{" "}
+                          <span style={{ color: levelColor(entry.level), fontWeight: 600 }}>
+                            [{entry.level.toUpperCase()}]
+                          </span>{" "}
+                          <span style={{ color: "#60a5fa" }}>[{entry.category}]</span>{" "}
+                          <span style={{ color: "#a78bfa" }}>[{entry.source}]</span>{" "}
+                          <span>{entry.message}</span>
+                          {entry.detail && (
+                            <span style={{ color: "#94a3b8" }}> — {entry.detail}</span>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
         </main>
       </div>
     </div>

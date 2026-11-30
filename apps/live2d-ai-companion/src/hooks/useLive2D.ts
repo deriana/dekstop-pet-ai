@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Live2DEngine, type Live2DMotionEntry } from "../services/live2d";
+import {
+  Live2DEngine,
+  type Live2DMotionEntry,
+  type Live2DParameterInfo,
+} from "../services/live2d";
 import type {
   CharacterTapEvent,
   CompanionMood,
@@ -7,6 +11,7 @@ import type {
   Live2DLoadState,
 } from "../types/character";
 import { MODEL_URL } from "../utils/constants";
+import { pushDevLog } from "../utils/devLog";
 
 export interface UseLive2DOptions {
   scale: number;
@@ -35,7 +40,7 @@ export function useLive2D({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [availableExpressions, setAvailableExpressions] = useState<string[]>([]);
   const [availableMotions, setAvailableMotions] = useState<Live2DMotionEntry[]>([]);
-  const [availableParameters, setAvailableParameters] = useState<string[]>([]);
+  const [availableParameters, setAvailableParameters] = useState<Live2DParameterInfo[]>([]);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   // Initialize PIXI & Live2D engine once per modelUrl / explicit reload
@@ -49,6 +54,7 @@ export function useLive2D({
     setAvailableExpressions([]);
     setAvailableMotions([]);
     setAvailableParameters([]);
+    pushDevLog("model", "info", "Memuat model Live2D", modelUrl);
 
     const engine = new Live2DEngine(container, {
       onReady: (expressions, parameters, motions) => {
@@ -56,11 +62,18 @@ export function useLive2D({
         setAvailableParameters(parameters);
         setAvailableMotions(motions);
         setLoadState("ready");
+        pushDevLog(
+          "model",
+          "info",
+          "Model Live2D siap",
+          `${expressions.length} ekspresi, ${motions.length} motion, ${parameters.length} parameter`,
+        );
       },
       onError: (code, message) => {
         setErrorCode(code);
         setErrorMessage(message);
         setLoadState("error");
+        pushDevLog("model", "error", `Gagal memuat model (${code})`, message);
       },
     });
 
@@ -162,6 +175,14 @@ export function useLive2D({
     engineRef.current?.triggerMotion(group, index);
   }, []);
 
+  const setParameter = useCallback((id: string, value: number) => {
+    engineRef.current?.setManualParameter(id, value);
+  }, []);
+
+  const resetParameters = useCallback((id?: string) => {
+    engineRef.current?.resetManualParameters(id);
+  }, []);
+
   const setPointerNormalized = useCallback((nx: number, ny: number) => {
     engineRef.current?.setNormalizedPointer(nx, ny);
   }, []);
@@ -186,6 +207,8 @@ export function useLive2D({
     triggerExpression,
     resetExpression,
     triggerMotion,
+    setParameter,
+    resetParameters,
     setPointerNormalized,
     isPointInsideCharacter,
     getCurrentFps,
