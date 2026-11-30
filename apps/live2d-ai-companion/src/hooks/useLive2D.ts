@@ -191,6 +191,10 @@ export function useLive2D({
     return engineRef.current?.getCurrentFps() ?? 0;
   }, []);
 
+  const getKeyRigTelemetry = useCallback((): Record<string, number> => {
+    return engineRef.current?.getKeyRigTelemetry() ?? {};
+  }, []);
+
   const reloadModel = useCallback(() => {
     setReloadNonce((n) => n + 1);
   }, []);
@@ -212,6 +216,7 @@ export function useLive2D({
     setPointerNormalized,
     isPointInsideCharacter,
     getCurrentFps,
+    getKeyRigTelemetry,
     reloadModel,
   };
 }

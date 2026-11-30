@@ -131,6 +131,27 @@ export class Live2DParameterManager {
     this.coreModel.addParameterValueById(id, delta, weight);
   }
 
+  getValue(id: Live2DParameterId): number | undefined {
+    const core = this.coreModel;
+    if (!core || !this.has(id)) return undefined;
+    const vals = core.parameters?.values ?? core._parameterValues;
+    if (typeof core.getParameterIndex === "function") {
+      const idx = core.getParameterIndex(id);
+      if (idx >= 0) {
+        if (vals && idx < vals.length) return vals[idx];
+        if (typeof core.getParameterValueByIndex === "function") {
+          return core.getParameterValueByIndex(idx);
+        }
+      }
+    }
+    const ids = core.parameters?.ids ?? core._parameterIds;
+    if (ids && vals) {
+      const idx = ids.indexOf(id);
+      if (idx >= 0 && idx < vals.length) return vals[idx];
+    }
+    return undefined;
+  }
+
   getAvailableParameters(): string[] {
     return Array.from(this.supported);
   }
@@ -642,6 +663,36 @@ export class Live2DEngine {
     } else {
       this.manualParameterOverrides.clear();
     }
+  }
+
+  getKeyRigTelemetry(): Record<string, number> {
+    if (!this.paramManager) return {};
+    const keys: Live2DParameterId[] = [
+      "ParamAngleX",
+      "ParamAngleY",
+      "ParamAngleZ",
+      "ParamBodyAngleX",
+      "ParamEyeBallX",
+      "ParamEyeBallY",
+      "ParamEyeLOpen",
+      "ParamEyeROpen",
+      "ParamMouthOpenY",
+      "ParamMouthForm",
+      "ParamBreath",
+    ];
+    const out: Record<string, number> = {};
+    for (const key of keys) {
+      const override = this.manualParameterOverrides.get(key);
+      if (typeof override === "number") {
+        out[key] = override;
+        continue;
+      }
+      const val = this.paramManager.getValue(key);
+      if (typeof val === "number" && Number.isFinite(val)) {
+        out[key] = val;
+      }
+    }
+    return out;
   }
 
   destroy(): void {

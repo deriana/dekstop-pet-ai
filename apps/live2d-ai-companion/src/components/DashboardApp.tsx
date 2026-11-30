@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
+import { Live2DBlueprint } from "./Live2DBlueprint";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import {
   getProviderPreset,
@@ -129,6 +130,7 @@ export function DashboardApp() {
   const [motions, setMotions] = useState<Live2DMotionEntry[]>([]);
   const [parametersCount, setParametersCount] = useState<number>(0);
   const [parameters, setParameters] = useState<Live2DParameterInfo[]>([]);
+  const [liveRigParams, setLiveRigParams] = useState<Record<string, number>>({});
   const [parameterOverrides, setParameterOverrides] = useState<Record<string, number>>({});
   const [paramSearch, setParamSearch] = useState<string>("");
   const [modelLoadState, setModelLoadState] = useState<Live2DLoadState>("idle");
@@ -549,6 +551,12 @@ export function DashboardApp() {
     listen<DevLogEntry>(PET_EVENTS.DEV_LOG, (e) => {
       if (e.payload?.id) {
         appendDevLogEntry(e.payload);
+      }
+    }).then((fn) => unlisteners.push(fn));
+
+    listen<{ params?: Record<string, number> }>(PET_EVENTS.LIVE_PARAMS, (e) => {
+      if (e.payload?.params) {
+        setLiveRigParams(e.payload.params);
       }
     }).then((fn) => unlisteners.push(fn));
 
@@ -1670,6 +1678,14 @@ export function DashboardApp() {
                   </div>
                 </div>
               </div>
+
+              <Live2DBlueprint
+                modelName={activeModel.name}
+                liveParams={liveRigParams}
+                overrides={parameterOverrides}
+                activeExpression={activeExpression}
+                overrideCount={Object.keys(parameterOverrides).length}
+              />
 
               <div className="dash-card">
                 <div className="dash-card-head-row" style={{ marginBottom: 10 }}>
