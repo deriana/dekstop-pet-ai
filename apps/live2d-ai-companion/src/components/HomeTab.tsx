@@ -35,25 +35,20 @@ export function HomeTab({
           borderColor: "rgba(91, 124, 250, 0.32)",
         }}
       >
-        <div
-          aria-hidden="true"
+        <img
+          src="/icons/ruriru-icon.png"
+          alt="Ruriru Companion"
+          width={60}
+          height={60}
           style={{
-            width: 56,
-            height: 56,
+            width: 60,
+            height: 60,
             borderRadius: 14,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: 26,
-            fontWeight: 700,
-            color: "#ffffff",
-            background: "linear-gradient(135deg, #5b7cfa, #ec4899)",
+            objectFit: "cover",
             boxShadow: "0 8px 20px rgba(91, 124, 250, 0.35)",
             flexShrink: 0,
           }}
-        >
-          ✦
-        </div>
+        />
         <div style={{ flex: 1, minWidth: 220 }}>
           <h3 style={{ margin: "0 0 4px", fontSize: 16 }}>{t.home.welcomeTitle}</h3>
           <p className="dash-muted" style={{ margin: 0, lineHeight: 1.5 }}>
