@@ -28,6 +28,12 @@ export interface ReactionSettings {
   customReminders: CustomReminderItem[];
 }
 
+export interface CustomPersonaItem {
+  id: string;
+  name: string;
+  prompt: string;
+}
+
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
@@ -36,6 +42,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   aiProvider: string;
   apiKey: string;
   personaPreset: string;
+  customPersonas: CustomPersonaItem[];
   snapToTaskbar: boolean;
   petPosition: { x: number; y: number } | null;
   theme: "dark" | "light";
@@ -112,6 +119,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   aiProvider: "Ollama (Lokal)",
   apiKey: "",
   personaPreset: "Playful",
+  customPersonas: [],
   snapToTaskbar: false,
   petPosition: null,
   theme: "dark",
@@ -167,6 +175,21 @@ export function sanitizeCustomModels(raw: unknown): CharacterModelProfile[] {
     }
   }
   return valid;
+}
+
+function sanitizeCustomPersonas(raw: unknown): CustomPersonaItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: CustomPersonaItem[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : "";
+    const name = typeof item.name === "string" && item.name.trim() ? item.name.trim() : "";
+    const prompt =
+      typeof item.prompt === "string" && item.prompt.trim() ? item.prompt.trim() : "";
+    if (!id || !name || !prompt) continue;
+    items.push({ id, name, prompt });
+  }
+  return items;
 }
 
 function sanitizeCustomReminders(raw: unknown): CustomReminderItem[] {
@@ -292,6 +315,7 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.personaPreset === "string" && raw.personaPreset.trim()
         ? raw.personaPreset
         : INITIAL_PET_SETTINGS.personaPreset,
+    customPersonas: sanitizeCustomPersonas(raw.customPersonas),
     snapToTaskbar:
       typeof raw.snapToTaskbar === "boolean"
         ? raw.snapToTaskbar

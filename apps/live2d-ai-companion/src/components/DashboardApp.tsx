@@ -50,6 +50,7 @@ import {
   PERSONA_PROMPTS,
   sanitizePersistedState,
   savePersistedState,
+  type CustomPersonaItem,
   type CustomReminderItem,
   type DatabaseMeta,
   type DatabaseSnapshot,
@@ -174,6 +175,7 @@ export function DashboardApp() {
   const [newReminderLabel, setNewReminderLabel] = useState<string>("");
   const [newReminderMsg, setNewReminderMsg] = useState<string>("");
   const [newReminderMinutes, setNewReminderMinutes] = useState<number>(30);
+  const [newPersonaName, setNewPersonaName] = useState<string>("");
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -1319,33 +1321,133 @@ export function DashboardApp() {
               )}
 
               {chatSubTab === "persona" && (
-                <div className="dash-card">
-                  <h3>Persona &amp; Kepribadian (Tersimpan di SQLite)</h3>
-                  <div className="dash-chip-grid" style={{ marginBottom: 12 }}>
-                    {Object.keys(PERSONA_PROMPTS).map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        className={`dash-chip-btn ${settings.personaPreset === p ? "is-active" : ""}`}
-                        onClick={() =>
-                          patchPetSettings({
-                            personaPreset: p,
-                            systemPrompt: PERSONA_PROMPTS[p],
-                          })
-                        }
-                      >
-                        {p}
-                      </button>
-                    ))}
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div className="dash-card">
+                    <h3>Persona &amp; Kepribadian (Tersimpan di SQLite)</h3>
+                    <div className="dash-chip-grid" style={{ marginBottom: 12 }}>
+                      {Object.keys(PERSONA_PROMPTS).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          className={`dash-chip-btn ${settings.personaPreset === p ? "is-active" : ""}`}
+                          onClick={() =>
+                            patchPetSettings({
+                              personaPreset: p,
+                              systemPrompt: PERSONA_PROMPTS[p],
+                            })
+                          }
+                        >
+                          {p}
+                        </button>
+                      ))}
+                      {settings.customPersonas.map((cp) => (
+                        <button
+                          key={cp.id}
+                          type="button"
+                          className={`dash-chip-btn ${
+                            settings.personaPreset === cp.name ? "is-active" : ""
+                          }`}
+                          onClick={() =>
+                            patchPetSettings({
+                              personaPreset: cp.name,
+                              systemPrompt: cp.prompt,
+                            })
+                          }
+                        >
+                          ★ {cp.name}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="dash-field">
+                      <span>System Prompt</span>
+                      <textarea
+                        rows={4}
+                        value={settings.systemPrompt}
+                        onChange={(e) => patchPetSettings({ systemPrompt: e.target.value })}
+                      />
+                    </label>
                   </div>
-                  <label className="dash-field">
-                    <span>System Prompt</span>
-                    <textarea
-                      rows={4}
-                      value={settings.systemPrompt}
-                      onChange={(e) => patchPetSettings({ systemPrompt: e.target.value })}
-                    />
-                  </label>
+
+                  <div className="dash-card">
+                    <h3>Tambah / Kelola Persona Custom</h3>
+                    <p className="dash-muted" style={{ marginBottom: 10 }}>
+                      Simpan System Prompt di atas sebagai preset persona baru agar bisa
+                      diganti-ganti kapan saja.
+                    </p>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                      <input
+                        type="text"
+                        value={newPersonaName}
+                        onChange={(e) => setNewPersonaName(e.target.value)}
+                        placeholder="Nama persona baru (misal: Kuudere, Coding Mentor)..."
+                        style={{ flex: 1, minWidth: 200 }}
+                      />
+                      <button
+                        type="button"
+                        className="dash-btn-primary"
+                        disabled={!newPersonaName.trim() || !settings.systemPrompt.trim()}
+                        onClick={() => {
+                          const name = newPersonaName.trim();
+                          const item: CustomPersonaItem = {
+                            id: `persona-${Date.now()}`,
+                            name,
+                            prompt: settings.systemPrompt.trim(),
+                          };
+                          patchPetSettings({
+                            personaPreset: name,
+                            customPersonas: [...settings.customPersonas, item],
+                          });
+                          setNewPersonaName("");
+                          showToast(`Persona "${name}" disimpan ke SQLite`);
+                        }}
+                      >
+                        + Simpan Persona
+                      </button>
+                    </div>
+
+                    {settings.customPersonas.length > 0 && (
+                      <div className="dash-toggle-list">
+                        {settings.customPersonas.map((cp) => (
+                          <div key={cp.id} className="dash-switch-row" style={{ gap: 8 }}>
+                            <div style={{ flex: 1, minWidth: 180 }}>
+                              <strong>★ {cp.name}</strong>
+                              <small>{cp.prompt.slice(0, 90)}{cp.prompt.length > 90 ? "..." : ""}</small>
+                            </div>
+                            <div className="dash-row-actions">
+                              <button
+                                type="button"
+                                className="dash-btn-secondary"
+                                style={{ padding: "4px 10px", fontSize: 12 }}
+                                onClick={() =>
+                                  patchPetSettings({
+                                    personaPreset: cp.name,
+                                    systemPrompt: cp.prompt,
+                                  })
+                                }
+                              >
+                                Pakai
+                              </button>
+                              <button
+                                type="button"
+                                className="dash-btn-danger"
+                                style={{ padding: "4px 10px", fontSize: 12 }}
+                                onClick={() => {
+                                  patchPetSettings({
+                                    customPersonas: settings.customPersonas.filter(
+                                      (x) => x.id !== cp.id,
+                                    ),
+                                  });
+                                  showToast(`Persona "${cp.name}" dihapus`);
+                                }}
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
