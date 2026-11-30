@@ -614,6 +614,23 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   margin-bottom: 6px;
 }
 
+.dash-card-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dash-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .dash-muted {
   margin: 0 0 12px;
   font-size: 12.5px;
