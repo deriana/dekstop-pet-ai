@@ -229,6 +229,7 @@ export function App() {
     } else {
       setMood("blush");
     }
+    pushDevLog("system", "info", "Reaksi pegang tahan");
   }, [settings.reactions.petHoldReactionEnabled, settings.showSpeechBubble, speakMock]);
 
   const handleCharacterPet = useCallback(() => {
@@ -238,6 +239,7 @@ export function App() {
     } else {
       setMood("happy");
     }
+    pushDevLog("system", "info", "Reaksi elus kepala");
   }, [settings.reactions.petHoldReactionEnabled, settings.showSpeechBubble, speakMock]);
 
   const windowInteraction = useWindowInteraction({

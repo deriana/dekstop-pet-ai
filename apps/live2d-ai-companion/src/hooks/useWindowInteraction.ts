@@ -250,7 +250,7 @@ export function useWindowInteraction({
           holdTriggeredRef.current = true;
           onCharacterHold?.(localX, localY);
         }
-      }, 550);
+      }, 450);
     },
     [clearHoldTimer, clickThrough, isPointInsideCharacter, onCharacterHold],
   );
@@ -261,50 +261,57 @@ export function useWindowInteraction({
       if (start && !draggingRef.current) {
         const dx = e.clientX - start.x;
         const dy = e.clientY - start.y;
-        if (Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
+        if (Math.hypot(dx, dy) >= Math.max(DRAG_THRESHOLD_PX, 8)) {
           clearHoldTimer();
           draggingRef.current = true;
           pointerDownPosRef.current = null;
-          const direction: DragDirection =
-            Math.abs(dy) >= Math.abs(dx)
-              ? dy < 0
-                ? "up"
-                : "down"
-              : dx < 0
-                ? "left"
-                : "right";
-          onCharacterDragStart?.(direction);
+          const startWinX = window.screenX;
+          const startWinY = window.screenY;
           void startWindowDrag();
+          // Measure actual OS window displacement after drag starts so direction is accurate
+          window.setTimeout(() => {
+            const winDx = window.screenX - startWinX;
+            const winDy = window.screenY - startWinY;
+            const useWin = Math.hypot(winDx, winDy) >= 12;
+            const effDx = useWin ? winDx : dx;
+            const effDy = useWin ? winDy : dy;
+            const direction: DragDirection =
+              Math.abs(effDy) >= Math.abs(effDx)
+                ? effDy < 0
+                  ? "up"
+                  : "down"
+                : effDx < 0
+                  ? "left"
+                  : "right";
+            onCharacterDragStart?.(direction);
+          }, 180);
         }
         return;
       }
 
-      // Detect head-petting (back-and-forth horizontal stroke in top 42% of character)
+      // Detect head-petting (back-and-forth horizontal stroke in top 50% of character)
       if (!clickThrough && onCharacterPet && !draggingRef.current) {
         const rect = e.currentTarget.getBoundingClientRect();
         const localX = e.clientX - rect.left;
         const localY = e.clientY - rect.top;
-        const inHeadBand =
-          localY >= 0 &&
-          localY <= rect.height * 0.42 &&
-          (!isPointInsideCharacter || isPointInsideCharacter(localX, localY));
+        const inHeadBand = localY >= 0 && localY <= rect.height * 0.5;
 
         if (inHeadBand) {
           const now = Date.now();
           const g = petGestureRef.current;
           if (now >= g.cooldownUntil) {
             const dx = localX - g.lastX;
-            if (Math.abs(dx) >= 6) {
+            if (Math.abs(dx) >= 4) {
               const dir: -1 | 1 = dx > 0 ? 1 : -1;
-              if (now - g.lastSwitchAt > 1400) {
+              if (now - g.lastSwitchAt > 1600) {
                 g.reversals = 0;
               }
               if (g.lastDir !== 0 && dir !== g.lastDir) {
                 g.reversals += 1;
                 g.lastSwitchAt = now;
-                if (g.reversals >= 3) {
+                if (g.reversals >= 2) {
                   g.reversals = 0;
-                  g.cooldownUntil = now + 6000;
+                  g.cooldownUntil = now + 5000;
                   onCharacterPet();
                 }
               } else if (g.lastDir === 0) {
