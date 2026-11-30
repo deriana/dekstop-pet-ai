@@ -272,7 +272,18 @@ let pendingDbSaveTimer: number | null = null;
 function mirrorToLocalCache(state: PersistedAppState): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    // Never store raw API keys in WebView localStorage when running under Tauri;
+    // SQLite stores them encrypted with AES-256-GCM.
+    const sanitizedForCache: PersistedAppState = isTauriEnv()
+      ? {
+          ...state,
+          settings: {
+            ...state.settings,
+            apiKey: "",
+          },
+        }
+      : state;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitizedForCache));
   } catch {
     // Ignore
   }

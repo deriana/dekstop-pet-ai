@@ -21,6 +21,11 @@ percent-encoding = "2"
 rfd = "0.15"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
+aes-gcm = "0.10"
+sha2 = "0.10"
+base64 = "0.22"
+rand = "0.8"
+dotenvy = "0.15"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19"

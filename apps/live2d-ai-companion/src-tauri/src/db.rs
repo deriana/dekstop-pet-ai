@@ -9,9 +9,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::crypto;
+
 pub struct DatabaseState {
     pub db_path: PathBuf,
     pub conn: Mutex<Connection>,
+    pub cipher_key: [u8; 32],
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -132,14 +135,43 @@ pub fn init_database(app: &AppHandle) -> Result<DatabaseState, String> {
     let conn = Connection::open(&db_path)
         .map_err(|e| format!("Gagal membuka database SQLite ({}): {e}", db_path.display()))?;
     init_schema(&conn)?;
+    let cipher_key = crypto::derive_cipher_key(&app_dir);
 
     Ok(DatabaseState {
         db_path,
         conn: Mutex::new(conn),
+        cipher_key,
     })
 }
 
-fn read_snapshot_locked(conn: &Connection, db_path: &Path) -> Result<DatabaseSnapshot, String> {
+fn transform_api_key_in_state(
+    state: &mut Value,
+    cipher_key: &[u8; 32],
+    encrypt: bool,
+) -> Result<(), String> {
+    let Some(settings) = state.get_mut("settings").and_then(|s| s.as_object_mut()) else {
+        return Ok(());
+    };
+    let Some(api_key_val) = settings.get_mut("apiKey") else {
+        return Ok(());
+    };
+    let Some(raw) = api_key_val.as_str() else {
+        return Ok(());
+    };
+    let next = if encrypt {
+        crypto::encrypt_secret(cipher_key, raw)?
+    } else {
+        crypto::decrypt_secret(cipher_key, raw)
+    };
+    *api_key_val = Value::String(next);
+    Ok(())
+}
+
+fn read_snapshot_locked(
+    conn: &Connection,
+    db_path: &Path,
+    decrypt_key: Option<&[u8; 32]>,
+) -> Result<DatabaseSnapshot, String> {
     let state_raw: Option<String> = conn
         .query_row(
             "SELECT value_json FROM app_settings WHERE key = 'app_state'",
@@ -148,9 +180,12 @@ fn read_snapshot_locked(conn: &Connection, db_path: &Path) -> Result<DatabaseSna
         )
         .ok();
 
-    let state_json = state_raw
+    let mut state_json = state_raw
         .as_deref()
         .and_then(|s| serde_json::from_str::<Value>(s).ok());
+    if let (Some(ref mut val), Some(key)) = (&mut state_json, decrypt_key) {
+        let _ = transform_api_key_in_state(val, key, false);
+    }
     let has_saved_state = state_json.is_some();
 
     let mut models_stmt = conn
@@ -214,7 +249,7 @@ pub fn db_load_state(db: State<'_, DatabaseState>) -> Result<DatabaseSnapshot, S
         .conn
         .lock()
         .map_err(|_| "Database lock terganggu".to_string())?;
-    read_snapshot_locked(&conn, &db.db_path)
+    read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key))
 }
 
 #[tauri::command]
@@ -222,6 +257,9 @@ pub fn db_save_state(
     db: State<'_, DatabaseState>,
     payload: SaveStateInput,
 ) -> Result<(), String> {
+    let mut state_to_store = payload.state_json;
+    transform_api_key_in_state(&mut state_to_store, &db.cipher_key, true)?;
+
     let mut conn = db
         .conn
         .lock()
@@ -230,7 +268,7 @@ pub fn db_save_state(
         .transaction()
         .map_err(|e| format!("Gagal memulai transaksi SQLite: {e}"))?;
 
-    let serialized = serde_json::to_string(&payload.state_json)
+    let serialized = serde_json::to_string(&state_to_store)
         .map_err(|e| format!("Gagal serialisasi state JSON: {e}"))?;
     let ts = now_epoch_ms();
 
@@ -330,7 +368,7 @@ pub async fn db_backup_export(app: AppHandle) -> Result<Option<String>, String> 
             .map_err(|_| "Database lock terganggu".to_string())?;
         // Flush WAL into main ruriru.db so a direct file copy is 100% consistent
         let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
-        let snap = read_snapshot_locked(&conn, &db.db_path)?;
+        let snap = read_snapshot_locked(&conn, &db.db_path, None)?;
         (snap, db.db_path.clone())
     };
 
@@ -416,8 +454,9 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
         let ts = now_epoch_ms();
         tx.execute("DELETE FROM app_settings", [])
             .map_err(|e| format!("Gagal membersihkan app_settings: {e}"))?;
-        if let Some(state_val) = &parsed.state_json {
-            let serialized = serde_json::to_string(state_val)
+        if let Some(mut state_val) = parsed.state_json.clone() {
+            transform_api_key_in_state(&mut state_val, &db.cipher_key, true)?;
+            let serialized = serde_json::to_string(&state_val)
                 .map_err(|e| format!("Gagal serialisasi state: {e}"))?;
             tx.execute(
                 "INSERT INTO app_settings (key, value_json, updated_at)
@@ -461,7 +500,7 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
         tx.commit()
             .map_err(|e| format!("Gagal commit restore JSON: {e}"))?;
 
-        read_snapshot_locked(&conn, &db.db_path)?
+        read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key))?
     } else {
         // Validate imported SQLite file before overwriting active ruriru.db
         {
@@ -506,7 +545,7 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
         init_schema(&reopened)?;
         *conn_guard = reopened;
 
-        read_snapshot_locked(&conn_guard, &db.db_path)?
+        read_snapshot_locked(&conn_guard, &db.db_path, Some(&db.cipher_key))?
     };
 
     let _ = app.emit("db-state-restored", &snapshot);
