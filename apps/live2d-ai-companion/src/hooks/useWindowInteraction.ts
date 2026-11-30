@@ -53,6 +53,42 @@ export function useWindowInteraction({
   const lastPassthroughRef = useRef<boolean | null>(null);
   const clickThroughRef = useRef<boolean>(clickThrough);
   clickThroughRef.current = clickThrough;
+  const onCharacterPetRef = useRef(onCharacterPet);
+  onCharacterPetRef.current = onCharacterPet;
+
+  const detectHeadPet = useCallback(
+    (localX: number, localY: number, areaHeight: number) => {
+      if (clickThroughRef.current || draggingRef.current || !onCharacterPetRef.current) return;
+      if (localY < 0 || localY > areaHeight * 0.5) return;
+      if (isPointInsideCharacter && !isPointInsideCharacter(localX, localY)) return;
+
+      const now = Date.now();
+      const g = petGestureRef.current;
+      if (now < g.cooldownUntil) return;
+
+      const dx = localX - g.lastX;
+      if (Math.abs(dx) < 4) return;
+
+      const dir: -1 | 1 = dx > 0 ? 1 : -1;
+      if (now - g.lastSwitchAt > 1600) {
+        g.reversals = 0;
+      }
+      if (g.lastDir !== 0 && dir !== g.lastDir) {
+        g.reversals += 1;
+        g.lastSwitchAt = now;
+        if (g.reversals >= 2) {
+          g.reversals = 0;
+          g.cooldownUntil = now + 5000;
+          onCharacterPetRef.current();
+        }
+      } else if (g.lastDir === 0) {
+        g.lastSwitchAt = now;
+      }
+      g.lastDir = dir;
+      g.lastX = localX;
+    },
+    [isPointInsideCharacter],
+  );
 
   const setIgnoreCursor = useCallback(async (ignore: boolean) => {
     if (!isTauriRuntime()) return;
@@ -201,6 +237,10 @@ export function useWindowInteraction({
           lastPassthroughRef.current = passthrough;
           void invoke("set_hover_passthrough", { passthrough }).catch(() => {});
         }
+
+        if (inWindow) {
+          detectHeadPet(lx, ly, window.innerHeight || 485);
+        }
       },
     )
       .then((fn) => {
@@ -213,7 +253,13 @@ export function useWindowInteraction({
       unlistenTop?.();
       unlistenCursor?.();
     };
-  }, [onClickThroughSync, onAlwaysOnTopSync, onGlobalCursorMove, isPointInsideCharacter]);
+  }, [
+    detectHeadPet,
+    onClickThroughSync,
+    onAlwaysOnTopSync,
+    onGlobalCursorMove,
+    isPointInsideCharacter,
+  ]);
 
   // Keep native always-on-top aligned if changed locally
   useEffect(() => {
@@ -289,49 +335,13 @@ export function useWindowInteraction({
         return;
       }
 
-      // Detect head-petting (back-and-forth horizontal stroke in top 50% of character)
-      if (!clickThrough && onCharacterPet && !draggingRef.current) {
+      // Browser fallback for head-petting when not running under Tauri global-cursor-move
+      if (!isTauriRuntime()) {
         const rect = e.currentTarget.getBoundingClientRect();
-        const localX = e.clientX - rect.left;
-        const localY = e.clientY - rect.top;
-        const inHeadBand = localY >= 0 && localY <= rect.height * 0.5;
-
-        if (inHeadBand) {
-          const now = Date.now();
-          const g = petGestureRef.current;
-          if (now >= g.cooldownUntil) {
-            const dx = localX - g.lastX;
-            if (Math.abs(dx) >= 4) {
-              const dir: -1 | 1 = dx > 0 ? 1 : -1;
-              if (now - g.lastSwitchAt > 1600) {
-                g.reversals = 0;
-              }
-              if (g.lastDir !== 0 && dir !== g.lastDir) {
-                g.reversals += 1;
-                g.lastSwitchAt = now;
-                if (g.reversals >= 2) {
-                  g.reversals = 0;
-                  g.cooldownUntil = now + 5000;
-                  onCharacterPet();
-                }
-              } else if (g.lastDir === 0) {
-                g.lastSwitchAt = now;
-              }
-              g.lastDir = dir;
-              g.lastX = localX;
-            }
-          }
-        }
+        detectHeadPet(e.clientX - rect.left, e.clientY - rect.top, rect.height);
       }
     },
-    [
-      clearHoldTimer,
-      clickThrough,
-      isPointInsideCharacter,
-      onCharacterDragStart,
-      onCharacterPet,
-      startWindowDrag,
-    ],
+    [clearHoldTimer, detectHeadPet, onCharacterDragStart, startWindowDrag],
   );
 
   const handleCanvasPointerUp = useCallback(
