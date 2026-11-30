@@ -48,6 +48,17 @@ export interface CharacterTapEvent {
   reactionText: string;
 }
 
+export interface CharacterModelProfile {
+  id: string;
+  name: string;
+  subtitle: string;
+  modelUrl: string;
+  format: string;
+  source: "bundled" | "custom";
+  expressionLabels?: Record<string, string>;
+  motionLabels?: Record<string, string>;
+}
+
 /**
  * Extensible lip-sync driver contract.
  * Prototype uses synthetic syllable modulation; future audio TTS can swap in

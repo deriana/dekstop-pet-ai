@@ -6,9 +6,10 @@ import {
   isTauriRuntime,
   useWindowInteraction,
 } from "./hooks/useWindowInteraction";
-import type { CompanionMood } from "./types/character";
+import type { CharacterModelProfile, CompanionMood } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import { MOCK_COMPANION_REPLIES, PET_EVENTS } from "./utils/constants";
+import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
   loadPersistedState,
   savePersistedState,
@@ -27,6 +28,12 @@ export function App() {
   const [settings, setSettings] = useState<PetOverlaySettings>(
     () => initialStateRef.current.settings,
   );
+  const [selectedModelId, setSelectedModelId] = useState<string>(
+    () => initialStateRef.current.selectedModelId,
+  );
+  const [customModels, setCustomModels] = useState<CharacterModelProfile[]>(
+    () => initialStateRef.current.customModels,
+  );
   const [activeExpression, setActiveExpression] = useState<string | null>(
     () => initialStateRef.current.activeExpression,
   );
@@ -34,6 +41,9 @@ export function App() {
     () => initialStateRef.current.chatCollapsed,
   );
   const restoredExpressionAppliedRef = useRef<boolean>(false);
+
+  const allModels = getAllModels(customModels);
+  const activeModel = resolveActiveModel(allModels, selectedModelId);
   const [mockInput, setMockInput] = useState<string>("");
   const [bubbleText, setBubbleText] = useState<string>("");
   const [bubbleVisible, setBubbleVisible] = useState<boolean>(false);
@@ -85,12 +95,24 @@ export function App() {
     isSpeaking,
     mood,
     autoExpression: settings.autoExpression,
+    modelUrl: activeModel.modelUrl,
   });
 
-  // Persist overlay settings & collapsed state automatically
+  // Persist overlay settings, active model & collapsed state automatically
   useEffect(() => {
-    savePersistedState({ settings, chatCollapsed, activeExpression });
-  }, [settings, chatCollapsed, activeExpression]);
+    savePersistedState({
+      settings,
+      selectedModelId: activeModel.id,
+      customModels,
+      chatCollapsed,
+      activeExpression,
+    });
+  }, [settings, activeModel.id, customModels, chatCollapsed, activeExpression]);
+
+  // Reset restore flag whenever model changes
+  useEffect(() => {
+    restoredExpressionAppliedRef.current = false;
+  }, [activeModel.modelUrl]);
 
   // Re-apply saved locked/active expression once the Live2D model finishes loading
   useEffect(() => {
@@ -156,16 +178,22 @@ export function App() {
   const publishState = useCallback(() => {
     if (!inTauri) return;
     void emit(PET_EVENTS.STATE_SYNC, {
+      selectedModelId: activeModel.id,
+      customModels,
       expressions: live2d.availableExpressions,
       motions: live2d.availableMotions,
+      parametersCount: live2d.availableParameters.length,
       loadState: live2d.loadState,
       activeExpression,
       settings,
     }).catch(() => {});
   }, [
     inTauri,
+    activeModel.id,
+    customModels,
     live2d.availableExpressions,
     live2d.availableMotions,
+    live2d.availableParameters.length,
     live2d.loadState,
     activeExpression,
     settings,
@@ -183,6 +211,23 @@ export function App() {
     listen<Partial<PetOverlaySettings>>(PET_EVENTS.SETTINGS_PATCH, (e) => {
       setSettings((prev) => ({ ...prev, ...e.payload }));
     }).then((fn) => unlisteners.push(fn));
+
+    listen<{ modelId: string; customModels?: CharacterModelProfile[] }>(
+      PET_EVENTS.SWITCH_MODEL,
+      (e) => {
+        if (Array.isArray(e.payload?.customModels)) {
+          setCustomModels(e.payload.customModels);
+        }
+        if (e.payload?.modelId) {
+          setSelectedModelId((prev) => {
+            if (prev !== e.payload.modelId) {
+              setActiveExpression(null);
+            }
+            return e.payload.modelId;
+          });
+        }
+      },
+    ).then((fn) => unlisteners.push(fn));
 
     listen<{ name: string }>(PET_EVENTS.TRIGGER_EXPRESSION, (e) => {
       if (e.payload?.name) {

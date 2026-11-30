@@ -33,6 +33,7 @@ export function useLive2D({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [availableExpressions, setAvailableExpressions] = useState<string[]>([]);
   const [availableMotions, setAvailableMotions] = useState<Live2DMotionEntry[]>([]);
+  const [availableParameters, setAvailableParameters] = useState<string[]>([]);
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   // Initialize PIXI & Live2D engine once per modelUrl / explicit reload
@@ -43,10 +44,14 @@ export function useLive2D({
     setLoadState("loading");
     setErrorCode(null);
     setErrorMessage(null);
+    setAvailableExpressions([]);
+    setAvailableMotions([]);
+    setAvailableParameters([]);
 
     const engine = new Live2DEngine(container, {
-      onReady: (expressions, _parameters, motions) => {
+      onReady: (expressions, parameters, motions) => {
         setAvailableExpressions(expressions);
+        setAvailableParameters(parameters);
         setAvailableMotions(motions);
         setLoadState("ready");
       },
@@ -165,6 +170,7 @@ export function useLive2D({
     errorMessage,
     availableExpressions,
     availableMotions,
+    availableParameters,
     triggerTap,
     triggerExpression,
     resetExpression,

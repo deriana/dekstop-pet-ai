@@ -4,11 +4,18 @@ import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import type { Live2DMotionEntry } from "../services/live2d";
+import type { CharacterModelProfile, Live2DLoadState } from "../types/character";
 import { pickRandom } from "../utils/animation";
 import {
   MOCK_COMPANION_REPLIES,
   PET_EVENTS,
 } from "../utils/constants";
+import {
+  createCustomModelProfile,
+  DEFAULT_MODEL_ID,
+  getAllModels,
+  resolveActiveModel,
+} from "../utils/models";
 import {
   clearPersistedState,
   INITIAL_PET_SETTINGS,
@@ -39,50 +46,21 @@ interface MockLogMessage {
   text: string;
 }
 
-const DEFAULT_HUOHUO_EXPRESSIONS = [
-  "HugPillow",
-  "Flag1",
-  "Flag2",
-  "Angry",
-  "Cry",
-  "WhiteEyes",
-];
-
-const DEFAULT_HUOHUO_MOTIONS: Live2DMotionEntry[] = [
-  { group: "Idle", index: 0, file: "Scene1.motion3.json" },
-  { group: "TapBody", index: 0, file: "haoqi.motion3.json" },
-  { group: "TapBody", index: 1, file: "yaotou.motion3.json" },
-  { group: "TapBody", index: 2, file: "qizi.motion3.json" },
-  { group: "TapBody", index: 3, file: "keshui.motion3.json" },
-  { group: "TapBody", index: 4, file: "linghun.motion3.json" },
-  { group: "TapBody", index: 5, file: "zhentou.motion3.json" },
-];
-
-const EXPRESSION_LABELS: Record<string, string> = {
-  HugPillow: "Bawa Bantal",
-  Flag1: "Tongkat Bendera 1",
-  Flag2: "Tongkat Bendera 2",
-  Angry: "Marah",
-  Cry: "Menangis",
-  WhiteEyes: "Kaget",
-};
-
-const MOTION_LABELS: Record<string, string> = {
-  "Scene1.motion3.json": "Idle Ekor",
-  "haoqi.motion3.json": "Penasaran",
-  "yaotou.motion3.json": "Geleng Kepala",
-  "qizi.motion3.json": "Ayun Tongkat",
-  "keshui.motion3.json": "Mengantuk",
-  "linghun.motion3.json": "Roh Keluar",
-  "zhentou.motion3.json": "Peluk Bantal",
-};
-
-function formatExpressionLabel(name: string): string {
-  return EXPRESSION_LABELS[name] ?? name;
+function formatExpressionLabel(
+  name: string,
+  model: CharacterModelProfile,
+): string {
+  return model.expressionLabels?.[name] ?? name;
 }
 
-function formatMotionLabel(entry: Live2DMotionEntry): string {
-  return MOTION_LABELS[entry.file] ?? entry.file.replace(/\.motion3\.json$/i, "");
+function formatMotionLabel(
+  entry: Live2DMotionEntry,
+  model: CharacterModelProfile,
+): string {
+  return (
+    model.motionLabels?.[entry.file] ??
+    entry.file.replace(/\.motion3\.json$/i, "")
+  );
 }
 
 const INITIAL_MOCK_CHAT: MockLogMessage[] = [
@@ -111,14 +89,29 @@ export function DashboardApp() {
   const [settings, setSettings] = useState<PetOverlaySettings>(
     () => initialPersisted.settings,
   );
-  const [expressions, setExpressions] = useState<string[]>(DEFAULT_HUOHUO_EXPRESSIONS);
-  const [motions, setMotions] = useState<Live2DMotionEntry[]>(DEFAULT_HUOHUO_MOTIONS);
+  const [selectedModelId, setSelectedModelId] = useState<string>(
+    () => initialPersisted.selectedModelId,
+  );
+  const [customModels, setCustomModels] = useState<CharacterModelProfile[]>(
+    () => initialPersisted.customModels,
+  );
+  const [expressions, setExpressions] = useState<string[]>([]);
+  const [motions, setMotions] = useState<Live2DMotionEntry[]>([]);
+  const [parametersCount, setParametersCount] = useState<number>(0);
+  const [modelLoadState, setModelLoadState] = useState<Live2DLoadState>("idle");
   const [activeExpression, setActiveExpression] = useState<string | null>(
     () => initialPersisted.activeExpression,
   );
 
+  // Add Custom Model inline form
+  const [showAddModel, setShowAddModel] = useState<boolean>(false);
+  const [newModelName, setNewModelName] = useState<string>("");
+  const [newModelUrl, setNewModelUrl] = useState<string>("");
+
+  const allModels = getAllModels(customModels);
+  const activeModel = resolveActiveModel(allModels, selectedModelId);
+
   // Mock UI state for rich preview tabs
-  const [selectedCharacter, setSelectedCharacter] = useState<string>("witch");
   const [language, setLanguage] = useState<string>(() => initialPersisted.language);
   const [chatMessages, setChatMessages] = useState<MockLogMessage[]>(INITIAL_MOCK_CHAT);
   const [chatDraft, setChatDraft] = useState<string>("");
@@ -180,6 +173,70 @@ export function DashboardApp() {
     [inTauri, showToast],
   );
 
+  const switchModel = useCallback(
+    (modelId: string, nextCustomModels?: CharacterModelProfile[]) => {
+      const merged = getAllModels(nextCustomModels ?? customModels);
+      const target = resolveActiveModel(merged, modelId);
+
+      setSelectedModelId(target.id);
+      setActiveExpression(null);
+      if (nextCustomModels) {
+        setCustomModels(nextCustomModels);
+      }
+
+      savePersistedState({
+        selectedModelId: target.id,
+        activeExpression: null,
+        ...(nextCustomModels ? { customModels: nextCustomModels } : {}),
+      });
+
+      if (inTauri) {
+        void emit(PET_EVENTS.SWITCH_MODEL, {
+          modelId: target.id,
+          ...(nextCustomModels ? { customModels: nextCustomModels } : {}),
+        }).catch(() => {});
+      }
+
+      showToast(`Model diganti ke "${target.name}"`);
+    },
+    [customModels, inTauri, showToast],
+  );
+
+  const handleAddCustomModel = useCallback(() => {
+    const profile = createCustomModelProfile(newModelName, newModelUrl);
+    if (!profile) {
+      showToast("Isi nama karakter dan path/URL .model3.json terlebih dahulu");
+      return;
+    }
+    const nextCustom = [...customModels, profile];
+    setNewModelName("");
+    setNewModelUrl("");
+    setShowAddModel(false);
+    switchModel(profile.id, nextCustom);
+  }, [customModels, newModelName, newModelUrl, showToast, switchModel]);
+
+  const handleRemoveCustomModel = useCallback(
+    (modelId: string) => {
+      const nextCustom = customModels.filter((m) => m.id !== modelId);
+      const nextSelected =
+        selectedModelId === modelId ? DEFAULT_MODEL_ID : selectedModelId;
+      setCustomModels(nextCustom);
+      if (selectedModelId === modelId) {
+        switchModel(nextSelected, nextCustom);
+      } else {
+        savePersistedState({ customModels: nextCustom });
+        if (inTauri) {
+          void emit(PET_EVENTS.SWITCH_MODEL, {
+            modelId: nextSelected,
+            customModels: nextCustom,
+          }).catch(() => {});
+        }
+        showToast("Model custom dihapus");
+      }
+    },
+    [customModels, inTauri, selectedModelId, showToast, switchModel],
+  );
+
   const triggerExpression = useCallback(
     (name: string) => {
       setActiveExpression(name);
@@ -187,9 +244,9 @@ export function DashboardApp() {
       if (inTauri) {
         void emit(PET_EVENTS.TRIGGER_EXPRESSION, { name }).catch(() => {});
       }
-      showToast(`Mode "${formatExpressionLabel(name)}" diaktifkan`);
+      showToast(`Mode "${formatExpressionLabel(name, activeModel)}" diaktifkan`);
     },
-    [inTauri, showToast],
+    [activeModel, inTauri, showToast],
   );
 
   const resetExpression = useCallback(() => {
@@ -209,9 +266,9 @@ export function DashboardApp() {
           index: entry.index,
         }).catch(() => {});
       }
-      showToast(`Animasi "${formatMotionLabel(entry)}" diputar`);
+      showToast(`Animasi "${formatMotionLabel(entry, activeModel)}" diputar`);
     },
-    [inTauri, showToast],
+    [activeModel, inTauri, showToast],
   );
 
   const sendMockChat = useCallback(() => {
@@ -237,16 +294,32 @@ export function DashboardApp() {
     const unlisteners: Array<() => void> = [];
 
     listen<{
+      selectedModelId?: string;
+      customModels?: CharacterModelProfile[];
       expressions?: string[];
       motions?: Live2DMotionEntry[];
+      parametersCount?: number;
+      loadState?: Live2DLoadState;
       activeExpression?: string | null;
       settings?: PetOverlaySettings;
     }>(PET_EVENTS.STATE_SYNC, (e) => {
-      if (e.payload?.expressions && e.payload.expressions.length > 0) {
+      if (e.payload?.selectedModelId) {
+        setSelectedModelId(e.payload.selectedModelId);
+      }
+      if (Array.isArray(e.payload?.customModels)) {
+        setCustomModels(e.payload.customModels);
+      }
+      if (Array.isArray(e.payload?.expressions)) {
         setExpressions(e.payload.expressions);
       }
-      if (e.payload?.motions && e.payload.motions.length > 0) {
+      if (Array.isArray(e.payload?.motions)) {
         setMotions(e.payload.motions);
+      }
+      if (typeof e.payload?.parametersCount === "number") {
+        setParametersCount(e.payload.parametersCount);
+      }
+      if (e.payload?.loadState) {
+        setModelLoadState(e.payload.loadState);
       }
       if (e.payload?.activeExpression !== undefined) {
         setActiveExpression(e.payload.activeExpression);
@@ -311,14 +384,14 @@ export function DashboardApp() {
           <label className="dash-inline-field">
             <span>Karakter:</span>
             <select
-              value={selectedCharacter}
-              onChange={(e) => {
-                setSelectedCharacter(e.target.value);
-                showToast("Slot switcher masih mock — model aktif: Huohuo (霍霍)");
-              }}
+              value={activeModel.id}
+              onChange={(e) => switchModel(e.target.value)}
             >
-              <option value="witch">Utama • Huohuo (霍霍)</option>
-              <option value="kamiya">Arsip • Kamiyahakuko (Mock)</option>
+              {allModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.source === "custom" ? `Custom • ${m.name}` : m.name}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -409,97 +482,179 @@ export function DashboardApp() {
                 <h1>Character Library</h1>
                 <button
                   type="button"
-                  className="dash-btn-secondary"
-                  onClick={() => showToast("Import Live2D (.zip / .model3.json) — Mock UI")}
+                  className="dash-btn-primary"
+                  onClick={() => setShowAddModel((v) => !v)}
                 >
-                  + Import Model (Mock)
+                  {showAddModel ? "Tutup Form" : "+ Tambah Model Custom"}
                 </button>
               </div>
 
-              <div className="dash-grid-2">
-                <div className="dash-card is-selected">
-                  <div className="dash-card-top">
-                    <strong>Huohuo (霍霍)</strong>
-                    <span className="dash-badge-live">Aktif</span>
-                  </div>
-                  <p className="dash-muted">
-                    Live2D Cubism 4/5 • 6 Ekspresi • Idle & Tap Motions • Tekstur 8192
-                  </p>
-                  <div className="dash-control-group">
-                    <div className="dash-range-head">
-                      <span>Skala Karakter (Window & Model)</span>
-                      <strong>{settings.characterScale.toFixed(2)}x</strong>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.55"
-                      max="2.0"
-                      step="0.05"
-                      value={settings.characterScale}
-                      onChange={(e) =>
-                        patchPetSettings({ characterScale: Number(e.target.value) })
-                      }
-                    />
-                  </div>
-                  <div className="dash-control-group">
-                    <div className="dash-range-head">
-                      <span>Sensitivitas Eye & Head Tracking</span>
-                      <strong>{Math.round(settings.interactionSensitivity * 100)}%</strong>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.1"
-                      max="1.4"
-                      step="0.05"
-                      value={settings.interactionSensitivity}
-                      onChange={(e) =>
-                        patchPetSettings({
-                          interactionSensitivity: Number(e.target.value),
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="dash-control-group">
-                    <label className="dash-field">
-                      <span>Mode / Properti Cepat</span>
-                      <select
-                        value={activeExpression ?? "__normal__"}
-                        onChange={(e) => {
-                          if (e.target.value === "__normal__") {
-                            resetExpression();
-                          } else {
-                            triggerExpression(e.target.value);
-                          }
-                        }}
-                      >
-                        <option value="__normal__">Normal (Default)</option>
-                        {expressions.map((exp) => (
-                          <option key={exp} value={exp}>
-                            {formatExpressionLabel(exp)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                </div>
-
+              {showAddModel && (
                 <div className="dash-card">
-                  <div className="dash-card-top">
-                    <strong>Kamiyahakuko (神宫白子)</strong>
-                    <span className="dash-badge-mock">Mock Slot</span>
-                  </div>
+                  <h3>Tambah Slot Model Live2D</h3>
                   <p className="dash-muted">
-                    Live2D Cubism 4 • 8 Ekspresi • Slot multi-karakter akan dihubungkan pada fase
-                    berikutnya.
+                    Taruh folder model Cubism 3/4/5 di <code>public/models/&lt;folder&gt;/</code>{" "}
+                    lalu masukkan path <code>.model3.json</code>-nya di sini (struktur ini juga
+                    siap untuk upload <code>.zip</code> nanti).
                   </p>
-                  <button
-                    type="button"
-                    className="dash-btn-secondary"
-                    onClick={() => showToast("Ganti karakter multi-slot masih mock UI")}
-                  >
-                    Aktifkan Slot (Mock)
-                  </button>
+                  <div className="dash-form-stack">
+                    <label className="dash-field">
+                      <span>Nama Karakter</span>
+                      <input
+                        type="text"
+                        value={newModelName}
+                        onChange={(e) => setNewModelName(e.target.value)}
+                        placeholder="Contoh: Kamiyahakuko / Azur Lane Belfast"
+                      />
+                    </label>
+                    <label className="dash-field">
+                      <span>Path / URL Manifest (.model3.json)</span>
+                      <input
+                        type="text"
+                        value={newModelUrl}
+                        onChange={(e) => setNewModelUrl(e.target.value)}
+                        placeholder="/models/nama-folder/character.model3.json"
+                      />
+                    </label>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <button
+                        type="button"
+                        className="dash-btn-primary"
+                        onClick={handleAddCustomModel}
+                      >
+                        Simpan & Aktifkan
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => setShowAddModel(false)}
+                      >
+                        Batal
+                      </button>
+                    </div>
+                  </div>
                 </div>
+              )}
+
+              <div className="dash-card is-selected">
+                <div className="dash-card-top">
+                  <strong>Kontrol Model Aktif — {activeModel.name}</strong>
+                  <span className="dash-badge-live">
+                    {modelLoadState === "loading"
+                      ? "Memuat..."
+                      : modelLoadState === "error"
+                        ? "File Lokal Kurang"
+                        : "Aktif"}
+                  </span>
+                </div>
+                <p className="dash-muted">
+                  <code>{activeModel.modelUrl}</code> • {expressions.length} ekspresi •{" "}
+                  {motions.length} motion
+                </p>
+
+                <div className="dash-control-group">
+                  <div className="dash-range-head">
+                    <span>Skala Karakter (Window & Model)</span>
+                    <strong>{settings.characterScale.toFixed(2)}x</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.55"
+                    max="2.0"
+                    step="0.05"
+                    value={settings.characterScale}
+                    onChange={(e) =>
+                      patchPetSettings({ characterScale: Number(e.target.value) })
+                    }
+                  />
+                </div>
+                <div className="dash-control-group">
+                  <div className="dash-range-head">
+                    <span>Sensitivitas Eye & Head Tracking</span>
+                    <strong>{Math.round(settings.interactionSensitivity * 100)}%</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min="0.1"
+                    max="1.4"
+                    step="0.05"
+                    value={settings.interactionSensitivity}
+                    onChange={(e) =>
+                      patchPetSettings({
+                        interactionSensitivity: Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                <div className="dash-control-group">
+                  <label className="dash-field">
+                    <span>Mode / Properti Cepat</span>
+                    <select
+                      value={activeExpression ?? "__normal__"}
+                      onChange={(e) => {
+                        if (e.target.value === "__normal__") {
+                          resetExpression();
+                        } else {
+                          triggerExpression(e.target.value);
+                        }
+                      }}
+                    >
+                      <option value="__normal__">Normal (Default)</option>
+                      {expressions.map((exp) => (
+                        <option key={exp} value={exp}>
+                          {formatExpressionLabel(exp, activeModel)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div className="dash-grid-2">
+                {allModels.map((model) => {
+                  const isActive = model.id === activeModel.id;
+                  return (
+                    <div
+                      key={model.id}
+                      className={`dash-card ${isActive ? "is-selected" : ""}`}
+                    >
+                      <div className="dash-card-top">
+                        <strong>{model.name}</strong>
+                        <span className={isActive ? "dash-badge-live" : "dash-badge-mock"}>
+                          {isActive
+                            ? "Aktif"
+                            : model.source === "custom"
+                              ? "Custom"
+                              : "Tersedia"}
+                        </span>
+                      </div>
+                      <p className="dash-muted">{model.subtitle}</p>
+                      <p className="dash-muted" style={{ fontSize: 11.5 }}>
+                        <code>{model.modelUrl}</code>
+                      </p>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        {!isActive && (
+                          <button
+                            type="button"
+                            className="dash-btn-primary"
+                            onClick={() => switchModel(model.id)}
+                          >
+                            Aktifkan
+                          </button>
+                        )}
+                        {model.source === "custom" && (
+                          <button
+                            type="button"
+                            className="dash-btn-danger"
+                            onClick={() => handleRemoveCustomModel(model.id)}
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -533,7 +688,7 @@ export function DashboardApp() {
                       className={`dash-chip-btn ${activeExpression === exp ? "is-active" : ""}`}
                       onClick={() => triggerExpression(exp)}
                     >
-                      {formatExpressionLabel(exp)}
+                      {formatExpressionLabel(exp, activeModel)}
                     </button>
                   ))}
                 </div>
@@ -552,7 +707,7 @@ export function DashboardApp() {
                       className="dash-chip-btn"
                       onClick={() => triggerMotion(m)}
                     >
-                      {formatMotionLabel(m)}
+                      {formatMotionLabel(m, activeModel)}
                     </button>
                   ))}
                 </div>
@@ -616,7 +771,7 @@ export function DashboardApp() {
                 <>
                   <div className="dash-card dash-chat-card">
                     <div className="dash-chat-header">
-                      <span>Bicara dengan Witch</span>
+                      <span>Bicara dengan {activeModel.name}</span>
                       <button
                         type="button"
                         className="dash-btn-secondary"
@@ -634,7 +789,7 @@ export function DashboardApp() {
                         >
                           <div className="dash-chat-bubble">
                             <span className="dash-chat-author">
-                              {msg.sender === "user" ? "Kamu" : "Witch"}
+                              {msg.sender === "user" ? "Kamu" : activeModel.name}
                             </span>
                             <p>{msg.text}</p>
                           </div>
@@ -1059,7 +1214,8 @@ export function DashboardApp() {
                     className="dash-btn-secondary"
                     onClick={() => {
                       clearPersistedState();
-                      resetExpression();
+                      setCustomModels([]);
+                      switchModel(DEFAULT_MODEL_ID, []);
                       setLanguage("Indonesia");
                       patchPetSettings({
                         ...INITIAL_PET_SETTINGS,
@@ -1095,12 +1251,16 @@ export function DashboardApp() {
                 <h3>Metadata Model Aktif</h3>
                 <div className="dash-table">
                   <div className="dash-table-row">
+                    <span>Karakter Aktif</span>
+                    <strong>{activeModel.name}</strong>
+                  </div>
+                  <div className="dash-table-row">
                     <span>Manifest</span>
-                    <code>/models/character/character.model3.json</code>
+                    <code>{activeModel.modelUrl}</code>
                   </div>
                   <div className="dash-table-row">
                     <span>Format Model</span>
-                    <span>Live2D Cubism 5 (.moc3)</span>
+                    <span>{activeModel.format}</span>
                   </div>
                   <div className="dash-table-row">
                     <span>Runtime Core</span>
@@ -1109,6 +1269,14 @@ export function DashboardApp() {
                   <div className="dash-table-row">
                     <span>Jumlah Ekspresi</span>
                     <span>{expressions.length} terdaftar</span>
+                  </div>
+                  <div className="dash-table-row">
+                    <span>Jumlah Motion</span>
+                    <span>{motions.length} terdaftar</span>
+                  </div>
+                  <div className="dash-table-row">
+                    <span>Parameter Cubism Terdeteksi</span>
+                    <span>{parametersCount} parameter</span>
                   </div>
                 </div>
               </div>

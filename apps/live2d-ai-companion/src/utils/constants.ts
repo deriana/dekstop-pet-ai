@@ -80,6 +80,7 @@ export const MOCK_COMPANION_REPLIES: readonly string[] = [
 
 export const PET_EVENTS = {
   SETTINGS_PATCH: "pet:settings-patch",
+  SWITCH_MODEL: "pet:switch-model",
   TRIGGER_EXPRESSION: "pet:trigger-expression",
   RESET_EXPRESSION: "pet:reset-expression",
   TRIGGER_MOTION: "pet:trigger-motion",

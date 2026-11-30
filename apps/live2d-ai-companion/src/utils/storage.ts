@@ -1,6 +1,10 @@
-import type { CompanionSettings } from "../types/character";
+import type {
+  CharacterModelProfile,
+  CompanionSettings,
+} from "../types/character";
 import { clamp } from "./animation";
 import { DEFAULT_SETTINGS } from "./constants";
+import { DEFAULT_MODEL_ID } from "./models";
 
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
@@ -10,6 +14,8 @@ export interface PetOverlaySettings extends CompanionSettings {
 
 export interface PersistedAppState {
   settings: PetOverlaySettings;
+  selectedModelId: string;
+  customModels: CharacterModelProfile[];
   activeExpression: string | null;
   chatCollapsed: boolean;
   language: string;
@@ -24,6 +30,8 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
   settings: INITIAL_PET_SETTINGS,
+  selectedModelId: DEFAULT_MODEL_ID,
+  customModels: [],
   activeExpression: null,
   chatCollapsed: false,
   language: "Indonesia",
@@ -33,6 +41,38 @@ const STORAGE_KEY = "ruriru_companion_state_v1";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sanitizeCustomModels(raw: unknown): CharacterModelProfile[] {
+  if (!Array.isArray(raw)) return [];
+  const valid: CharacterModelProfile[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    if (
+      typeof item.id === "string" &&
+      item.id.trim() &&
+      typeof item.name === "string" &&
+      item.name.trim() &&
+      typeof item.modelUrl === "string" &&
+      item.modelUrl.trim()
+    ) {
+      valid.push({
+        id: item.id,
+        name: item.name,
+        subtitle:
+          typeof item.subtitle === "string" && item.subtitle.trim()
+            ? item.subtitle
+            : "Custom Live2D Model Slot",
+        modelUrl: item.modelUrl,
+        format:
+          typeof item.format === "string" && item.format.trim()
+            ? item.format
+            : "Live2D Cubism 3/4/5 (.model3.json)",
+        source: "custom",
+      });
+    }
+  }
+  return valid;
 }
 
 function sanitizeSettings(raw: unknown): PetOverlaySettings {
@@ -92,6 +132,7 @@ export function loadPersistedState(): PersistedAppState {
     return {
       ...INITIAL_PERSISTED_STATE,
       settings: { ...INITIAL_PET_SETTINGS },
+      customModels: [],
     };
   }
 
@@ -101,6 +142,7 @@ export function loadPersistedState(): PersistedAppState {
       return {
         ...INITIAL_PERSISTED_STATE,
         settings: { ...INITIAL_PET_SETTINGS },
+        customModels: [],
       };
     }
 
@@ -109,11 +151,17 @@ export function loadPersistedState(): PersistedAppState {
       return {
         ...INITIAL_PERSISTED_STATE,
         settings: { ...INITIAL_PET_SETTINGS },
+        customModels: [],
       };
     }
 
     return {
       settings: sanitizeSettings(parsed.settings),
+      selectedModelId:
+        typeof parsed.selectedModelId === "string" && parsed.selectedModelId.trim()
+          ? parsed.selectedModelId
+          : DEFAULT_MODEL_ID,
+      customModels: sanitizeCustomModels(parsed.customModels),
       activeExpression:
         typeof parsed.activeExpression === "string" && parsed.activeExpression.trim()
           ? parsed.activeExpression
@@ -131,6 +179,7 @@ export function loadPersistedState(): PersistedAppState {
     return {
       ...INITIAL_PERSISTED_STATE,
       settings: { ...INITIAL_PET_SETTINGS },
+      customModels: [],
     };
   }
 }
@@ -143,6 +192,13 @@ export function savePersistedState(patch: Partial<PersistedAppState>): void {
       settings: patch.settings
         ? sanitizeSettings({ ...current.settings, ...patch.settings })
         : current.settings,
+      selectedModelId:
+        typeof patch.selectedModelId === "string" && patch.selectedModelId.trim()
+          ? patch.selectedModelId
+          : current.selectedModelId,
+      customModels: patch.customModels
+        ? sanitizeCustomModels(patch.customModels)
+        : current.customModels,
       activeExpression:
         patch.activeExpression !== undefined
           ? patch.activeExpression
