@@ -536,6 +536,114 @@ fn snap_pet_to_taskbar(app: AppHandle) -> Result<Option<(f64, f64)>, String> {
 }
 
 #[tauri::command]
+fn get_autostart_enabled() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let Ok(out) = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                "/v",
+                "RuriruCompanion",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+        else {
+            return false;
+        };
+        return out.status.success();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        if let Ok(home) = std::env::var("HOME") {
+            let desktop = std::path::PathBuf::from(home)
+                .join(".config/autostart/ruriru-companion.desktop");
+            return desktop.is_file();
+        }
+        false
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    {
+        false
+    }
+}
+
+#[tauri::command]
+fn set_autostart_enabled(enabled: bool) -> Result<bool, String> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        if enabled {
+            let exe = std::env::current_exe()
+                .map_err(|e| format!("Gagal mendapatkan path executable: {e}"))?;
+            let quoted = format!("\"{}\"", exe.display());
+            let out = std::process::Command::new("reg")
+                .args([
+                    "add",
+                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                    "/v",
+                    "RuriruCompanion",
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    &quoted,
+                    "/f",
+                ])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| format!("Gagal menjalankan reg add: {e}"))?;
+            if !out.status.success() {
+                return Err("Gagal mendaftarkan autostart di Windows Registry".to_string());
+            }
+            return Ok(true);
+        } else {
+            let _ = std::process::Command::new("reg")
+                .args([
+                    "delete",
+                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                    "/v",
+                    "RuriruCompanion",
+                    "/f",
+                ])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output();
+            return Ok(false);
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let home = std::env::var("HOME")
+            .map_err(|_| "Variabel HOME tidak ditemukan".to_string())?;
+        let dir = std::path::PathBuf::from(home).join(".config/autostart");
+        let desktop = dir.join("ruriru-companion.desktop");
+        if enabled {
+            let exe = std::env::current_exe()
+                .map_err(|e| format!("Gagal mendapatkan path executable: {e}"))?;
+            std::fs::create_dir_all(&dir)
+                .map_err(|e| format!("Gagal membuat direktori autostart: {e}"))?;
+            let content = format!(
+                "[Desktop Entry]\nType=Application\nName=Ruriru Companion\nExec=\"{}\"\nX-GNOME-Autostart-enabled=true\n",
+                exe.display()
+            );
+            std::fs::write(&desktop, content)
+                .map_err(|e| format!("Gagal menulis file autostart: {e}"))?;
+            return Ok(true);
+        } else {
+            let _ = std::fs::remove_file(&desktop);
+            return Ok(false);
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+    {
+        let _ = enabled;
+        Ok(false)
+    }
+}
+
+#[tauri::command]
 fn exit_companion(app: AppHandle) {
     app.exit(0);
 }
@@ -727,6 +835,8 @@ pub fn run() {
             get_pet_position,
             set_pet_position,
             snap_pet_to_taskbar,
+            get_autostart_enabled,
+            set_autostart_enabled,
             minimize_companion,
             exit_companion,
             models::import_model_zip,

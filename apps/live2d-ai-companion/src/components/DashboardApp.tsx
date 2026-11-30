@@ -166,7 +166,7 @@ export function DashboardApp() {
   const [mockAutoHideFullscreen, setMockAutoHideFullscreen] = useState<boolean>(true);
   const [mockWindStrength, setMockWindStrength] = useState<number>(0.35);
   const [liveFps, setLiveFps] = useState<number | null>(null);
-  const [mockStartup, setMockStartup] = useState<boolean>(false);
+  const [autostartEnabled, setAutostartEnabled] = useState<boolean>(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [devLogs, setDevLogs] = useState<DevLogEntry[]>([]);
   const [devCategoryFilter, setDevCategoryFilter] = useState<"all" | DevLogCategory>("all");
@@ -1899,17 +1899,33 @@ export function DashboardApp() {
               </div>
 
               <div className="dash-card">
-                <h3>Sistem &amp; Performa (Mock)</h3>
+                <h3>Sistem &amp; Performa</h3>
                 <div className="dash-toggle-list">
                   <label className="dash-switch-row">
                     <div>
-                      <strong>Jalankan Otomatis Saat Windows Startup</strong>
-                      <small>Auto-start di background system tray</small>
+                      <strong>Jalankan Otomatis Saat Startup OS</strong>
+                      <small>Auto-start saat login (Windows Registry / Linux XDG Autostart)</small>
                     </div>
                     <input
                       type="checkbox"
-                      checked={mockStartup}
-                      onChange={(e) => setMockStartup(e.target.checked)}
+                      checked={autostartEnabled}
+                      onChange={async (e) => {
+                        const target = e.target.checked;
+                        if (!inTauri) {
+                          setAutostartEnabled(target);
+                          return;
+                        }
+                        try {
+                          const next = await invoke<boolean>("set_autostart_enabled", { enabled: target });
+                          setAutostartEnabled(next);
+                          pushDevLog("system", "info", next ? "Autostart OS diaktifkan" : "Autostart OS dinonaktifkan");
+                          showToast(next ? "Autostart OS diaktifkan" : "Autostart OS dinonaktifkan");
+                        } catch (err: unknown) {
+                          const msg = err instanceof Error ? err.message : String(err);
+                          pushDevLog("system", "error", "Gagal mengubah autostart OS", msg);
+                          showToast(`Gagal ubah autostart: ${msg}`);
+                        }
+                      }}
                     />
                   </label>
                   <div className="dash-switch-row">
