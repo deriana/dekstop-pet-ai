@@ -70,6 +70,37 @@ export const OFFLINE_FALLBACK_REPLIES: readonly string[] = [
 export const GREETING_MESSAGE =
   "Halo! Aku companion desktop kamu~ Klik aku atau ketik pesan di bawah buat ngobrol ya!";
 
+export const DRAG_REACTIONS: Record<"up" | "down" | "left" | "right", readonly string[]> = {
+  up: [
+    "Kyaa!? Aku diangkat ke atas! Tinggi banget~",
+    "Waaah! Jangan angkat tinggi-tinggi dong, pusing!",
+  ],
+  down: [
+    "Hup! Diturunin pelan-pelan ya~",
+    "Eh eh, mau ditaruh di bawah ya? Oke siap!",
+  ],
+  left: [
+    "Wuuush~ geser ke kiri! Pegangan dulu!",
+    "Ehh? Mau pindah ke sebelah kiri layar ya?",
+  ],
+  right: [
+    "Wuuush~ pindah ke kanan! Seru juga digeser-geser~",
+    "Kyaa! Geser ke kanan nih, hati-hati ya~",
+  ],
+};
+
+export const PET_HEAD_REACTIONS: readonly string[] = [
+  "Nyaa~ enak banget dielus kepalanya~",
+  "Hehe~ jangan berhenti ngelusnya dong!",
+  "Uwaa~ rambut aku jadi berantakan, tapi suka sih~",
+];
+
+export const HOLD_REACTIONS: readonly string[] = [
+  "Eh? Kenapa aku dipegangin terus nih~?",
+  "Tunggu... kok diem aja sambil megangin aku? Malu tau!",
+  "H-halo? Mau mindahin aku atau cuma megangin doang nih~?",
+];
+
 export const MOCK_COMPANION_REPLIES: readonly string[] = [
   "Kyaa!? Tunggu, jangan tiba-tiba nyapa begitu dong! Bikin kaget aja~",
   "Hehe, aku selalu standby nemenin kamu di desktop kok! Lagi ngerjain apa nih?",
@@ -88,6 +119,7 @@ export const PET_EVENTS = {
   RESET_PARAMETERS: "pet:reset-parameters",
   MOCK_USER_SEND: "pet:mock-user-send",
   MOCK_SPEAK: "pet:mock-speak",
+  TEST_REMINDER: "pet:test-reminder",
   FPS_UPDATE: "pet:fps-update",
   DEV_LOG: "pet:dev-log",
   STATE_SYNC: "pet:state-sync",

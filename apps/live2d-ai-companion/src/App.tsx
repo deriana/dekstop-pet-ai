@@ -5,10 +5,19 @@ import { useLive2D } from "./hooks/useLive2D";
 import {
   isTauriRuntime,
   useWindowInteraction,
+  type DragDirection,
 } from "./hooks/useWindowInteraction";
 import type { CharacterModelProfile, CompanionMood } from "./types/character";
 import { pickRandom } from "./utils/animation";
-import { MOCK_COMPANION_REPLIES, PET_EVENTS } from "./utils/constants";
+import {
+  DRAG_REACTIONS,
+  GREETING_MESSAGE,
+  HOLD_REACTIONS,
+  MOCK_COMPANION_REPLIES,
+  PET_EVENTS,
+  PET_HEAD_REACTIONS,
+} from "./utils/constants";
+import { pushDevLog } from "./utils/devLog";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
   appendChatMessageSQLite,
@@ -70,11 +79,15 @@ export function App() {
   const [mockInput, setMockInput] = useState<string>("");
   const [bubbleText, setBubbleText] = useState<string>("");
   const [bubbleVisible, setBubbleVisible] = useState<boolean>(false);
+  const [bubbleKind, setBubbleKind] = useState<"chat" | "reminder">("chat");
+  const [bubbleReminderLabel, setBubbleReminderLabel] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [mood, setMood] = useState<CompanionMood>("neutral");
 
   const hideTimerRef = useRef<number | null>(null);
   const speakTimerRef = useRef<number | null>(null);
+  const startupGreetedRef = useRef<boolean>(false);
+  const lastDragReactionAtRef = useRef<number>(0);
   const inTauri = isTauriRuntime();
 
   const clearTimers = useCallback(() => {
@@ -89,9 +102,19 @@ export function App() {
   }, []);
 
   const speakMock = useCallback(
-    (text: string, nextMood: CompanionMood = "happy") => {
+    (
+      text: string,
+      nextMood: CompanionMood = "happy",
+      options?: {
+        kind?: "chat" | "reminder";
+        reminderLabel?: string;
+        durationMs?: number;
+      },
+    ) => {
       clearTimers();
       setBubbleText(text);
+      setBubbleKind(options?.kind ?? "chat");
+      setBubbleReminderLabel(options?.reminderLabel ?? null);
       setBubbleVisible(true);
       setMood(nextMood);
       setIsSpeaking(true);
@@ -104,7 +127,7 @@ export function App() {
       hideTimerRef.current = window.setTimeout(() => {
         setBubbleVisible(false);
         setMood("neutral");
-      }, 7500);
+      }, options?.durationMs ?? 7500);
     },
     [clearTimers],
   );
@@ -183,6 +206,40 @@ export function App() {
     );
   }, []);
 
+  const handleCharacterDragStart = useCallback(
+    (direction: DragDirection) => {
+      if (!settings.reactions.dragReactionEnabled) return;
+      const now = Date.now();
+      if (now - lastDragReactionAtRef.current < 3200) return;
+      lastDragReactionAtRef.current = now;
+      if (settings.showSpeechBubble) {
+        speakMock(pickRandom(DRAG_REACTIONS[direction]), "surprised");
+      } else {
+        setMood("surprised");
+      }
+      pushDevLog("system", "info", `Reaksi drag pet (${direction})`);
+    },
+    [settings.reactions.dragReactionEnabled, settings.showSpeechBubble, speakMock],
+  );
+
+  const handleCharacterHold = useCallback(() => {
+    if (!settings.reactions.petHoldReactionEnabled) return;
+    if (settings.showSpeechBubble) {
+      speakMock(pickRandom(HOLD_REACTIONS), "blush");
+    } else {
+      setMood("blush");
+    }
+  }, [settings.reactions.petHoldReactionEnabled, settings.showSpeechBubble, speakMock]);
+
+  const handleCharacterPet = useCallback(() => {
+    if (!settings.reactions.petHoldReactionEnabled) return;
+    if (settings.showSpeechBubble) {
+      speakMock(pickRandom(PET_HEAD_REACTIONS), "happy");
+    } else {
+      setMood("happy");
+    }
+  }, [settings.reactions.petHoldReactionEnabled, settings.showSpeechBubble, speakMock]);
+
   const windowInteraction = useWindowInteraction({
     clickThrough: settings.clickThrough,
     alwaysOnTop: settings.alwaysOnTop,
@@ -191,8 +248,73 @@ export function App() {
     onAlwaysOnTopSync: handleAlwaysOnTopSync,
     onGlobalCursorMove: live2d.setPointerNormalized,
     onCharacterClick: handleCharacterClick,
+    onCharacterDragStart: handleCharacterDragStart,
+    onCharacterHold: handleCharacterHold,
+    onCharacterPet: handleCharacterPet,
     isPointInsideCharacter: live2d.isPointInsideCharacter,
   });
+
+  // Startup greeting once after SQLite hydration & model load
+  useEffect(() => {
+    if (!hydrated || live2d.loadState !== "ready" || startupGreetedRef.current) return;
+    startupGreetedRef.current = true;
+    if (settings.reactions.startupGreetingEnabled && settings.showSpeechBubble) {
+      const timer = window.setTimeout(() => {
+        speakMock(GREETING_MESSAGE, "happy");
+      }, 650);
+      return () => window.clearTimeout(timer);
+    }
+  }, [
+    hydrated,
+    live2d.loadState,
+    settings.reactions.startupGreetingEnabled,
+    settings.showSpeechBubble,
+    speakMock,
+  ]);
+
+  // Scheduled reminder timers (Rest, Water, and Custom user reminders)
+  useEffect(() => {
+    if (!hydrated) return;
+    const timers: number[] = [];
+    const { reactions } = settings;
+
+    const scheduleReminder = (label: string, message: string, minutes: number) => {
+      const ms = Math.max(1, minutes) * 60_000;
+      const id = window.setInterval(() => {
+        speakMock(message, "happy", {
+          kind: "reminder",
+          reminderLabel: label,
+          durationMs: 14_000,
+        });
+        pushDevLog("system", "info", `Pengingat aktif: ${label}`, message);
+      }, ms);
+      timers.push(id);
+    };
+
+    if (reactions.restReminderEnabled) {
+      scheduleReminder(
+        "Istirahat & Peregangan",
+        `Sudah ${reactions.restIntervalMinutes} menit nih~ Yuk istirahat sebentar, lemaskan bahu dan mata kamu!`,
+        reactions.restIntervalMinutes,
+      );
+    }
+    if (reactions.waterReminderEnabled) {
+      scheduleReminder(
+        "Minum Air",
+        `Waktunya minum air putih dulu ya~ Biar tetap fokus dan nggak dehidrasi!`,
+        reactions.waterIntervalMinutes,
+      );
+    }
+    for (const custom of reactions.customReminders) {
+      if (custom.enabled) {
+        scheduleReminder(custom.label, custom.message, custom.intervalMinutes);
+      }
+    }
+
+    return () => {
+      for (const id of timers) window.clearInterval(id);
+    };
+  }, [hydrated, settings.reactions, speakMock]);
 
   const handleSendMockMessage = useCallback(
     (rawText: string) => {
@@ -326,6 +448,16 @@ export function App() {
       }
     });
 
+    register<{ label: string; message: string }>(PET_EVENTS.TEST_REMINDER, (payload) => {
+      if (payload?.message) {
+        speakMockRef.current(payload.message, "happy", {
+          kind: "reminder",
+          reminderLabel: payload.label || "Pengingat",
+          durationMs: 14_000,
+        });
+      }
+    });
+
     register<unknown>(PET_EVENTS.REQUEST_STATE, () => {
       publishStateRef.current();
     });
@@ -374,13 +506,34 @@ export function App() {
       />
 
       {/* Momoi-style compact speech bubble anchored near character upper shoulder */}
-      {settings.showSpeechBubble && (
+      {(settings.showSpeechBubble || bubbleKind === "reminder") && (
         <div
           className={`miri-speech-anchor ${bubbleVisible && bubbleText ? "is-visible" : "is-hidden"}`}
           aria-live="polite"
         >
-          <div className="miri-speech-bubble" style={{ opacity: settings.uiOpacity }}>
-            {bubbleText}
+          <div
+            className={`miri-speech-bubble ${bubbleKind === "reminder" ? "is-reminder" : ""}`}
+            style={{ opacity: settings.uiOpacity }}
+          >
+            {bubbleKind === "reminder" && (
+              <div className="miri-reminder-head">
+                <span>⏰ {bubbleReminderLabel ?? "Pengingat"}</span>
+                {!settings.clickThrough && (
+                  <button
+                    type="button"
+                    className="miri-reminder-ok"
+                    onClick={() => {
+                      clearTimers();
+                      setBubbleVisible(false);
+                      setMood("neutral");
+                    }}
+                  >
+                    Oke!
+                  </button>
+                )}
+              </div>
+            )}
+            <div>{bubbleText}</div>
           </div>
         </div>
       )}

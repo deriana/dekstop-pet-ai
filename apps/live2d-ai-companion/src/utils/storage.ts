@@ -9,6 +9,25 @@ import { DEFAULT_MODEL_ID } from "./models";
 
 export type TargetFpsOption = 30 | 60 | 120;
 
+export interface CustomReminderItem {
+  id: string;
+  label: string;
+  message: string;
+  intervalMinutes: number;
+  enabled: boolean;
+}
+
+export interface ReactionSettings {
+  dragReactionEnabled: boolean;
+  petHoldReactionEnabled: boolean;
+  startupGreetingEnabled: boolean;
+  restReminderEnabled: boolean;
+  restIntervalMinutes: number;
+  waterReminderEnabled: boolean;
+  waterIntervalMinutes: number;
+  customReminders: CustomReminderItem[];
+}
+
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
@@ -17,6 +36,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   aiProvider: string;
   apiKey: string;
   personaPreset: string;
+  reactions: ReactionSettings;
 }
 
 export interface PersistedAppState {
@@ -69,6 +89,17 @@ export const PERSONA_PROMPTS: Record<string, string> = {
     "You are a helpful, focused desktop AI companion speaking concise and natural Indonesian. Give direct, practical answers while staying friendly.",
 };
 
+export const DEFAULT_REACTION_SETTINGS: ReactionSettings = {
+  dragReactionEnabled: true,
+  petHoldReactionEnabled: true,
+  startupGreetingEnabled: true,
+  restReminderEnabled: false,
+  restIntervalMinutes: 45,
+  waterReminderEnabled: false,
+  waterIntervalMinutes: 30,
+  customReminders: [],
+};
+
 export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   ...DEFAULT_SETTINGS,
   showChatBar: true,
@@ -78,6 +109,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   aiProvider: "Ollama (Lokal)",
   apiKey: "",
   personaPreset: "Playful",
+  reactions: DEFAULT_REACTION_SETTINGS,
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -129,6 +161,67 @@ export function sanitizeCustomModels(raw: unknown): CharacterModelProfile[] {
     }
   }
   return valid;
+}
+
+function sanitizeCustomReminders(raw: unknown): CustomReminderItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: CustomReminderItem[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === "string" && item.id.trim() ? item.id.trim() : "";
+    const label = typeof item.label === "string" && item.label.trim() ? item.label.trim() : "";
+    const message =
+      typeof item.message === "string" && item.message.trim() ? item.message.trim() : "";
+    if (!id || !label || !message) continue;
+    items.push({
+      id,
+      label,
+      message,
+      intervalMinutes:
+        typeof item.intervalMinutes === "number" && Number.isFinite(item.intervalMinutes)
+          ? clamp(Math.round(item.intervalMinutes), 1, 240)
+          : 30,
+      enabled: typeof item.enabled === "boolean" ? item.enabled : true,
+    });
+  }
+  return items;
+}
+
+function sanitizeReactionSettings(raw: unknown): ReactionSettings {
+  if (!isRecord(raw)) {
+    return { ...DEFAULT_REACTION_SETTINGS, customReminders: [] };
+  }
+  return {
+    dragReactionEnabled:
+      typeof raw.dragReactionEnabled === "boolean"
+        ? raw.dragReactionEnabled
+        : DEFAULT_REACTION_SETTINGS.dragReactionEnabled,
+    petHoldReactionEnabled:
+      typeof raw.petHoldReactionEnabled === "boolean"
+        ? raw.petHoldReactionEnabled
+        : DEFAULT_REACTION_SETTINGS.petHoldReactionEnabled,
+    startupGreetingEnabled:
+      typeof raw.startupGreetingEnabled === "boolean"
+        ? raw.startupGreetingEnabled
+        : DEFAULT_REACTION_SETTINGS.startupGreetingEnabled,
+    restReminderEnabled:
+      typeof raw.restReminderEnabled === "boolean"
+        ? raw.restReminderEnabled
+        : DEFAULT_REACTION_SETTINGS.restReminderEnabled,
+    restIntervalMinutes:
+      typeof raw.restIntervalMinutes === "number" && Number.isFinite(raw.restIntervalMinutes)
+        ? clamp(Math.round(raw.restIntervalMinutes), 5, 240)
+        : DEFAULT_REACTION_SETTINGS.restIntervalMinutes,
+    waterReminderEnabled:
+      typeof raw.waterReminderEnabled === "boolean"
+        ? raw.waterReminderEnabled
+        : DEFAULT_REACTION_SETTINGS.waterReminderEnabled,
+    waterIntervalMinutes:
+      typeof raw.waterIntervalMinutes === "number" && Number.isFinite(raw.waterIntervalMinutes)
+        ? clamp(Math.round(raw.waterIntervalMinutes), 5, 240)
+        : DEFAULT_REACTION_SETTINGS.waterIntervalMinutes,
+    customReminders: sanitizeCustomReminders(raw.customReminders),
+  };
 }
 
 export function sanitizeSettings(raw: unknown): PetOverlaySettings {
@@ -193,6 +286,7 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.personaPreset === "string" && raw.personaPreset.trim()
         ? raw.personaPreset
         : INITIAL_PET_SETTINGS.personaPreset,
+    reactions: sanitizeReactionSettings(raw.reactions),
   };
 }
 

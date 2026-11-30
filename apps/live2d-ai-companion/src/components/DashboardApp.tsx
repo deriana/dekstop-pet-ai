@@ -48,8 +48,10 @@ import {
   PERSONA_PROMPTS,
   sanitizePersistedState,
   savePersistedState,
+  type CustomReminderItem,
   type DatabaseMeta,
   type DatabaseSnapshot,
+  type ReactionSettings,
   type TargetFpsOption,
 } from "../utils/storage";
 
@@ -166,6 +168,9 @@ export function DashboardApp() {
   const [devCategoryFilter, setDevCategoryFilter] = useState<"all" | DevLogCategory>("all");
   const [devLevelFilter, setDevLevelFilter] = useState<"all" | DevLogLevel>("all");
   const [devSearch, setDevSearch] = useState<string>("");
+  const [newReminderLabel, setNewReminderLabel] = useState<string>("");
+  const [newReminderMsg, setNewReminderMsg] = useState<string>("");
+  const [newReminderMinutes, setNewReminderMinutes] = useState<number>(30);
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -1308,29 +1313,263 @@ export function DashboardApp() {
                 </div>
               )}
 
-              {chatSubTab === "reactions" && (
-                <div className="dash-card">
-                  <h3>Auto Reaksi & Event Trigger (Mock)</h3>
-                  <div className="dash-table">
-                    <div className="dash-table-row">
-                      <span>Saat karakter diklik</span>
-                      <span className="dash-badge-live">Acak Ekspresi + Bubble</span>
-                    </div>
-                    <div className="dash-table-row">
-                      <span>Saat diangkat / drag</span>
-                      <span className="dash-badge-mock">Surprised / StarEyes</span>
-                    </div>
-                    <div className="dash-table-row">
-                      <span>Pengingat istirahat tiap 1 jam</span>
-                      <span className="dash-badge-mock">Nonaktif</span>
-                    </div>
-                    <div className="dash-table-row">
-                      <span>Sapaan saat membuka aplikasi</span>
-                      <span className="dash-badge-mock">Happy</span>
+              {chatSubTab === "reactions" && (() => {
+                const rx = settings.reactions;
+                const patchReactions = (patch: Partial<ReactionSettings>) => {
+                  patchPetSettings({ reactions: { ...rx, ...patch } });
+                };
+                const testReminderBubble = (label: string, message: string) => {
+                  if (inTauri) {
+                    void emit(PET_EVENTS.TEST_REMINDER, { label, message }).catch(() => {});
+                  }
+                  showToast(`Mengirim bubble pengingat "${label}" ke pet`);
+                };
+
+                return (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <div className="dash-card">
+                    <h3>Auto Reaksi Karakter (Tersimpan di SQLite)</h3>
+                    <div className="dash-toggle-list">
+                      <label className="dash-switch-row">
+                        <div>
+                          <strong>Reaksi saat diangkat / drag (Atas, Bawah, Kiri, Kanan)</strong>
+                          <small>Ekspresi kaget + dialog sesuai arah gerakan saat pet dipindahkan</small>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={rx.dragReactionEnabled}
+                          onChange={(e) => patchReactions({ dragReactionEnabled: e.target.checked })}
+                        />
+                      </label>
+                      <label className="dash-switch-row">
+                        <div>
+                          <strong>Reaksi saat dielus kepala / dipegang tahan</strong>
+                          <small>Gosok area kepala untuk elus, atau tahan klik &gt; 0.5 detik untuk pegang</small>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={rx.petHoldReactionEnabled}
+                          onChange={(e) => patchReactions({ petHoldReactionEnabled: e.target.checked })}
+                        />
+                      </label>
+                      <label className="dash-switch-row">
+                        <div>
+                          <strong>Sapaan otomatis saat aplikasi dibuka</strong>
+                          <small>Menyapa dengan ekspresi ramah begitu karakter selesai dimuat</small>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={rx.startupGreetingEnabled}
+                          onChange={(e) => patchReactions({ startupGreetingEnabled: e.target.checked })}
+                        />
+                      </label>
                     </div>
                   </div>
+
+                  <div className="dash-card">
+                    <h3>Timer Pengingat (Bubble Khusus Pengingat)</h3>
+                    <p className="dash-muted" style={{ marginBottom: 12 }}>
+                      Saat timer aktif berbunyi, karakter menampilkan bubble khusus berwarna kuning-amber
+                      agar mudah dibedakan dari obrolan biasa.
+                    </p>
+
+                    <div className="dash-toggle-list" style={{ marginBottom: 14 }}>
+                      <div className="dash-switch-row" style={{ flexWrap: "wrap", gap: 10 }}>
+                        <div style={{ flex: 1, minWidth: 180 }}>
+                          <strong>Pengingat Istirahat &amp; Peregangan</strong>
+                          <small>Setiap {rx.restIntervalMinutes} menit</small>
+                        </div>
+                        <div className="dash-row-actions">
+                          <input
+                            type="number"
+                            min={5}
+                            max={240}
+                            value={rx.restIntervalMinutes}
+                            onChange={(e) =>
+                              patchReactions({
+                                restIntervalMinutes: Math.max(5, Math.min(240, Number(e.target.value) || 45)),
+                              })
+                            }
+                            style={{ width: 64, padding: "4px 8px", borderRadius: 6 }}
+                            aria-label="Interval istirahat (menit)"
+                          />
+                          <span className="dash-muted" style={{ fontSize: 12 }}>mnt</span>
+                          <button
+                            type="button"
+                            className="dash-btn-secondary"
+                            style={{ padding: "4px 10px", fontSize: 12 }}
+                            onClick={() =>
+                              testReminderBubble(
+                                "Istirahat & Peregangan",
+                                `Sudah ${rx.restIntervalMinutes} menit nih~ Yuk istirahat sebentar, lemaskan bahu dan mata kamu!`,
+                              )
+                            }
+                          >
+                            Tes
+                          </button>
+                          <input
+                            type="checkbox"
+                            checked={rx.restReminderEnabled}
+                            onChange={(e) => patchReactions({ restReminderEnabled: e.target.checked })}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="dash-switch-row" style={{ flexWrap: "wrap", gap: 10 }}>
+                        <div style={{ flex: 1, minWidth: 180 }}>
+                          <strong>Pengingat Minum Air</strong>
+                          <small>Setiap {rx.waterIntervalMinutes} menit</small>
+                        </div>
+                        <div className="dash-row-actions">
+                          <input
+                            type="number"
+                            min={5}
+                            max={240}
+                            value={rx.waterIntervalMinutes}
+                            onChange={(e) =>
+                              patchReactions({
+                                waterIntervalMinutes: Math.max(5, Math.min(240, Number(e.target.value) || 30)),
+                              })
+                            }
+                            style={{ width: 64, padding: "4px 8px", borderRadius: 6 }}
+                            aria-label="Interval minum air (menit)"
+                          />
+                          <span className="dash-muted" style={{ fontSize: 12 }}>mnt</span>
+                          <button
+                            type="button"
+                            className="dash-btn-secondary"
+                            style={{ padding: "4px 10px", fontSize: 12 }}
+                            onClick={() =>
+                              testReminderBubble(
+                                "Minum Air",
+                                "Waktunya minum air putih dulu ya~ Biar tetap fokus dan nggak dehidrasi!",
+                              )
+                            }
+                          >
+                            Tes
+                          </button>
+                          <input
+                            type="checkbox"
+                            checked={rx.waterReminderEnabled}
+                            onChange={(e) => patchReactions({ waterReminderEnabled: e.target.checked })}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <h3 style={{ marginTop: 8 }}>Pengingat Custom (Atur Sendiri)</h3>
+                    <div className="dash-form-stack" style={{ marginBottom: 12 }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <input
+                          type="text"
+                          value={newReminderLabel}
+                          onChange={(e) => setNewReminderLabel(e.target.value)}
+                          placeholder="Judul (misal: Istirahat Mata)"
+                          style={{ flex: 1, minWidth: 150 }}
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          max={240}
+                          value={newReminderMinutes}
+                          onChange={(e) =>
+                            setNewReminderMinutes(Math.max(1, Math.min(240, Number(e.target.value) || 30)))
+                          }
+                          style={{ width: 84 }}
+                          aria-label="Interval custom (menit)"
+                        />
+                        <span className="dash-muted" style={{ alignSelf: "center", fontSize: 12 }}>
+                          menit
+                        </span>
+                      </div>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <input
+                          type="text"
+                          value={newReminderMsg}
+                          onChange={(e) => setNewReminderMsg(e.target.value)}
+                          placeholder="Pesan pengingat yang diucapkan karakter..."
+                          style={{ flex: 1, minWidth: 200 }}
+                        />
+                        <button
+                          type="button"
+                          className="dash-btn-primary"
+                          disabled={!newReminderLabel.trim() || !newReminderMsg.trim()}
+                          onClick={() => {
+                            const item: CustomReminderItem = {
+                              id: `rem-${Date.now()}`,
+                              label: newReminderLabel.trim(),
+                              message: newReminderMsg.trim(),
+                              intervalMinutes: newReminderMinutes,
+                              enabled: true,
+                            };
+                            patchReactions({
+                              customReminders: [...rx.customReminders, item],
+                            });
+                            setNewReminderLabel("");
+                            setNewReminderMsg("");
+                            showToast(`Pengingat "${item.label}" ditambahkan`);
+                          }}
+                        >
+                          + Tambah
+                        </button>
+                      </div>
+                    </div>
+
+                    {rx.customReminders.length === 0 ? (
+                      <p className="dash-muted" style={{ fontSize: 12 }}>
+                        Belum ada pengingat custom. Tambahkan di atas sesuai kebutuhanmu.
+                      </p>
+                    ) : (
+                      <div className="dash-toggle-list">
+                        {rx.customReminders.map((item) => (
+                          <div key={item.id} className="dash-switch-row" style={{ flexWrap: "wrap", gap: 8 }}>
+                            <div style={{ flex: 1, minWidth: 180 }}>
+                              <strong>
+                                {item.label} ({item.intervalMinutes} mnt)
+                              </strong>
+                              <small>{item.message}</small>
+                            </div>
+                            <div className="dash-row-actions">
+                              <button
+                                type="button"
+                                className="dash-btn-secondary"
+                                style={{ padding: "4px 10px", fontSize: 12 }}
+                                onClick={() => testReminderBubble(item.label, item.message)}
+                              >
+                                Tes
+                              </button>
+                              <input
+                                type="checkbox"
+                                checked={item.enabled}
+                                onChange={(e) =>
+                                  patchReactions({
+                                    customReminders: rx.customReminders.map((r) =>
+                                      r.id === item.id ? { ...r, enabled: e.target.checked } : r,
+                                    ),
+                                  })
+                                }
+                              />
+                              <button
+                                type="button"
+                                className="dash-btn-danger"
+                                style={{ padding: "4px 10px", fontSize: 12 }}
+                                onClick={() =>
+                                  patchReactions({
+                                    customReminders: rx.customReminders.filter((r) => r.id !== item.id),
+                                  })
+                                }
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
+                );
+              })()}
             </section>
           )}
 

@@ -131,6 +131,48 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   transform: translateX(-50%) rotate(45deg);
 }
 
+.miri-speech-bubble.is-reminder {
+  background: rgba(44, 30, 10, 0.95);
+  border-color: rgba(251, 191, 36, 0.55);
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.25);
+  text-align: left;
+  padding: 9px 12px;
+}
+
+.miri-speech-bubble.is-reminder::after {
+  background: rgba(44, 30, 10, 0.95);
+  border-right-color: rgba(251, 191, 36, 0.55);
+  border-bottom-color: rgba(251, 191, 36, 0.55);
+}
+
+.miri-reminder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #fcd34d;
+  letter-spacing: 0.02em;
+}
+
+.miri-reminder-ok {
+  appearance: none;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.16);
+  color: #fef3c7;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.miri-reminder-ok:hover {
+  background: rgba(251, 191, 36, 0.28);
+}
+
 /* Momoi-style compact floating mock chat bar anchored tightly at character's feet */
 .miri-pet-bar-anchor {
   position: absolute;
