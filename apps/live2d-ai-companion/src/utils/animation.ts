@@ -37,8 +37,8 @@ export function computeAdaptiveScale(
   const safeCanvasW = Math.max(canvasWidth, 100);
   const safeCanvasH = Math.max(canvasHeight, 100);
 
-  const fitX = (safeCanvasW * 0.88) / safeModelW;
-  const fitY = (safeCanvasH * 0.88) / safeModelH;
+  const fitX = (safeCanvasW * 0.96) / safeModelW;
+  const fitY = (safeCanvasH * 1.02) / safeModelH;
   const baseFit = Math.min(fitX, fitY);
 
   return baseFit * clamp(userScaleMultiplier, 0.5, 1.8);

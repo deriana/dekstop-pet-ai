@@ -142,6 +142,8 @@ export class Live2DEngine {
   private readonly handleResizeBound: () => void;
   private readonly handleVisibilityBound: () => void;
   private readonly handleTickBound: (deltaFrames: number) => void;
+  private readonly handleBeforeModelUpdateBound: () => void;
+  private latestDeltaSeconds = 1 / 60;
 
   constructor(
     container: HTMLElement,
@@ -155,6 +157,7 @@ export class Live2DEngine {
     this.handleResizeBound = this.layoutModel.bind(this);
     this.handleVisibilityBound = this.handleVisibilityChange.bind(this);
     this.handleTickBound = this.onTick.bind(this);
+    this.handleBeforeModelUpdateBound = this.applyFrameParameters.bind(this);
   }
 
   async initialize(modelUrl: string = MODEL_URL): Promise<void> {
@@ -238,6 +241,22 @@ export class Live2DEngine {
       this.app.stage.addChild(loadedModel);
       this.layoutModel();
 
+      // Apply procedural parameters AFTER Cubism loadParameters/motion/physics and BEFORE coreModel.update()
+      (loadedModel.internalModel as unknown as PIXI.utils.EventEmitter | undefined)?.on(
+        "beforeModelUpdate",
+        this.handleBeforeModelUpdateBound,
+      );
+
+      // Start Idle motion loop if declared by the model manifest
+      try {
+        const defs = loadedModel.internalModel?.motionManager?.definitions;
+        if (defs && "Idle" in defs) {
+          void loadedModel.motion("Idle", 0, 1);
+        }
+      } catch {
+        // Ignore if Idle motion is absent
+      }
+
       this.callbacks.onReady?.(
         this.availableExpressions,
         this.paramManager.getAvailableParameters(),
@@ -278,14 +297,25 @@ export class Live2DEngine {
   }
 
   /**
-   * Returns true if a point (canvas-relative CSS pixels) hits the rendered model bounds.
+   * Returns true if a point (canvas-relative CSS pixels) hits the character silhouette
+   * using pure-CPU anatomical bounds (never touches WebGL state).
    */
   isPointInsideCharacter(localX: number, localY: number): boolean {
     if (!this.model) return false;
     const bounds = this.model.getBounds();
-    // Tighten horizontal padding slightly so transparent outer canvas margins stay passable
-    const padX = bounds.width * 0.16;
-    const padTop = bounds.height * 0.06;
+    if (
+      localX < bounds.x ||
+      localX > bounds.x + bounds.width ||
+      localY < bounds.y ||
+      localY > bounds.y + bounds.height
+    ) {
+      return false;
+    }
+
+    const relY = (localY - bounds.y) / Math.max(bounds.height, 1);
+    const padXRatio = relY < 0.28 ? 0.28 : relY < 0.65 ? 0.16 : 0.22;
+    const padX = bounds.width * padXRatio;
+    const padTop = bounds.height * 0.04;
     return (
       localX >= bounds.x + padX &&
       localX <= bounds.x + bounds.width - padX &&
@@ -379,7 +409,7 @@ export class Live2DEngine {
     this.model.scale.set(scale);
     this.model.anchor.set(0.5, 0.5);
     this.model.x = width * 0.5;
-    this.model.y = height * 0.54;
+    this.model.y = height * 0.45;
   }
 
   private handleVisibilityChange(): void {
@@ -392,10 +422,14 @@ export class Live2DEngine {
   }
 
   private onTick(deltaFrames: number): void {
+    // Store clamped frame delta for applyFrameParameters() invoked during beforeModelUpdate
+    this.latestDeltaSeconds = clamp(deltaFrames / 60, 0.001, 0.1);
+  }
+
+  private applyFrameParameters(): void {
     if (!this.model || !this.paramManager) return;
 
-    // Convert PIXI delta (1.0 ~= 16.67ms at 60fps) to clamped seconds
-    const deltaSeconds = clamp(deltaFrames / 60, 0.001, 0.1);
+    const deltaSeconds = this.latestDeltaSeconds;
 
     // Return gaze smoothly toward center when pointer is inactive for > 3 seconds
     this.pointerIdleSeconds += deltaSeconds;
@@ -460,6 +494,10 @@ export class Live2DEngine {
     }
 
     if (this.model) {
+      (this.model.internalModel as unknown as PIXI.utils.EventEmitter | undefined)?.off(
+        "beforeModelUpdate",
+        this.handleBeforeModelUpdateBound,
+      );
       const m = this.model;
       this.model = null;
       try {

@@ -31,6 +31,9 @@ export function useWindowInteraction({
   const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
   const draggingRef = useRef<boolean>(false);
   const hasMountedScaleRef = useRef<boolean>(false);
+  const lastPassthroughRef = useRef<boolean | null>(null);
+  const clickThroughRef = useRef<boolean>(clickThrough);
+  clickThroughRef.current = clickThrough;
 
   const setIgnoreCursor = useCallback(async (ignore: boolean) => {
     if (!isTauriRuntime()) return;
@@ -120,9 +123,50 @@ export function useWindowInteraction({
       })
       .catch(() => {});
 
-    listen<{ nx: number; ny: number }>("global-cursor-move", (event) => {
-      onGlobalCursorMove?.(event.payload.nx, event.payload.ny);
-    })
+    listen<{ nx: number; ny: number; lx?: number; ly?: number; inWindow?: boolean }>(
+      "global-cursor-move",
+      (event) => {
+        const { nx, ny, lx, ly, inWindow } = event.payload;
+        onGlobalCursorMove?.(nx, ny);
+
+        if (
+          clickThroughRef.current ||
+          draggingRef.current ||
+          pointerDownPosRef.current !== null ||
+          typeof lx !== "number" ||
+          typeof ly !== "number"
+        ) {
+          return;
+        }
+
+        let overInteractiveDom = false;
+        if (inWindow) {
+          const nodes = document.querySelectorAll<HTMLElement>('[data-interactive="true"]');
+          for (const el of nodes) {
+            const rect = el.getBoundingClientRect();
+            if (
+              lx >= rect.left - 4 &&
+              lx <= rect.right + 4 &&
+              ly >= rect.top - 4 &&
+              ly <= rect.bottom + 4
+            ) {
+              overInteractiveDom = true;
+              break;
+            }
+          }
+        }
+
+        const hit =
+          Boolean(inWindow) &&
+          (overInteractiveDom || (isPointInsideCharacter?.(lx, ly) ?? false));
+        const passthrough = !hit;
+
+        if (passthrough !== lastPassthroughRef.current) {
+          lastPassthroughRef.current = passthrough;
+          void invoke("set_hover_passthrough", { passthrough }).catch(() => {});
+        }
+      },
+    )
       .then((fn) => {
         unlistenCursor = fn;
       })
@@ -133,7 +177,7 @@ export function useWindowInteraction({
       unlistenTop?.();
       unlistenCursor?.();
     };
-  }, [onClickThroughSync, onAlwaysOnTopSync, onGlobalCursorMove]);
+  }, [onClickThroughSync, onAlwaysOnTopSync, onGlobalCursorMove, isPointInsideCharacter]);
 
   // Keep native always-on-top aligned if changed locally
   useEffect(() => {

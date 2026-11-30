@@ -13,8 +13,8 @@ use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WindowEvent,
 };
 
-const BASE_WINDOW_WIDTH: f64 = 460.0;
-const BASE_WINDOW_HEIGHT: f64 = 580.0;
+const BASE_WINDOW_WIDTH: f64 = 260.0;
+const BASE_WINDOW_HEIGHT: f64 = 450.0;
 
 struct SharedInteractionState {
     click_through: AtomicBool,
@@ -25,6 +25,117 @@ struct SharedInteractionState {
 struct GlobalCursorPayload {
     nx: f64,
     ny: f64,
+    lx: f64,
+    ly: f64,
+    #[serde(rename = "inWindow")]
+    in_window: bool,
+}
+
+#[cfg(target_os = "linux")]
+fn hyprland_ipc_request(socket_path: &str, cmd: &str) -> Option<String> {
+    use std::io::{Read, Write};
+    use std::os::unix::net::UnixStream;
+
+    let mut stream = UnixStream::connect(socket_path).ok()?;
+    stream.set_read_timeout(Some(Duration::from_millis(40))).ok()?;
+    stream.set_write_timeout(Some(Duration::from_millis(40))).ok()?;
+    stream.write_all(cmd.as_bytes()).ok()?;
+    let mut out = String::new();
+    stream.read_to_string(&mut out).ok()?;
+    Some(out)
+}
+
+#[cfg(target_os = "linux")]
+fn query_hyprland_geometry() -> Option<(f64, f64, f64, f64, f64, f64)> {
+    let runtime_dir = std::env::var("XDG_RUNTIME_DIR").ok()?;
+    let sig = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok()?;
+    let socket_path = format!("{runtime_dir}/hypr/{sig}/.socket.sock");
+
+    let cursor_raw = hyprland_ipc_request(&socket_path, "cursorpos")?;
+    let mut parts = cursor_raw.trim().split(',');
+    let cx: f64 = parts.next()?.trim().parse().ok()?;
+    let cy: f64 = parts.next()?.trim().parse().ok()?;
+
+    let clients_raw = hyprland_ipc_request(&socket_path, "j/clients")?;
+    let clients: serde_json::Value = serde_json::from_str(&clients_raw).ok()?;
+    let arr = clients.as_array()?;
+    let pet = arr.iter().find(|c| {
+        c.get("class").and_then(|v| v.as_str()) == Some("live2d-ai-companion")
+            && c.get("title").and_then(|v| v.as_str()) == Some("Live2D Pet Overlay")
+    })?;
+
+    let at = pet.get("at")?.as_array()?;
+    let size = pet.get("size")?.as_array()?;
+    let wx = at.first()?.as_f64()?;
+    let wy = at.get(1)?.as_f64()?;
+    let ww = size.first()?.as_f64()?.max(1.0);
+    let wh = size.get(1)?.as_f64()?.max(1.0);
+    Some((cx, cy, wx, wy, ww, wh))
+}
+
+#[cfg(target_os = "linux")]
+fn set_widget_tree_input_passthrough(widget: &gtk::Widget, ignore: bool) {
+    use gtk::prelude::*;
+
+    if ignore {
+        let empty = cairo::Region::create();
+        widget.input_shape_combine_region(Some(&empty));
+        if let Some(gdk_win) = widget.window() {
+            gdk_win.input_shape_combine_region(&empty, 0, 0);
+        }
+    } else {
+        widget.input_shape_combine_region(None);
+    }
+
+    if let Ok(container) = widget.clone().downcast::<gtk::Container>() {
+        for child in container.children() {
+            set_widget_tree_input_passthrough(&child, ignore);
+        }
+    }
+}
+
+fn apply_cursor_ignore(pet: &tauri::WebviewWindow, ignore: bool) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let pet_clone = pet.clone();
+        pet.run_on_main_thread(move || {
+            use gtk::prelude::{Cast, WidgetExt};
+            if let Ok(gtk_win) = pet_clone.gtk_window() {
+                let widget = gtk_win.upcast::<gtk::Widget>();
+                set_widget_tree_input_passthrough(&widget, ignore);
+                widget.queue_draw();
+            }
+        })
+        .map_err(|err| format!("Failed to schedule Linux input passthrough: {err}"))?;
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        pet.set_ignore_cursor_events(ignore)
+            .map_err(|err| format!("Failed to update ignore cursor state: {err}"))?;
+        Ok(())
+    }
+}
+
+/// Enables or disables automatic transparent-region click-through while manual
+/// Click-Through lock is off.
+#[tauri::command]
+fn set_hover_passthrough(
+    app: AppHandle,
+    state: State<'_, Arc<SharedInteractionState>>,
+    passthrough: bool,
+) -> Result<(), String> {
+    if state.click_through.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    if let Some(pet) = app.get_webview_window("main") {
+        if passthrough != state.current_ignore.load(Ordering::SeqCst) {
+            apply_cursor_ignore(&pet, passthrough)?;
+            state.current_ignore.store(passthrough, Ordering::SeqCst);
+        }
+    }
+    Ok(())
 }
 
 /// Enables or disables Click-Through mode on the transparent pet overlay window (`main`).
@@ -38,8 +149,7 @@ fn set_ignore_cursor(
 ) -> Result<(), String> {
     state.click_through.store(ignore, Ordering::SeqCst);
     if let Some(pet) = app.get_webview_window("main") {
-        pet.set_ignore_cursor_events(ignore)
-            .map_err(|err| format!("Failed to update ignore cursor state: {err}"))?;
+        apply_cursor_ignore(&pet, ignore)?;
         state.current_ignore.store(ignore, Ordering::SeqCst);
     }
     let _ = app.emit("click-through-changed", ignore);
@@ -163,11 +273,11 @@ pub fn run() {
                 let _ = pet_window.set_ignore_cursor_events(false);
 
                 // Lightweight 20Hz OS cursor monitor on the pet overlay:
-                // 1) In normal mode, empty transparent corners pass clicks straight to desktop
-                // 2) In click-through mode, full pet overlay passes clicks through
-                // 3) Streams normalized global cursor position so Live2D eyes track across the whole desktop
+                // 1) Streams global & window-local cursor coordinates (native on X11/Win/Mac,
+                //    Hyprland IPC socket fallback on Wayland)
+                // 2) Frontend hit-tests exact character alpha + interactive DOM elements and
+                //    toggles `set_hover_passthrough` so empty areas pass clicks through
                 let win_handle = pet_window.clone();
-                let poller_state = shared_state.clone();
                 thread::spawn(move || {
                     let mut last_cx = f64::NAN;
                     let mut last_cy = f64::NAN;
@@ -179,50 +289,49 @@ pub fn run() {
                             continue;
                         }
 
-                        let (Ok(cursor), Ok(pos), Ok(size), Ok(sf)) = (
+                        #[cfg(target_os = "linux")]
+                        let hypr_coords = query_hyprland_geometry()
+                            .map(|(cx, cy, wx, wy, ww, wh)| (cx, cy, cx - wx, cy - wy, ww, wh));
+                        #[cfg(not(target_os = "linux"))]
+                        let hypr_coords: Option<(f64, f64, f64, f64, f64, f64)> = None;
+
+                        let coords: Option<(f64, f64, f64, f64, f64, f64)> = if hypr_coords.is_some() {
+                            hypr_coords
+                        } else if let (Ok(cursor), Ok(pos), Ok(size), Ok(sf)) = (
                             win_handle.cursor_position(),
                             win_handle.outer_position(),
                             win_handle.outer_size(),
                             win_handle.scale_factor(),
-                        ) else {
+                        ) {
+                            let lw = (size.width as f64 / sf).max(1.0);
+                            let lh = (size.height as f64 / sf).max(1.0);
+                            let lx = (cursor.x - pos.x as f64) / sf;
+                            let ly = (cursor.y - pos.y as f64) / sf;
+                            Some((cursor.x, cursor.y, lx, ly, lw, lh))
+                        } else {
+                            None
+                        };
+
+                        let Some((cx, cy, lx, ly, lw, lh)) = coords else {
                             continue;
                         };
 
-                        let lw = (size.width as f64 / sf).max(1.0);
-                        let lh = (size.height as f64 / sf).max(1.0);
-                        let lx = (cursor.x - pos.x as f64) / sf;
-                        let ly = (cursor.y - pos.y as f64) / sf;
-
-                        let click_through = poller_state.click_through.load(Ordering::SeqCst);
-                        let in_window = lx >= 0.0 && lx <= lw && ly >= 0.0 && ly <= lh;
-
-                        // Interactive core: central character + compact bottom chat bar + subtle top controls
-                        let in_interactive_core = lx >= lw * 0.14
-                            && lx <= lw * 0.86
-                            && ly >= lh * 0.06
-                            && ly <= lh * 0.99;
-
-                        let should_ignore = if click_through {
-                            true
-                        } else {
-                            in_window && !in_interactive_core
-                        };
-
-                        if should_ignore != poller_state.current_ignore.load(Ordering::SeqCst) {
-                            if win_handle.set_ignore_cursor_events(should_ignore).is_ok() {
-                                poller_state
-                                    .current_ignore
-                                    .store(should_ignore, Ordering::SeqCst);
-                            }
-                        }
-
-                        if (cursor.x - last_cx).abs() > 1.5 || (cursor.y - last_cy).abs() > 1.5 {
-                            last_cx = cursor.x;
-                            last_cy = cursor.y;
+                        if (cx - last_cx).abs() > 1.5 || (cy - last_cy).abs() > 1.5 {
+                            last_cx = cx;
+                            last_cy = cy;
+                            let in_window = lx >= 0.0 && lx <= lw && ly >= 0.0 && ly <= lh;
                             let nx = ((lx / lw) * 2.0 - 1.0).clamp(-1.0, 1.0);
                             let ny = ((ly / lh) * 2.0 - 1.0).clamp(-1.0, 1.0);
-                            let _ = win_handle
-                                .emit("global-cursor-move", GlobalCursorPayload { nx, ny });
+                            let _ = win_handle.emit(
+                                "global-cursor-move",
+                                GlobalCursorPayload {
+                                    nx,
+                                    ny,
+                                    lx,
+                                    ly,
+                                    in_window,
+                                },
+                            );
                         }
                     }
                 });
@@ -264,12 +373,12 @@ pub fn run() {
                             let _ = dash.set_focus();
                         }
                     }
-                    "toggle_click_through" => {
+                        "toggle_click_through" => {
                         if let Some(pet) = app.get_webview_window("main") {
                             let state = app.state::<Arc<SharedInteractionState>>();
                             let next = !state.click_through.load(Ordering::SeqCst);
                             state.click_through.store(next, Ordering::SeqCst);
-                            let _ = pet.set_ignore_cursor_events(next);
+                            let _ = apply_cursor_ignore(&pet, next);
                             state.current_ignore.store(next, Ordering::SeqCst);
                             let _ = app.emit("click-through-changed", next);
                         }
@@ -298,6 +407,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_ignore_cursor,
+            set_hover_passthrough,
             set_window_scale,
             set_always_on_top,
             set_pet_visible,

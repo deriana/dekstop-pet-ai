@@ -12,6 +12,27 @@ if (isDashboard) {
   document.body.classList.add("mode-dashboard");
 }
 
+// Disable browser/WebView zoom (Ctrl+Scroll, pinch, Ctrl +/-/0)
+window.addEventListener(
+  "wheel",
+  (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+    }
+  },
+  { passive: false, capture: true },
+);
+
+window.addEventListener(
+  "keydown",
+  (e) => {
+    if ((e.ctrlKey || e.metaKey) && ["+", "-", "=", "_", "0"].includes(e.key)) {
+      e.preventDefault();
+    }
+  },
+  { capture: true },
+);
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     {isDashboard ? <DashboardApp /> : <App />}
