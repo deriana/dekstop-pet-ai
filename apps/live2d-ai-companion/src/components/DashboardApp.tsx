@@ -5,6 +5,7 @@ import type { PetOverlaySettings } from "../App";
 import { HomeTab } from "./HomeTab";
 import { Live2DBlueprint } from "./Live2DBlueprint";
 import { PersonaTab } from "./PersonaTab";
+import { SettingsTab } from "./SettingsTab";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import {
   getProviderPreset,
@@ -54,7 +55,6 @@ import {
   type DatabaseMeta,
   type DatabaseSnapshot,
   type ReactionSettings,
-  type TargetFpsOption,
 } from "../utils/storage";
 
 type SidebarTab =
@@ -656,7 +656,7 @@ export function DashboardApp() {
             }
             title="Ganti Tema Dark / Light"
           >
-            {settings.theme === "light" ? "☀️ Light" : "🌙 Dark"}
+            {settings.theme === "light" ? "Light" : "Dark"}
           </button>
           <span className="dash-pill-badge">Ruriru • v0.1.0</span>
           <select
@@ -1798,172 +1798,38 @@ export function DashboardApp() {
 
           {/* TAB 6: SETTINGS */}
           {activeTab === "settings" && (
-            <section className="dash-section">
-              <div className="dash-section-head">
-                <h1>{t.sections.settings}</h1>
-                <span className="dash-badge-live">{t.common.sqliteActive}</span>
-              </div>
-
-              <div className="dash-card">
-                <h3>Kontrol Window Pet (Live)</h3>
-                <div className="dash-toggle-list">
-                  <label className="dash-switch-row">
-                    <div>
-                      <strong>Click-Through Mode (Tembus Klik)</strong>
-                      <small>
-                        Klik pada karakter tembus ke aplikasi belakang; matikan kembali dari sini
-                        atau System Tray
-                      </small>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={settings.clickThrough}
-                      onChange={(e) => patchPetSettings({ clickThrough: e.target.checked })}
-                    />
-                  </label>
-
-                  <label className="dash-switch-row">
-                    <div>
-                      <strong>Always on Top</strong>
-                      <small>Karakter selalu tampil di atas jendela aplikasi lain</small>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={settings.alwaysOnTop}
-                      onChange={(e) => patchPetSettings({ alwaysOnTop: e.target.checked })}
-                    />
-                  </label>
-
-                  <label className="dash-switch-row">
-                    <div>
-                      <strong>Tampilkan Karakter di Desktop</strong>
-                      <small>Sembunyikan sementara tanpa menutup aplikasi</small>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={petVisible}
-                      onChange={(e) => togglePetVisible(e.target.checked)}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div className="dash-card">
-                <div className="dash-card-top">
-                  <h3>Database &amp; Backup (SQLite)</h3>
-                  <span className="dash-badge-live">{t.common.sqliteActive}</span>
-                </div>
-                <p className="dash-muted">
-                  Semua pengaturan aplikasi, konfigurasi AI, slot model custom, dan riwayat chat
-                  sementara disimpan di SQLite lokal (<code>ruriru.db</code>).
-                </p>
-                <div className="dash-table" style={{ marginBottom: 12 }}>
-                  <div className="dash-table-row">
-                    <span>Lokasi Database</span>
-                    <code style={{ maxWidth: 420, overflow: "hidden", textOverflow: "ellipsis" }}>
-                      {dbMeta?.dbPath ?? "AppData/ruriru.db"}
-                    </code>
-                  </div>
-                  <div className="dash-table-row">
-                    <span>Ukuran File</span>
-                    <span>
-                      {dbMeta ? `${(dbMeta.dbSizeBytes / 1024).toFixed(1)} KB` : "-"}
-                    </span>
-                  </div>
-                  <div className="dash-table-row">
-                    <span>Data Tersimpan</span>
-                    <span>
-                      {customModels.length} model custom • {chatMessages.length} pesan chat
-                    </span>
-                  </div>
-                </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className="dash-btn-primary"
-                    disabled={isBusyBackup}
-                    onClick={() => void handleExportBackup()}
-                  >
-                    {isBusyBackup ? "Memproses..." : "Export Backup (.db / .json)"}
-                  </button>
-                  <button
-                    type="button"
-                    className="dash-btn-secondary"
-                    disabled={isBusyBackup}
-                    onClick={() => void handleImportBackup()}
-                  >
-                    Import / Restore Backup
-                  </button>
-                </div>
-              </div>
-
-              <div className="dash-card">
-                <h3>Sistem &amp; Performa</h3>
-                <div className="dash-toggle-list">
-                  <label className="dash-switch-row">
-                    <div>
-                      <strong>Jalankan Otomatis Saat Startup OS (Nonaktif Saat Dev)</strong>
-                      <small>Dimatikan sementara selama tahap development agar tidak mendaftarkan binary debug</small>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={false}
-                      disabled
-                    />
-                  </label>
-                  <div className="dash-switch-row">
-                    <div>
-                      <strong>Target Frame Rate (Live • SQLite)</strong>
-                      <small>
-                        Membatasi PIXI ticker maxFPS untuk menghemat daya GPU (aktual:{" "}
-                        {liveFps !== null ? `${liveFps} FPS` : "-"})
-                      </small>
-                    </div>
-                    <select
-                      className="dash-compact-select"
-                      value={settings.targetFps}
-                      onChange={(e) => {
-                        const nextFps = Number(e.target.value) as TargetFpsOption;
-                        patchPetSettings({ targetFps: nextFps });
-                        showToast(`Target frame rate diatur ke ${nextFps} FPS`);
-                      }}
-                    >
-                      <option value={30}>30 FPS (Hemat Daya)</option>
-                      <option value={60}>60 FPS (Standar)</option>
-                      <option value={120}>120 FPS (Halus)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="dash-actions-row">
-                  <button
-                    type="button"
-                    className="dash-btn-secondary"
-                    onClick={() => {
-                      clearPersistedState();
-                      setCustomModels([]);
-                      switchModel(DEFAULT_MODEL_ID, []);
-                      setLanguage("Indonesia");
-                      patchPetSettings({
-                        ...INITIAL_PET_SETTINGS,
-                      });
-                      showToast("Pengaturan & penyimpanan lokal dikembalikan ke default");
-                    }}
-                  >
-                    Reset Default
-                  </button>
-                  <button
-                    type="button"
-                    className="dash-btn-danger"
-                    onClick={() => {
-                      if (inTauri) void invoke("exit_companion");
-                    }}
-                  >
-                    Keluar Aplikasi
-                  </button>
-                </div>
-              </div>
-            </section>
+            <SettingsTab
+              title={t.sections.settings}
+              sqliteStatusLabel={t.common.sqliteActive}
+              settings={settings}
+              petVisible={petVisible}
+              liveFps={liveFps}
+              language={language}
+              dbMeta={dbMeta}
+              customModelsCount={customModels.length}
+              chatMessagesCount={chatMessages.length}
+              isBusyBackup={isBusyBackup}
+              inTauri={inTauri}
+              onPatchSettings={patchPetSettings}
+              onTogglePetVisible={togglePetVisible}
+              onChangeLanguage={setLanguage}
+              onExportBackup={() => void handleExportBackup()}
+              onImportBackup={() => void handleImportBackup()}
+              onResetDefaults={() => {
+                clearPersistedState();
+                setCustomModels([]);
+                switchModel(DEFAULT_MODEL_ID, []);
+                setLanguage("Indonesia");
+                patchPetSettings({
+                  ...INITIAL_PET_SETTINGS,
+                });
+                showToast("Pengaturan & penyimpanan lokal dikembalikan ke default");
+              }}
+              onExitApp={() => {
+                if (inTauri) void invoke("exit_companion");
+              }}
+              onShowToast={showToast}
+            />
           )}
 
           {/* TAB 7: LIVE2D EDITOR / INSPECTOR */}
