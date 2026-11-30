@@ -149,6 +149,36 @@ export function useWindowInteraction({
     }
   }, []);
 
+  const updateHoverPassthrough = useCallback(
+    (lx: number, ly: number, inWindow: boolean) => {
+      let overInteractiveDom = false;
+      if (inWindow) {
+        const nodes = document.querySelectorAll<HTMLElement>('[data-interactive="true"]');
+        for (const el of nodes) {
+          const rect = el.getBoundingClientRect();
+          if (
+            lx >= rect.left - 4 &&
+            lx <= rect.right + 4 &&
+            ly >= rect.top - 4 &&
+            ly <= rect.bottom + 4
+          ) {
+            overInteractiveDom = true;
+            break;
+          }
+        }
+      }
+
+      const hit =
+        inWindow && (overInteractiveDom || (isPointInsideCharacter?.(lx, ly) ?? false));
+      const passthrough = !hit;
+      if (isTauriRuntime() && passthrough !== lastPassthroughRef.current) {
+        lastPassthroughRef.current = passthrough;
+        void invoke("set_hover_passthrough", { passthrough }).catch(() => {});
+      }
+    },
+    [isPointInsideCharacter],
+  );
+
   useEffect(() => {
     if (!isTauriRuntime()) return;
     if (!hasMountedScaleRef.current) {
@@ -216,32 +246,7 @@ export function useWindowInteraction({
           return;
         }
 
-        let overInteractiveDom = false;
-        if (inWindow) {
-          const nodes = document.querySelectorAll<HTMLElement>('[data-interactive="true"]');
-          for (const el of nodes) {
-            const rect = el.getBoundingClientRect();
-            if (
-              lx >= rect.left - 4 &&
-              lx <= rect.right + 4 &&
-              ly >= rect.top - 4 &&
-              ly <= rect.bottom + 4
-            ) {
-              overInteractiveDom = true;
-              break;
-            }
-          }
-        }
-
-        const hit =
-          Boolean(inWindow) &&
-          (overInteractiveDom || (isPointInsideCharacter?.(lx, ly) ?? false));
-        const passthrough = !hit;
-
-        if (passthrough !== lastPassthroughRef.current) {
-          lastPassthroughRef.current = passthrough;
-          void invoke("set_hover_passthrough", { passthrough }).catch(() => {});
-        }
+        updateHoverPassthrough(lx, ly, Boolean(inWindow));
 
         if (inWindow) {
           detectHeadPet(lx, ly, window.innerHeight || 485);
@@ -263,7 +268,7 @@ export function useWindowInteraction({
     onClickThroughSync,
     onAlwaysOnTopSync,
     onGlobalCursorMove,
-    isPointInsideCharacter,
+    updateHoverPassthrough,
   ]);
 
   // Keep native always-on-top aligned if changed locally
@@ -331,26 +336,7 @@ export function useWindowInteraction({
       const localY = e.clientY - rect.top;
 
       if (!clickThroughRef.current && !draggingRef.current && pointerDownPosRef.current === null) {
-        let overInteractiveDom = false;
-        const nodes = document.querySelectorAll<HTMLElement>('[data-interactive="true"]');
-        for (const el of nodes) {
-          const r = el.getBoundingClientRect();
-          if (
-            localX >= r.left - 4 &&
-            localX <= r.right + 4 &&
-            localY >= r.top - 4 &&
-            localY <= r.bottom + 4
-          ) {
-            overInteractiveDom = true;
-            break;
-          }
-        }
-        const hit = overInteractiveDom || (isPointInsideCharacter?.(localX, localY) ?? false);
-        const passthrough = !hit;
-        if (isTauriRuntime() && passthrough !== lastPassthroughRef.current) {
-          lastPassthroughRef.current = passthrough;
-          void invoke("set_hover_passthrough", { passthrough }).catch(() => {});
-        }
+        updateHoverPassthrough(localX, localY, true);
       }
 
       if (rightPettingRef.current) {
@@ -410,7 +396,7 @@ export function useWindowInteraction({
         detectHeadPet(e.clientX - rect.left, e.clientY - rect.top, rect.height);
       }
     },
-    [clearHoldTimer, detectHeadPet, isPointInsideCharacter, onCharacterDragStart, startWindowDrag],
+    [clearHoldTimer, detectHeadPet, onCharacterDragStart, startWindowDrag, updateHoverPassthrough],
   );
 
   const handleCanvasPointerUp = useCallback(

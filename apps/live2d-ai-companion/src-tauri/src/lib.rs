@@ -691,8 +691,7 @@ pub fn run() {
                 let win_handle = pet_window.clone();
                 let cursor_app_handle = app.handle().clone();
                 thread::spawn(move || {
-                    let mut last_cx = f64::NAN;
-                    let mut last_cy = f64::NAN;
+                    let mut last_cursor: Option<(f64, f64)> = None;
 
                     loop {
                         thread::sleep(Duration::from_millis(16));
@@ -728,13 +727,12 @@ pub fn run() {
                             continue;
                         };
 
-                        if last_cx.is_nan()
-                            || last_cy.is_nan()
-                            || (cx - last_cx).abs() > 1.5
-                            || (cy - last_cy).abs() > 1.5
-                        {
-                            last_cx = cx;
-                            last_cy = cy;
+                        let moved = match last_cursor {
+                            None => true,
+                            Some((px, py)) => (cx - px).abs() > 1.5 || (cy - py).abs() > 1.5,
+                        };
+                        if moved {
+                            last_cursor = Some((cx, cy));
                             let in_window = lx >= 0.0 && lx <= lw && ly >= 0.0 && ly <= lh;
                             let nx = ((lx / lw) * 2.0 - 1.0).clamp(-1.0, 1.0);
                             let ny = ((ly / lh) * 2.0 - 1.0).clamp(-1.0, 1.0);
