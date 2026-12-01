@@ -26,6 +26,8 @@ struct SharedInteractionState {
     click_through: AtomicBool,
     current_ignore: AtomicBool,
     resize_seq: AtomicU64,
+    /// Last requested pet scale (f64 bits) so it can be re-applied after hide/show or recreate.
+    pet_scale_bits: AtomicU64,
 }
 
 #[derive(Clone, Serialize)]
@@ -283,10 +285,36 @@ fn set_window_scale(
     state: State<'_, Arc<SharedInteractionState>>,
     scale: f64,
 ) -> Result<(), String> {
+    apply_window_scale(&app, state.inner(), scale)
+}
+
+/// Re-applies the last requested pet scale after the window is shown again or recreated.
+/// Hyprland re-evaluates window rules (e.g. a fixed default `size`) every time the window is
+/// mapped, which otherwise snaps the pet back to the default size.
+fn reapply_pet_scale_later(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        for delay_ms in [250u64, 700, 1500] {
+            thread::sleep(Duration::from_millis(delay_ms));
+            let state = app.state::<Arc<SharedInteractionState>>();
+            let scale = f64::from_bits(state.pet_scale_bits.load(Ordering::SeqCst));
+            if (scale - 1.0).abs() > 0.001 {
+                let _ = apply_window_scale(&app, state.inner(), scale);
+            }
+        }
+    });
+}
+
+fn apply_window_scale(
+    app: &AppHandle,
+    state: &Arc<SharedInteractionState>,
+    scale: f64,
+) -> Result<(), String> {
     let Some(pet) = app.get_webview_window("main") else {
         return Ok(());
     };
     let clamped = scale.clamp(0.55, 2.0);
+    state.pet_scale_bits.store(clamped.to_bits(), Ordering::SeqCst);
     let target_w = (BASE_WINDOW_WIDTH * clamped).round();
     let target_h = (BASE_WINDOW_HEIGHT * clamped).round();
 
@@ -334,7 +362,7 @@ fn set_window_scale(
     // dispatch exact resize via Hyprland Lua IPC, then re-lock `resizable(false)`
     // (preserving the new size_request so GTK never snaps small scales back to default).
     let pet_clone = pet.clone();
-    let state_clone = state.inner().clone();
+    let state_clone = state.clone();
     let tw_u32 = target_w as u32;
     let th_u32 = target_h as u32;
     thread::spawn(move || {
@@ -417,6 +445,7 @@ fn set_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> {
         let pet = ensure_pet_window(&app)?;
         let _ = pet.unminimize();
         pet.show().map_err(|e| format!("Failed to show pet: {e}"))?;
+        reapply_pet_scale_later(&app);
         let _ = app.emit("pet-visibility-changed", true);
     } else if let Some(pet) = app.get_webview_window("main") {
         pet.hide().map_err(|e| format!("Failed to hide pet: {e}"))?;
@@ -802,6 +831,7 @@ pub fn run() {
         click_through: AtomicBool::new(false),
         current_ignore: AtomicBool::new(false),
         resize_seq: AtomicU64::new(0),
+        pet_scale_bits: AtomicU64::new(1.0f64.to_bits()),
     });
 
     tauri::Builder::default()
@@ -961,6 +991,7 @@ pub fn run() {
                         } else if let Ok(pet) = ensure_pet_window(app) {
                             let _ = pet.unminimize();
                             let _ = pet.show();
+                            reapply_pet_scale_later(app);
                             let _ = app.emit("pet-visibility-changed", true);
                         }
                     }
