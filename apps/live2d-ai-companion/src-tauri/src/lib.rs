@@ -57,17 +57,20 @@ fn hyprland_ipc_request(socket_path: &str, cmd: &str) -> Option<String> {
 }
 
 #[cfg(target_os = "linux")]
-fn query_hyprland_geometry() -> Option<(f64, f64, f64, f64, f64, f64)> {
+fn query_hyprland_cursor() -> Option<(String, f64, f64)> {
     let runtime_dir = std::env::var("XDG_RUNTIME_DIR").ok()?;
     let sig = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok()?;
     let socket_path = format!("{runtime_dir}/hypr/{sig}/.socket.sock");
-
     let cursor_raw = hyprland_ipc_request(&socket_path, "cursorpos")?;
     let mut parts = cursor_raw.trim().split(',');
     let cx: f64 = parts.next()?.trim().parse().ok()?;
     let cy: f64 = parts.next()?.trim().parse().ok()?;
+    Some((socket_path, cx, cy))
+}
 
-    let clients_raw = hyprland_ipc_request(&socket_path, "j/clients")?;
+#[cfg(target_os = "linux")]
+fn query_hyprland_pet_rect(socket_path: &str) -> Option<(f64, f64, f64, f64)> {
+    let clients_raw = hyprland_ipc_request(socket_path, "j/clients")?;
     let clients: serde_json::Value = serde_json::from_str(&clients_raw).ok()?;
     let arr = clients.as_array()?;
     let pet = arr.iter().find(|c| {
@@ -86,7 +89,7 @@ fn query_hyprland_geometry() -> Option<(f64, f64, f64, f64, f64, f64)> {
     let wy = at.get(1)?.as_f64()?;
     let ww = size.first()?.as_f64()?.max(1.0);
     let wh = size.get(1)?.as_f64()?.max(1.0);
-    Some((cx, cy, wx, wy, ww, wh))
+    Some((wx, wy, ww, wh))
 }
 
 #[cfg(target_os = "linux")]
@@ -874,31 +877,59 @@ pub fn run() {
                 lock_webview_zoom(&pet_window);
                 let _ = pet_window.set_ignore_cursor_events(false);
 
-                // Lightweight 20Hz OS cursor monitor on the pet overlay:
+                // Lightweight 30Hz OS cursor monitor on the pet overlay:
                 // 1) Streams global & window-local cursor coordinates (native on X11/Win/Mac,
-                //    Hyprland IPC socket fallback on Wayland)
+                //    Hyprland IPC socket fallback on Wayland with cached j/clients rect)
                 // 2) Frontend hit-tests exact character alpha + interactive DOM elements and
                 //    toggles `set_hover_passthrough` so empty areas pass clicks through
                 let win_handle = pet_window.clone();
                 let cursor_app_handle = app.handle().clone();
                 thread::spawn(move || {
                     let mut last_cursor: Option<(f64, f64)> = None;
+                    #[cfg(target_os = "linux")]
+                    let mut cached_rect: Option<((f64, f64, f64, f64), std::time::Instant)> = None;
 
                     loop {
-                        thread::sleep(Duration::from_millis(16));
-
                         if !win_handle.is_visible().unwrap_or(true) {
+                            thread::sleep(Duration::from_millis(250));
                             continue;
                         }
+                        thread::sleep(Duration::from_millis(33));
 
                         #[cfg(target_os = "linux")]
-                        let hypr_coords = query_hyprland_geometry()
-                            .map(|(cx, cy, wx, wy, ww, wh)| (cx, cy, cx - wx, cy - wy, ww, wh));
+                        let coords: Option<(f64, f64, f64, f64, f64, f64)> = {
+                            if let Some((socket_path, cx, cy)) = query_hyprland_cursor() {
+                                let moved = match last_cursor {
+                                    None => true,
+                                    Some((px, py)) => {
+                                        (cx - px).abs() > 1.5 || (cy - py).abs() > 1.5
+                                    }
+                                };
+                                if !moved {
+                                    continue;
+                                }
+                                let now = std::time::Instant::now();
+                                let rect = match cached_rect {
+                                    Some((r, at)) if now.duration_since(at) < Duration::from_millis(250) => {
+                                        Some(r)
+                                    }
+                                    _ => query_hyprland_pet_rect(&socket_path).map(|r| {
+                                        cached_rect = Some((r, now));
+                                        r
+                                    }),
+                                };
+                                rect.map(|(wx, wy, ww, wh)| {
+                                    (cx, cy, cx - wx, cy - wy, ww, wh)
+                                })
+                            } else {
+                                None
+                            }
+                        };
                         #[cfg(not(target_os = "linux"))]
-                        let hypr_coords: Option<(f64, f64, f64, f64, f64, f64)> = None;
+                        let coords: Option<(f64, f64, f64, f64, f64, f64)> = None;
 
-                        let coords: Option<(f64, f64, f64, f64, f64, f64)> = if hypr_coords.is_some() {
-                            hypr_coords
+                        let coords: Option<(f64, f64, f64, f64, f64, f64)> = if coords.is_some() {
+                            coords
                         } else if let (Ok(cursor), Ok(pos), Ok(size), Ok(sf)) = (
                             win_handle.cursor_position(),
                             win_handle.outer_position(),
