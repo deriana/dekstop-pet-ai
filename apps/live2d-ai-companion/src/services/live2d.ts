@@ -229,6 +229,8 @@ export class Live2DEngine {
   private readonly callbacks: Live2DEngineCallbacks;
 
   private destroyed = false;
+  private lastTickAt = 0;
+  private watchdogTimer: number | null = null;
   private userScale = 1.0;
   private panX = 0;
   private panY = 0;
@@ -383,6 +385,8 @@ export class Live2DEngine {
       } catch {
         // Ignore if Idle motion is absent
       }
+
+      this.startAnimationWatchdog();
 
       this.callbacks.onReady?.(
         this.availableExpressions,
@@ -605,6 +609,40 @@ export class Live2DEngine {
     this.model.y = height * 0.53 + this.panY;
   }
 
+  /**
+   * Keeps the render loop and Idle motion alive. Right after launch (or when WebKit throttles
+   * requestAnimationFrame on an unfocused overlay) the ticker can silently stall and the Idle
+   * motion may fail to start, leaving the character frozen.
+   */
+  private startAnimationWatchdog(): void {
+    this.lastTickAt = performance.now();
+    this.stopAnimationWatchdog();
+    this.watchdogTimer = window.setInterval(() => {
+      if (this.destroyed || !this.app || !this.model) return;
+      const ticker = this.app.ticker;
+      if (!ticker.started || performance.now() - this.lastTickAt > 1500) {
+        ticker.stop();
+        ticker.start();
+      }
+      try {
+        const mm = this.model.internalModel?.motionManager;
+        const defs = mm?.definitions;
+        if (mm && defs && "Idle" in defs && mm.isFinished()) {
+          void this.model.motion("Idle", undefined, 1);
+        }
+      } catch {
+        // Ignore: model without Idle motion group
+      }
+    }, 1000);
+  }
+
+  private stopAnimationWatchdog(): void {
+    if (this.watchdogTimer !== null) {
+      window.clearInterval(this.watchdogTimer);
+      this.watchdogTimer = null;
+    }
+  }
+
   private handleVisibilityChange(): void {
     if (!this.app) return;
     // Never pause on `document.hidden`: XWayland/Hyprland can report the overlay as hidden
@@ -617,6 +655,7 @@ export class Live2DEngine {
   private onTick(deltaFrames: number): void {
     // Store clamped frame delta for applyFrameParameters() invoked during beforeModelUpdate
     this.latestDeltaSeconds = clamp(deltaFrames / 60, 0.001, 0.1);
+    this.lastTickAt = performance.now();
   }
 
   private applyFrameParameters(): void {
@@ -733,6 +772,7 @@ export class Live2DEngine {
 
   destroy(): void {
     this.destroyed = true;
+    this.stopAnimationWatchdog();
     window.removeEventListener("resize", this.handleResizeBound);
     document.removeEventListener("visibilitychange", this.handleVisibilityBound);
     this.resizeObserver?.disconnect();
