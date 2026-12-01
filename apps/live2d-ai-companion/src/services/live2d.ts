@@ -607,9 +607,9 @@ export class Live2DEngine {
 
   private handleVisibilityChange(): void {
     if (!this.app) return;
-    if (document.hidden) {
-      this.app.ticker.stop();
-    } else {
+    // Never pause on `document.hidden`: XWayland/Hyprland can report the overlay as hidden
+    // while it is still visible, which froze the animation. Only resume if it was stopped.
+    if (!document.hidden && !this.app.ticker.started) {
       this.app.ticker.start();
     }
   }
