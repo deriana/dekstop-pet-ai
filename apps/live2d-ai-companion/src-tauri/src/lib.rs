@@ -16,7 +16,7 @@ use tauri::LogicalPosition;
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, LogicalSize, Manager, State, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, Manager, State, WebviewWindowBuilder, WindowEvent,
 };
 
 const BASE_WINDOW_WIDTH: f64 = 265.0;
@@ -316,7 +316,7 @@ fn set_window_scale(
         let old_pos = pet.outer_position().ok();
         let old_size = pet.outer_size().ok();
 
-        let _ = pet.set_size(LogicalSize::new(target_w, target_h));
+        let _ = pet.set_size(tauri::LogicalSize::new(target_w, target_h));
 
         if let (Some(pos), Some(size)) = (old_pos, old_size) {
             let old_lx = pos.x as f64 / scale_factor;
