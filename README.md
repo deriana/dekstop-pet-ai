@@ -108,7 +108,7 @@ dekstop-pet-ai/
 | --- | --- | --- | --- |
 | **Window Transparan** | Didukung penuh (`transparent: true`, `no_blur`, `no_shadow`, `border_size = 0`). | Didukung penuh (WebView2 alpha). | Didukung penuh (`macOSPrivateApi: true`). |
 | **Global Eye Tracking** | Didukung via **Hyprland IPC Socket** (`.socket.sock`). | Native OS cursor polling. | Native OS cursor polling. |
-| **Click-Through & Reopen** | Tray + tombol **Munculkan Pet** di Dashboard. | Win32 `WS_EX_TRANSPARENT` + Tray/Dashboard. | `NSWindow.ignoresMouseEvents` + Tray/Dashboard. |
+| **Click-Through & Reopen** | Tray **Tampilkan / Sembunyikan Pet** (click-through ke window Wayland lain tidak didukung oleh `xdg_toplevel` di Hyprland). | Win32 `WS_EX_TRANSPARENT` + Tray/Dashboard. | `NSWindow.ignoresMouseEvents` + Tray/Dashboard. |
 
 ### Rekomendasi Konfigurasi Hyprland
 
@@ -134,7 +134,7 @@ hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru
 > Rule `no_follow_mouse = true` pada window pet menjaga perilaku `follow_mouse = 1` tetap normal untuk terminal/window lain, sambil mencegah kursor yang melintas di atas pet mencuri fokus atau menutup dropdown browser.
 
 > [!NOTE]
-> **Catatan Hyprland (Wayland):** Pet overlay berjalan di Wayland native (regex `[Ll]` tetap kompatibel jika dijalankan dengan `GDK_BACKEND=x11`). Drag kiri langsung (tanpa `Super`) dan skala dinamis ditangani via Hyprland IPC. Karena keterbatasan `xdg_toplevel` floating window di Hyprland, klik di area transparan pet tidak tembus ke jendela Wayland native di bawahnya (seperti terminal `foot` atau Firefox); gunakan menu **System Tray → Tampilkan / Sembunyikan Pet** saat butuh berinteraksi di belakang pet.
+> **Keterbatasan Click-Through di Hyprland (Wayland):** Pet overlay berjalan di Wayland native (regex `[Ll]` tetap kompatibel jika dijalankan dengan `GDK_BACKEND=x11`), dengan drag kiri langsung (tanpa `Super`) dan skala dinamis via Hyprland IPC. Meskipun `wl_surface.set_input_region(0, 0, 1, 1)` terkirim setiap frame, Hyprland tetap menahan klik pada floating `xdg_toplevel` window sehingga area transparan pet **tidak bisa tembus** ke jendela Wayland native di bawahnya (seperti `foot` atau Firefox) — untuk bisa tembus diperlukan protokol `wlr-layer-shell` (`gtk-layer-shell`), bukan window Tauri standar. Saat butuh berinteraksi dengan jendela di belakang pet, gunakan **System Tray → Tampilkan / Sembunyikan Pet**.
 
 ---
 
