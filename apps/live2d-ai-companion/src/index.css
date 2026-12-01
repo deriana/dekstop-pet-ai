@@ -432,25 +432,35 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 16px;
+  gap: 10px;
+  padding: 0 14px;
   background: #1c1f26;
   border-bottom: 1px solid #2b2f3a;
   font-size: 12.5px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .dash-topbar-left,
 .dash-topbar-right {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dash-inline-field {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.dash-inline-field select {
+  max-width: 170px;
+  text-overflow: ellipsis;
 }
 
 .dash-inline-field select,
@@ -484,9 +494,11 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 .dash-check {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   cursor: pointer;
   color: #e2e8f0;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dash-check input[type="checkbox"] {
@@ -502,11 +514,13 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   background: #3b82f6;
   color: #ffffff;
   border-radius: 7px;
-  padding: 5px 11px;
+  padding: 5px 10px;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: background 0.14s ease;
 }
 
@@ -521,6 +535,8 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   background: rgba(91, 124, 250, 0.16);
   border: 1px solid rgba(91, 124, 250, 0.35);
   color: #a5b4fc;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .dash-body {
