@@ -531,6 +531,10 @@ export function App() {
       live2dRef.current.resetParameters(payload?.id);
     });
 
+    register<unknown>(PET_EVENTS.RELOAD_MODEL, () => {
+      live2dRef.current.reloadModel();
+    });
+
     register<{ text: string; reply: string }>(PET_EVENTS.MOCK_USER_SEND, (payload) => {
       if (payload?.reply) {
         speakMockRef.current(payload.reply, "happy");
@@ -658,6 +662,19 @@ export function App() {
               <button
                 type="button"
                 className="miri-bar-icon"
+                onClick={live2d.reloadModel}
+                disabled={live2d.loadState === "loading"}
+                title={t.labels.reloadModel}
+                aria-label={t.labels.reloadModel}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="miri-bar-icon"
                 onClick={() => void windowInteraction.openDashboard()}
                 title="Buka Control Center"
               >
@@ -702,6 +719,19 @@ export function App() {
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M22 2L11 13" />
                   <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="miri-bar-icon"
+                onClick={live2d.reloadModel}
+                disabled={live2d.loadState === "loading"}
+                title={t.labels.reloadModel}
+                aria-label={t.labels.reloadModel}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                  <polyline points="21 3 21 9 15 9" />
                 </svg>
               </button>
               <button

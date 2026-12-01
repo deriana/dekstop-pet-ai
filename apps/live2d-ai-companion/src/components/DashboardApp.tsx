@@ -665,6 +665,21 @@ export function DashboardApp() {
             </select>
           </label>
 
+          <button
+            type="button"
+            className="dash-btn-secondary"
+            style={{ padding: "4px 9px", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5 }}
+            onClick={() => void emit(PET_EVENTS.RELOAD_MODEL).catch(() => {})}
+            title={t.labels.reloadModel}
+            aria-label={t.labels.reloadModel}
+          >
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.1">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+            <span>{t.labels.reloadModel}</span>
+          </button>
+
           <label className="dash-check">
             <input
               type="checkbox"
