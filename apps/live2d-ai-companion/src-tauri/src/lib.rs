@@ -92,41 +92,28 @@ fn query_hyprland_geometry() -> Option<(f64, f64, f64, f64, f64, f64)> {
 #[cfg(target_os = "linux")]
 static PET_IGNORE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 #[cfg(target_os = "linux")]
-static PET_IGNORE_HOOKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static PET_HOOKED_WIN_PTR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Applies a 1x1 input shape (ignore) or a full-size one (restore) to a GdkWindow and all
-/// of its child windows. On X11, WebKitGTK renders into child windows that would otherwise
-/// keep receiving pointer events even when only the toplevel has an input shape.
 #[cfg(target_os = "linux")]
-fn apply_gdk_window_tree_shape(win: &gtk::gdk::Window, ignore: bool) {
+fn apply_toplevel_input_shape(gtk_win: &gtk::ApplicationWindow, ignore: bool) {
     use gtk::glib::translate::ToGlibPtr;
+    use gtk::prelude::*;
+    let Some(gdk_win) = gtk_win.window() else {
+        return;
+    };
     if ignore {
         let tiny = cairo::Region::create_rectangle(&cairo::RectangleInt::new(0, 0, 1, 1));
-        win.input_shape_combine_region(&tiny, 0, 0);
+        gdk_win.input_shape_combine_region(&tiny, 0, 0);
     } else {
         // NULL removes the input shape entirely (restores normal input handling).
         unsafe {
             gtk::gdk::ffi::gdk_window_input_shape_combine_region(
-                win.to_glib_none().0,
+                gdk_win.to_glib_none().0,
                 std::ptr::null(),
                 0,
                 0,
             );
         }
-    }
-    for child in win.children() {
-        apply_gdk_window_tree_shape(&child, ignore);
-    }
-}
-
-#[cfg(target_os = "linux")]
-fn apply_toplevel_input_shape(gtk_win: &gtk::ApplicationWindow, ignore: bool) {
-    use gtk::prelude::*;
-    if let Some(gdk_win) = gtk_win.window() {
-        apply_gdk_window_tree_shape(&gdk_win, ignore);
-    }
-    if !ignore {
-        gtk_win.input_shape_combine_region(None);
     }
 }
 
@@ -135,25 +122,54 @@ fn apply_cursor_ignore(pet: &tauri::WebviewWindow, ignore: bool) -> Result<(), S
     {
         let pet_clone = pet.clone();
         pet.run_on_main_thread(move || {
-            use gtk::prelude::{Cast, WidgetExt};
+            use gtk::glib::object::{ObjectExt as _, ObjectType as _};
+            use gtk::prelude::WidgetExt as _;
             if let Ok(gtk_win) = pet_clone.gtk_window() {
                 PET_IGNORE.store(ignore, Ordering::SeqCst);
                 apply_toplevel_input_shape(&gtk_win, ignore);
-                // GTK (CSD) can reset the input shape on re-allocate/map; re-assert it.
-                if !PET_IGNORE_HOOKED.swap(true, Ordering::SeqCst) {
-                    use gtk::prelude::WidgetExt as _;
-                    gtk_win.connect_size_allocate(|w, _| {
-                        let w = w.clone();
+                // tao calls `gtk_window_set_titlebar()` on a realized window, switching GTK into
+                // CSD mode where GTK resets the toplevel wl_surface input region on every 60fps
+                // WebKit/WebGL paint! Re-asserting the 1x1 GdkWindow shape in `after-paint`
+                // (plus `size-allocate` and a 100ms idle fallback) overrides GTK before commit.
+                let win_ptr = gtk_win.as_ptr() as usize;
+                if PET_HOOKED_WIN_PTR.swap(win_ptr, Ordering::SeqCst) != win_ptr {
+                    if let Some(gdk_win) = gtk_win.window() {
+                        if let Some(clock) = gdk_win.frame_clock() {
+                            let weak_paint = gtk_win.downgrade();
+                            clock.connect_after_paint(move |_| {
+                                if let Some(win) = weak_paint.upgrade() {
+                                    if PET_IGNORE.load(Ordering::SeqCst) {
+                                        apply_toplevel_input_shape(&win, true);
+                                    }
+                                }
+                            });
+                        }
+                    }
+
+                    let weak_alloc = gtk_win.downgrade();
+                    gtk_win.connect_size_allocate(move |_, _| {
+                        let weak = weak_alloc.clone();
                         gtk::glib::idle_add_local_once(move || {
-                            if let Ok(win) = w.downcast::<gtk::ApplicationWindow>() {
-                                apply_toplevel_input_shape(&win, PET_IGNORE.load(Ordering::SeqCst));
+                            if let Some(win) = weak.upgrade() {
+                                if PET_IGNORE.load(Ordering::SeqCst) {
+                                    apply_toplevel_input_shape(&win, true);
+                                }
                             }
                         });
                     });
+
+                    let weak_timer = gtk_win.downgrade();
+                    gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
+                        let Some(win) = weak_timer.upgrade() else {
+                            return gtk::glib::ControlFlow::Break;
+                        };
+                        if win.is_visible() && PET_IGNORE.load(Ordering::SeqCst) {
+                            apply_toplevel_input_shape(&win, true);
+                        }
+                        gtk::glib::ControlFlow::Continue
+                    });
                 }
-                gtk_win.queue_draw();
                 if let Some(gdk_win) = gtk_win.window() {
-                    gdk_win.invalidate_rect(None, true);
                     gdk_win.display().flush();
                 }
             }
@@ -818,15 +834,6 @@ fn exit_companion(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Wayland (GTK3 + WebKitGTK) cannot reliably honor input regions, so click-through of
-    // transparent areas fails on Hyprland. XWayland input shapes work, so prefer X11 there.
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
-        && std::env::var_os("GDK_BACKEND").is_none()
-    {
-        std::env::set_var("GDK_BACKEND", "x11");
-    }
-
     let shared_state = Arc::new(SharedInteractionState {
         click_through: AtomicBool::new(false),
         current_ignore: AtomicBool::new(false),
