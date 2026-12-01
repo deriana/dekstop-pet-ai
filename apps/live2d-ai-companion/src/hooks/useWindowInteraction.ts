@@ -122,6 +122,21 @@ export function useWindowInteraction({
     }
   }, []);
 
+  useEffect(() => {
+    if (!isTauriRuntime()) return;
+    const stop = () => {
+      void invoke("stop_window_drag").catch(() => {});
+    };
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("blur", stop);
+    return () => {
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("blur", stop);
+    };
+  }, []);
+
   const startWindowDrag = useCallback(async () => {
     if (!isTauriRuntime()) return;
     try {
@@ -230,10 +245,24 @@ export function useWindowInteraction({
       })
       .catch(() => {});
 
-    listen<{ nx: number; ny: number; lx?: number; ly?: number; inWindow?: boolean }>(
+    listen<{
+      nx: number;
+      ny: number;
+      lx?: number;
+      ly?: number;
+      inWindow?: boolean;
+      lw?: number;
+      lh?: number;
+    }>(
       "global-cursor-move",
       (event) => {
-        const { nx, ny, lx, ly, inWindow } = event.payload;
+        const { nx, ny, inWindow, lw, lh } = event.payload;
+        // Compositor window size may differ from the CSS viewport (e.g. fractional monitor
+        // scale under XWayland), so map native-window coordinates into CSS pixels.
+        const sx = lw && lw > 0 ? window.innerWidth / lw : 1;
+        const sy = lh && lh > 0 ? window.innerHeight / lh : 1;
+        const lx = typeof event.payload.lx === "number" ? event.payload.lx * sx : undefined;
+        const ly = typeof event.payload.ly === "number" ? event.payload.ly * sy : undefined;
         onGlobalCursorMove?.(nx, ny);
 
         if (

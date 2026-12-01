@@ -36,6 +36,8 @@ struct GlobalCursorPayload {
     ly: f64,
     #[serde(rename = "inWindow")]
     in_window: bool,
+    lw: f64,
+    lh: f64,
 }
 
 #[cfg(target_os = "linux")]
@@ -67,7 +69,9 @@ fn query_hyprland_geometry() -> Option<(f64, f64, f64, f64, f64, f64)> {
     let clients: serde_json::Value = serde_json::from_str(&clients_raw).ok()?;
     let arr = clients.as_array()?;
     let pet = arr.iter().find(|c| {
-        c.get("class").and_then(|v| v.as_str()) == Some("live2d-ai-companion")
+        c.get("class")
+            .and_then(|v| v.as_str())
+            .is_some_and(|v| v.eq_ignore_ascii_case("live2d-ai-companion"))
             && matches!(
                 c.get("title").and_then(|v| v.as_str()),
                 Some("Ruriru Companion — Pet Overlay") | Some("Live2D Pet Overlay")
@@ -84,23 +88,43 @@ fn query_hyprland_geometry() -> Option<(f64, f64, f64, f64, f64, f64)> {
 }
 
 #[cfg(target_os = "linux")]
-fn set_widget_tree_input_passthrough(widget: &gtk::Widget, ignore: bool) {
-    use gtk::prelude::*;
+static PET_IGNORE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(target_os = "linux")]
+static PET_IGNORE_HOOKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Applies a 1x1 input shape (ignore) or a full-size one (restore) to a GdkWindow and all
+/// of its child windows. On X11, WebKitGTK renders into child windows that would otherwise
+/// keep receiving pointer events even when only the toplevel has an input shape.
+#[cfg(target_os = "linux")]
+fn apply_gdk_window_tree_shape(win: &gtk::gdk::Window, ignore: bool) {
+    use gtk::glib::translate::ToGlibPtr;
     if ignore {
-        let empty = cairo::Region::create();
-        widget.input_shape_combine_region(Some(&empty));
-        if let Some(gdk_win) = widget.window() {
-            gdk_win.input_shape_combine_region(&empty, 0, 0);
-        }
+        let tiny = cairo::Region::create_rectangle(&cairo::RectangleInt::new(0, 0, 1, 1));
+        win.input_shape_combine_region(&tiny, 0, 0);
     } else {
-        widget.input_shape_combine_region(None);
-    }
-
-    if let Ok(container) = widget.clone().downcast::<gtk::Container>() {
-        for child in container.children() {
-            set_widget_tree_input_passthrough(&child, ignore);
+        // NULL removes the input shape entirely (restores normal input handling).
+        unsafe {
+            gtk::gdk::ffi::gdk_window_input_shape_combine_region(
+                win.to_glib_none().0,
+                std::ptr::null(),
+                0,
+                0,
+            );
         }
+    }
+    for child in win.children() {
+        apply_gdk_window_tree_shape(&child, ignore);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn apply_toplevel_input_shape(gtk_win: &gtk::ApplicationWindow, ignore: bool) {
+    use gtk::prelude::*;
+    if let Some(gdk_win) = gtk_win.window() {
+        apply_gdk_window_tree_shape(&gdk_win, ignore);
+    }
+    if !ignore {
+        gtk_win.input_shape_combine_region(None);
     }
 }
 
@@ -111,9 +135,25 @@ fn apply_cursor_ignore(pet: &tauri::WebviewWindow, ignore: bool) -> Result<(), S
         pet.run_on_main_thread(move || {
             use gtk::prelude::{Cast, WidgetExt};
             if let Ok(gtk_win) = pet_clone.gtk_window() {
-                let widget = gtk_win.upcast::<gtk::Widget>();
-                set_widget_tree_input_passthrough(&widget, ignore);
-                widget.queue_draw();
+                PET_IGNORE.store(ignore, Ordering::SeqCst);
+                apply_toplevel_input_shape(&gtk_win, ignore);
+                // GTK (CSD) can reset the input shape on re-allocate/map; re-assert it.
+                if !PET_IGNORE_HOOKED.swap(true, Ordering::SeqCst) {
+                    use gtk::prelude::WidgetExt as _;
+                    gtk_win.connect_size_allocate(|w, _| {
+                        let w = w.clone();
+                        gtk::glib::idle_add_local_once(move || {
+                            if let Ok(win) = w.downcast::<gtk::ApplicationWindow>() {
+                                apply_toplevel_input_shape(&win, PET_IGNORE.load(Ordering::SeqCst));
+                            }
+                        });
+                    });
+                }
+                gtk_win.queue_draw();
+                if let Some(gdk_win) = gtk_win.window() {
+                    gdk_win.invalidate_rect(None, true);
+                    gdk_win.display().flush();
+                }
             }
         })
         .map_err(|err| format!("Failed to schedule Linux input passthrough: {err}"))?;
@@ -186,7 +226,9 @@ fn hyprland_resize_pet_window(target_w: u32, target_h: u32) -> bool {
         return false;
     };
     let Some(pet) = arr.iter().find(|c| {
-        c.get("class").and_then(|v| v.as_str()) == Some("live2d-ai-companion")
+        c.get("class")
+            .and_then(|v| v.as_str())
+            .is_some_and(|v| v.eq_ignore_ascii_case("live2d-ai-companion"))
             && matches!(
                 c.get("title").and_then(|v| v.as_str()),
                 Some("Ruriru Companion — Pet Overlay") | Some("Live2D Pet Overlay")
@@ -411,8 +453,105 @@ fn open_dashboard(app: AppHandle) -> Result<(), String> {
 }
 
 /// Starts native OS dragging for the transparent pet overlay window (`main`).
+#[cfg(target_os = "linux")]
+static HYPR_DRAG_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Manual window drag through Hyprland IPC. Native `begin_move_drag` does not work for
+/// XWayland windows under Hyprland (only the Super+LMB compositor bind moves them).
+#[cfg(target_os = "linux")]
+fn hyprland_drag_start() -> bool {
+    let (Ok(runtime_dir), Ok(sig)) = (
+        std::env::var("XDG_RUNTIME_DIR"),
+        std::env::var("HYPRLAND_INSTANCE_SIGNATURE"),
+    ) else {
+        return false;
+    };
+    let socket_path = format!("{runtime_dir}/hypr/{sig}/.socket.sock");
+
+    let Some(clients_raw) = hyprland_ipc_request(&socket_path, "j/clients") else {
+        return false;
+    };
+    let Ok(clients) = serde_json::from_str::<serde_json::Value>(&clients_raw) else {
+        return false;
+    };
+    let Some(pet) = clients.as_array().and_then(|arr| {
+        arr.iter().find(|c| {
+            c.get("class")
+                .and_then(|v| v.as_str())
+                .is_some_and(|v| v.eq_ignore_ascii_case("live2d-ai-companion"))
+                && matches!(
+                    c.get("title").and_then(|v| v.as_str()),
+                    Some("Ruriru Companion — Pet Overlay") | Some("Live2D Pet Overlay")
+                )
+        })
+    }) else {
+        return false;
+    };
+    let Some(addr) = pet.get("address").and_then(|v| v.as_str()).map(str::to_owned) else {
+        return false;
+    };
+    let (Some(wx), Some(wy)) = (
+        pet.get("at").and_then(|a| a.get(0)).and_then(|v| v.as_f64()),
+        pet.get("at").and_then(|a| a.get(1)).and_then(|v| v.as_f64()),
+    ) else {
+        return false;
+    };
+    let read_cursor = |sp: &str| -> Option<(f64, f64)> {
+        let raw = hyprland_ipc_request(sp, "cursorpos")?;
+        let mut parts = raw.trim().split(',');
+        Some((parts.next()?.trim().parse().ok()?, parts.next()?.trim().parse().ok()?))
+    };
+    let Some((cx0, cy0)) = read_cursor(&socket_path) else {
+        return false;
+    };
+
+    let seq = HYPR_DRAG_SEQ.fetch_add(1, Ordering::SeqCst) + 1;
+    thread::spawn(move || {
+        let started = std::time::Instant::now();
+        let mut use_lua = true;
+        let (mut last_x, mut last_y) = (i64::MIN, i64::MIN);
+        while HYPR_DRAG_SEQ.load(Ordering::SeqCst) == seq
+            && started.elapsed() < Duration::from_secs(120)
+        {
+            if let Some((cx, cy)) = read_cursor(&socket_path) {
+                let x = (wx + cx - cx0).round() as i64;
+                let y = (wy + cy - cy0).round() as i64;
+                if x != last_x || y != last_y {
+                    last_x = x;
+                    last_y = y;
+                    let lua = format!(
+                        "dispatch hl.dsp.window.move({{ x = {x}, y = {y}, relative = false, window = \"address:{addr}\" }})"
+                    );
+                    let legacy = format!("dispatch movewindowpixel exact {x} {y},address:{addr}");
+                    let ok = |r: Option<String>| r.is_some_and(|r| r.trim() == "ok");
+                    if use_lua {
+                        if !ok(hyprland_ipc_request(&socket_path, &lua)) {
+                            use_lua = false;
+                            let _ = hyprland_ipc_request(&socket_path, &legacy);
+                        }
+                    } else {
+                        let _ = hyprland_ipc_request(&socket_path, &legacy);
+                    }
+                }
+            }
+            thread::sleep(Duration::from_millis(8));
+        }
+    });
+    true
+}
+
+#[tauri::command]
+fn stop_window_drag() {
+    #[cfg(target_os = "linux")]
+    HYPR_DRAG_SEQ.fetch_add(1, Ordering::SeqCst);
+}
+
 #[tauri::command]
 fn start_window_drag(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if hyprland_drag_start() {
+        return Ok(());
+    }
     if let Some(pet) = app.get_webview_window("main") {
         pet.start_dragging()
             .map_err(|err| format!("Failed to start window dragging: {err}"))?;
@@ -650,6 +789,15 @@ fn exit_companion(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Wayland (GTK3 + WebKitGTK) cannot reliably honor input regions, so click-through of
+    // transparent areas fails on Hyprland. XWayland input shapes work, so prefer X11 there.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()
+        && std::env::var_os("GDK_BACKEND").is_none()
+    {
+        std::env::set_var("GDK_BACKEND", "x11");
+    }
+
     let shared_state = Arc::new(SharedInteractionState {
         click_through: AtomicBool::new(false),
         current_ignore: AtomicBool::new(false),
@@ -745,6 +893,8 @@ pub fn run() {
                                     lx,
                                     ly,
                                     in_window,
+                                    lw,
+                                    lh,
                                 },
                             );
                         }
@@ -836,6 +986,7 @@ pub fn run() {
             set_pet_visible,
             open_dashboard,
             start_window_drag,
+            stop_window_drag,
             get_pet_position,
             set_pet_position,
             snap_pet_to_taskbar,
