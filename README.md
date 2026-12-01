@@ -118,20 +118,23 @@ Agar **Ruriru Companion** tampil rapi di Hyprland (floating, tanpa border/shadow
 
 ```lua
 -- Ruriru Companion (Tauri v2) Wayland/Hyprland rules
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, float = true})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, pin = true})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_blur = true})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_shadow = true})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, border_size = 0})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_follow_mouse = true})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, size = {265, 485}})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, float = true})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, pin = true})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_blur = true})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_shadow = true})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, border_size = 0})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, no_follow_mouse = true})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Pet Overlay)$"}, size = {265, 485}})
 
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, float = true})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, size = {960, 640}})
-hl.window_rule({match = {class = "^(live2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, center = true})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, float = true})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, size = {960, 640}})
+hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru Companion — Control Center)$"}, center = true})
 ```
 
 > Rule `no_follow_mouse = true` pada window pet menjaga perilaku `follow_mouse = 1` tetap normal untuk terminal/window lain, sambil mencegah kursor yang melintas di atas pet mencuri fokus atau menutup dropdown browser.
+
+> [!IMPORTANT]
+> **Di Hyprland, pet berjalan lewat XWayland (X11).** GTK3 + WebKitGTK tidak bisa menerapkan *input region* di Wayland sehingga klik tembus area transparan gagal. Aplikasi otomatis memakai `GDK_BACKEND=x11` bila `HYPRLAND_INSTANCE_SIGNATURE` terdeteksi (kecuali kamu sudah mengatur `GDK_BACKEND` sendiri). Akibatnya class jendela menjadi `Live2d-ai-companion` (huruf awal besar), karena itu regex window rule di atas memakai `[Ll]`. **Jika masih memakai `^(live2d-ai-companion)$`, ganti ke `^([Ll]ive2d-ai-companion)$`**, lalu jalankan `hyprctl reload`; tanpa itu pet tidak akan floating/pinned.
 
 ---
 
@@ -211,6 +214,8 @@ OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost,http://localhost:1420 ol
 | **Pet tidak sengaja tertutup** | Buka **Control Center** lalu klik tombol **Munculkan Pet** / centang **Tampilkan karakter**, atau gunakan menu **System Tray**. |
 | **Dropdown tampak putih di Linux dark mode** | Sudah ditangani di `index.css` via `appearance: none` dan `color-scheme: dark`. |
 | **Skala karakter terkunci di Wayland** | Pastikan `"resizable": true` aktif pada window `main` di `tauri.conf.json` (sudah aktif). |
+| **Pet tidak floating / tidak tembus klik di Hyprland** | Class jendela di XWayland adalah `Live2d-ai-companion`. Ubah window rule menjadi `class = "^([Ll]ive2d-ai-companion)$"` lalu `hyprctl reload`. |
+| **Klik di area transparan pet tidak tembus (Linux)** | Pastikan tidak memaksa `GDK_BACKEND=wayland`; backend X11 dipakai otomatis di Hyprland. |
 
 ---
 
