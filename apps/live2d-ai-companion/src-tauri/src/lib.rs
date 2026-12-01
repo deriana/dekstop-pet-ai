@@ -454,15 +454,20 @@ fn is_pet_visible(app: AppHandle) -> bool {
         .unwrap_or(false)
 }
 
+fn show_pet_window(app: &AppHandle) -> Result<(), String> {
+    let pet = ensure_pet_window(app)?;
+    let _ = pet.unminimize();
+    pet.show().map_err(|e| format!("Failed to show pet: {e}"))?;
+    reapply_pet_scale_later(app);
+    let _ = app.emit("pet-visibility-changed", true);
+    Ok(())
+}
+
 /// Shows or hides the transparent pet overlay window (`main`), recreating it if closed.
 #[tauri::command]
 fn set_pet_visible(app: AppHandle, visible: bool) -> Result<(), String> {
     if visible {
-        let pet = ensure_pet_window(&app)?;
-        let _ = pet.unminimize();
-        pet.show().map_err(|e| format!("Failed to show pet: {e}"))?;
-        reapply_pet_scale_later(&app);
-        let _ = app.emit("pet-visibility-changed", true);
+        show_pet_window(&app)?;
     } else if let Some(pet) = app.get_webview_window("main") {
         pet.hide().map_err(|e| format!("Failed to hide pet: {e}"))?;
         let _ = app.emit("pet-visibility-changed", false);
@@ -481,7 +486,7 @@ fn open_dashboard(app: AppHandle) -> Result<(), String> {
         return Ok(());
     }
 
-    WebviewWindowBuilder::new(
+    let dash = WebviewWindowBuilder::new(
         &app,
         "dashboard",
         tauri::WebviewUrl::App("/?window=dashboard".into()),
@@ -493,6 +498,7 @@ fn open_dashboard(app: AppHandle) -> Result<(), String> {
     .center()
     .build()
     .map_err(|err| format!("Failed to recreate dashboard: {err}"))?;
+    lock_webview_zoom(&dash);
 
     Ok(())
 }
@@ -947,6 +953,27 @@ pub fn run() {
                 true,
                 None::<&str>,
             )?;
+            let show_pet = MenuItem::with_id(
+                app,
+                "show_pet",
+                "Tampilkan Karakter",
+                true,
+                None::<&str>,
+            )?;
+            let hide_pet = MenuItem::with_id(
+                app,
+                "hide_pet",
+                "Sembunyikan Karakter",
+                true,
+                None::<&str>,
+            )?;
+            let reload_model = MenuItem::with_id(
+                app,
+                "reload_model",
+                "Muat Ulang Model",
+                true,
+                None::<&str>,
+            )?;
             let toggle_ct = MenuItem::with_id(
                 app,
                 "toggle_click_through",
@@ -954,28 +981,40 @@ pub fn run() {
                 true,
                 None::<&str>,
             )?;
-            let toggle_pet = MenuItem::with_id(
-                app,
-                "toggle_pet",
-                "Tampilkan / Sembunyikan Pet",
-                true,
-                None::<&str>,
-            )?;
             let quit_item = MenuItem::with_id(app, "quit", "Keluar Aplikasi", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_dash, &toggle_ct, &toggle_pet, &quit_item])?;
+            let menu = Menu::with_items(
+                app,
+                &[
+                    &open_dash,
+                    &show_pet,
+                    &hide_pet,
+                    &reload_model,
+                    &toggle_ct,
+                    &quit_item,
+                ],
+            )?;
 
             let mut tray_builder = TrayIconBuilder::new()
                 .menu(&menu)
                 .tooltip("Ruriru Companion")
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open_dashboard" => {
-                        if let Some(dash) = app.get_webview_window("dashboard") {
-                            let _ = dash.unminimize();
-                            let _ = dash.show();
-                            let _ = dash.set_focus();
-                        }
+                        let _ = open_dashboard(app.clone());
                     }
-                        "toggle_click_through" => {
+                    "show_pet" => {
+                        let _ = show_pet_window(app);
+                    }
+                    "hide_pet" => {
+                        if let Some(pet) = app.get_webview_window("main") {
+                            let _ = pet.hide();
+                        }
+                        let _ = app.emit("pet-visibility-changed", false);
+                    }
+                    "reload_model" => {
+                        let _ = show_pet_window(app);
+                        let _ = app.emit("pet:reload-model", ());
+                    }
+                    "toggle_click_through" => {
                         if let Some(pet) = app.get_webview_window("main") {
                             let state = app.state::<Arc<SharedInteractionState>>();
                             let next = !state.click_through.load(Ordering::SeqCst);
@@ -983,23 +1022,6 @@ pub fn run() {
                             let _ = apply_cursor_ignore(&pet, next);
                             state.current_ignore.store(next, Ordering::SeqCst);
                             let _ = app.emit("click-through-changed", next);
-                        }
-                    }
-                    "toggle_pet" => {
-                        let currently_visible = app
-                            .get_webview_window("main")
-                            .and_then(|p| p.is_visible().ok())
-                            .unwrap_or(false);
-                        if currently_visible {
-                            if let Some(pet) = app.get_webview_window("main") {
-                                let _ = pet.hide();
-                            }
-                            let _ = app.emit("pet-visibility-changed", false);
-                        } else if let Ok(pet) = ensure_pet_window(app) {
-                            let _ = pet.unminimize();
-                            let _ = pet.show();
-                            reapply_pet_scale_later(app);
-                            let _ = app.emit("pet-visibility-changed", true);
                         }
                     }
                     "quit" => {
