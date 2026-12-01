@@ -96,5 +96,5 @@ UI ada tapi belum terhubung ke apa pun: tab **Voice & Lip Sync** (engine/speed/p
 
 ## 8. Status Git
 
-- Branch `master`, remote `git@github.com:deriana/dekstop-pet-ai.git`.
-- Saat dokumen ini ditulis, ada **commit lokal yang belum di-push** (sejak `2cd0048`). Tanya user sebelum push.
+- Branch `main`, remote `git@github.com:deriana/dekstop-pet-ai.git`.
+- Semua commit sudah di-push ke `main` (branch `master` lama sudah dihapus). Tanya user sebelum push.
