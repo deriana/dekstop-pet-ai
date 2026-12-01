@@ -531,6 +531,7 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 
 /* Sidebar */
 .dash-sidebar {
+  min-height: 0;
   width: 210px;
   flex-shrink: 0;
   background: #15171d;
@@ -545,6 +546,10 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .dash-nav-item {
@@ -586,6 +591,8 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .dash-sidebar-footer {
+  flex-shrink: 0;
+  margin-top: 8px;
   border-top: 1px solid #252934;
   padding-top: 10px;
   display: flex;
