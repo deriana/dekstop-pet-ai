@@ -133,8 +133,8 @@ hl.window_rule({match = {class = "^([Ll]ive2d-ai-companion)$", title = "^(Ruriru
 
 > Rule `no_follow_mouse = true` pada window pet menjaga perilaku `follow_mouse = 1` tetap normal untuk terminal/window lain, sambil mencegah kursor yang melintas di atas pet mencuri fokus atau menutup dropdown browser.
 
-> [!IMPORTANT]
-> **Di Hyprland, pet berjalan lewat XWayland (X11).** GTK3 + WebKitGTK tidak bisa menerapkan *input region* di Wayland sehingga klik tembus area transparan gagal. Aplikasi otomatis memakai `GDK_BACKEND=x11` bila `HYPRLAND_INSTANCE_SIGNATURE` terdeteksi (kecuali kamu sudah mengatur `GDK_BACKEND` sendiri). Akibatnya class jendela menjadi `Live2d-ai-companion` (huruf awal besar), karena itu regex window rule di atas memakai `[Ll]`. **Jika masih memakai `^(live2d-ai-companion)$`, ganti ke `^([Ll]ive2d-ai-companion)$`**, lalu jalankan `hyprctl reload`; tanpa itu pet tidak akan floating/pinned.
+> [!NOTE]
+> **Catatan Hyprland (Wayland):** Pet overlay berjalan di Wayland native (regex `[Ll]` tetap kompatibel jika dijalankan dengan `GDK_BACKEND=x11`). Drag kiri langsung (tanpa `Super`) dan skala dinamis ditangani via Hyprland IPC. Karena keterbatasan `xdg_toplevel` floating window di Hyprland, klik di area transparan pet tidak tembus ke jendela Wayland native di bawahnya (seperti terminal `foot` atau Firefox); gunakan menu **System Tray → Tampilkan / Sembunyikan Pet** saat butuh berinteraksi di belakang pet.
 
 ---
 
@@ -214,8 +214,8 @@ OLLAMA_ORIGINS=http://tauri.localhost,tauri://localhost,http://localhost:1420 ol
 | **Pet tidak sengaja tertutup** | Buka **Control Center** lalu klik tombol **Munculkan Pet** / centang **Tampilkan karakter**, atau gunakan menu **System Tray**. |
 | **Dropdown tampak putih di Linux dark mode** | Sudah ditangani di `index.css` via `appearance: none` dan `color-scheme: dark`. |
 | **Skala karakter terkunci di Wayland** | Pastikan `"resizable": true` aktif pada window `main` di `tauri.conf.json` (sudah aktif). |
-| **Pet tidak floating / tidak tembus klik di Hyprland** | Class jendela di XWayland adalah `Live2d-ai-companion`. Ubah window rule menjadi `class = "^([Ll]ive2d-ai-companion)$"` lalu `hyprctl reload`. |
-| **Klik di area transparan pet tidak tembus (Linux)** | Pastikan tidak memaksa `GDK_BACKEND=wayland`; backend X11 dipakai otomatis di Hyprland. |
+| **Pet tidak floating di Hyprland** | Pastikan window rule memakai `class = "^([Ll]ive2d-ai-companion)$"` lalu jalankan `hyprctl reload`. |
+| **Klik di area transparan pet tidak tembus ke browser/terminal (Hyprland)** | Keterbatasan floating `xdg_toplevel` di Hyprland terhadap window Wayland native. Sembunyikan pet sementara lewat **System Tray → Tampilkan / Sembunyikan Pet**. |
 
 ---
 

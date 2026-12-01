@@ -86,13 +86,10 @@ UI ada tapi belum terhubung ke apa pun: tab **Voice & Lip Sync** (engine/speed/p
 - Jangan masukkan state yang sering berubah (mis. `settings`, `publishState`) ke dependency `useEffect` yang memanggil `listen(...)` — pakai ref (penyebab bug opasitas dulu).
 - `DashboardApp.tsx` sudah sangat besar (~1400 baris). Refactor per-tab boleh, tapi sebagai commit `refactor:` terpisah.
 - `D:\Live2d-model` (clone Eikanya/Live2d-model, ~3.600 model, 1.410 Cubism 3/4+) ada di luar repo dan **tidak boleh** dimasukkan ke Git.
-- **Hyprland (Wayland) — pet overlay memakai XWayland (X11).** GTK3 + WebKitGTK tidak bisa menerapkan input region di Wayland, jadi klik tembus area transparan gagal. Di Hyprland (`HYPRLAND_INSTANCE_SIGNATURE` ada) `run()` otomatis set `GDK_BACKEND=x11` kecuali sudah diatur. Input shape dipasang ke seluruh pohon `GdkWindow` (termasuk window anak WebKit), dan restore memakai `NULL`.
-- **Wajib ubah window rule Hyprland** (file di luar repo, mis. `~/.config/hypr/custom/rules.lua`). Di XWayland class jendela jadi `Live2d-ai-companion` (huruf awal besar), jadi regex lama `^(live2d-ai-companion)$` tidak cocok dan pet tidak floating/pin. Ganti semua menjadi:
-  ```lua
-  class = "^([Ll]ive2d-ai-companion)$"
-  ```
-  lalu `hyprctl reload`. Pencocokan class di IPC Rust (`query_hyprland_geometry`, resize, drag) sudah case-insensitive.
-- **Drag pet di Hyprland** lewat IPC (`hl.dsp.window.move`, fallback `movewindowpixel`) karena `start_dragging` bawaan tidak jalan di XWayland. Koordinat kursor dari Hyprland diskalakan ke piksel CSS (`lw`/`lh` di payload `global-cursor-move`) karena ukuran jendela compositor bisa beda dari viewport (skala monitor pecahan).
+- **Hyprland (Wayland) — pet overlay berjalan di Wayland native** (paksaan `GDK_BACKEND=x11` dihapus). Karena `tao` memanggil `gtk_window_set_titlebar()` pada window yang sudah realized (mode CSD), GTK me-reset `wl_surface.set_input_region` setiap frame 60 FPS; `apply_cursor_ignore` memasang ulang region 1×1 pada `GdkWindow` via `GdkFrameClock::after-paint`, `size-allocate`, dan timer 100 ms.
+- **Keterbatasan Hyprland:** Meski `WAYLAND_DEBUG=1` membuktikan `wl_surface.set_input_region(0, 0, 1, 1)` terkirim tiap frame, Hyprland tetap tidak meneruskan klik dari floating `xdg_toplevel` ke jendela Wayland native di bawahnya (`foot`, Firefox). Gunakan tray **Tampilkan / Sembunyikan Pet** saat perlu klik di belakang pet (di Windows `WS_EX_TRANSPARENT` tembus penuh).
+- **Window rule Hyprland** (di `~/.config/hypr/custom/rules.lua`, di luar repo): pertahankan `class = "^([Ll]ive2d-ai-companion)$"` agar cocok baik di Wayland (`live2d-ai-companion`) maupun XWayland (`Live2d-ai-companion`), dan pencocokan class di IPC Rust sudah case-insensitive.
+- **Drag & skala pet di Hyprland:** Drag kiri langsung (tanpa Super) menggunakan IPC (`hl.dsp.window.move`, fallback `movewindowpixel`), koordinat kursor diskalakan ke piksel CSS (`lw`/`lh`), dan `pet_scale_bits` di-reapply setelah hide/show agar rule `size` Hyprland tidak me-reset skala.
 
 ## 8. Status Git
 
