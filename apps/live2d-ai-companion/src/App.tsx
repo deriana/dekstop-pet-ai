@@ -8,7 +8,7 @@ import {
   useWindowInteraction,
   type DragDirection,
 } from "./hooks/useWindowInteraction";
-import { inferMoodFromText, sendBasicOllamaChat } from "./services/ollama";
+import { sendBasicOllamaChat } from "./services/ollama";
 import type { CharacterModelProfile, CompanionMood } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
@@ -23,6 +23,7 @@ import { getTranslations } from "./utils/i18n";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
   appendChatMessageSQLite,
+  compileSystemPromptFromPayload,
   hydrateFromSQLite,
   loadPersistedState,
   sanitizePersistedState,
@@ -427,6 +428,9 @@ export function App() {
           model: settings.model,
           provider: settings.aiProvider,
           apiKey: settings.apiKey,
+          systemPrompt:
+            settings.systemPrompt ||
+            compileSystemPromptFromPayload(settings.personaPayload),
           userText: text,
           onToken: (accumulated) => {
             if (settings.showSpeechBubble) {
@@ -437,7 +441,7 @@ export function App() {
 
         const reply = result.content;
         if (settings.showSpeechBubble) {
-          speakMock(reply, inferMoodFromText(text, result.isFallback));
+          speakMock(reply, result.mood);
         }
 
         if (inTauri) {
@@ -462,7 +466,9 @@ export function App() {
       settings.apiKey,
       settings.model,
       settings.ollamaEndpoint,
+      settings.personaPayload,
       settings.showSpeechBubble,
+      settings.systemPrompt,
       speakMock,
     ],
   );
@@ -576,11 +582,14 @@ export function App() {
       live2dRef.current.reloadModel();
     });
 
-    register<{ text: string; reply: string }>(PET_EVENTS.MOCK_USER_SEND, (payload) => {
-      if (payload?.reply) {
-        speakMockRef.current(payload.reply, "happy");
-      }
-    });
+    register<{ text: string; reply: string; mood?: CompanionMood }>(
+      PET_EVENTS.MOCK_USER_SEND,
+      (payload) => {
+        if (payload?.reply) {
+          speakMockRef.current(payload.reply, payload.mood ?? "happy");
+        }
+      },
+    );
 
     register<{ label: string; message: string }>(PET_EVENTS.TEST_REMINDER, (payload) => {
       if (payload?.message) {

@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import type { CompanionMood } from "../types/character";
+import {
+  EMOTION_PROMPT_INSTRUCTION,
+  parseEmotionFromReply,
+  type EmotionTag,
+  type TtsEmotionTuning,
+} from "../utils/emotions";
 import type {
   ChatSendCallbacks,
   ChatSendResult,
@@ -319,29 +325,42 @@ export interface SendBasicOllamaChatParams {
   model: string;
   provider?: string;
   apiKey?: string;
+  systemPrompt?: string;
   userText: string;
   history?: SimpleChatHistoryItem[];
   onToken?: (accumulated: string) => void;
   signal?: AbortSignal;
 }
 
+export interface AiChatResult extends ChatSendResult {
+  emotionTag: EmotionTag;
+  mood: CompanionMood;
+  tts: TtsEmotionTuning;
+}
+
 /**
- * Shared helper for both Pet Overlay and Dashboard Chat to send a direct
+ * Shared helper for both Pet Overlay and Dashboard Chat to send a persona-aware
  * AI chat request (Ollama, Gemini, Claude, OpenRouter, OpenAI-compatible)
- * through the Tauri backend (CORS-free) with DevLog diagnostics.
+ * through the Tauri backend (CORS-free) and parse emotion state tags.
  */
 export async function sendBasicOllamaChat({
   endpoint,
   model,
   provider = "Ollama (Lokal)",
   apiKey = "",
+  systemPrompt = "",
   userText,
   history = [],
   onToken,
   signal,
-}: SendBasicOllamaChatParams): Promise<ChatSendResult> {
+}: SendBasicOllamaChatParams): Promise<AiChatResult> {
   const cleanModel = model.trim() || "qwen2.5:3b";
+  const fullSystemPrompt = systemPrompt.trim()
+    ? `${systemPrompt.trim()}\n\n${EMOTION_PROMPT_INSTRUCTION}`
+    : EMOTION_PROMPT_INSTRUCTION;
+
   const messages: OllamaApiMessage[] = [
+    { role: "system", content: fullSystemPrompt },
     ...history
       .slice(-6)
       .filter((m) => m.text.trim().length > 0 && m.text !== "...")
@@ -393,16 +412,33 @@ export async function sendBasicOllamaChat({
     });
   }
 
+  const parsed = parseEmotionFromReply(
+    result.content,
+    inferMoodFromText(userText, result.isFallback),
+  );
+
   if (result.isFallback) {
     pushDevLog(
       "api",
       "warn",
       `${provider} fallback (${result.errorReason ?? "offline"})`,
-      result.content,
+      parsed.cleanText,
     );
   } else if (result.errorReason !== "aborted") {
-    pushDevLog("api", "info", `Balasan ${provider} diterima (${cleanModel})`, result.content);
+    pushDevLog(
+      "api",
+      "info",
+      `Balasan ${provider} diterima [${parsed.emotionTag}] (${cleanModel})`,
+      parsed.cleanText,
+    );
   }
 
-  return result;
+  return {
+    content: parsed.cleanText,
+    isFallback: result.isFallback,
+    errorReason: result.errorReason,
+    emotionTag: parsed.emotionTag,
+    mood: parsed.mood,
+    tts: parsed.tts,
+  };
 }

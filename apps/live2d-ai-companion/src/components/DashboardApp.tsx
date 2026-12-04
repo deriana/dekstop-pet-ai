@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
@@ -41,6 +41,7 @@ import {
 import {
   appendChatMessageSQLite,
   clearChatMessagesSQLite,
+  compileSystemPromptFromPayload,
   clearPersistedState,
   exportDatabaseBackup,
   hydrateFromSQLite,
@@ -146,6 +147,7 @@ export function DashboardApp() {
   const [isImportingModel, setIsImportingModel] = useState<boolean>(false);
   const [isBusyBackup, setIsBusyBackup] = useState<boolean>(false);
   const [isSendingChat, setIsSendingChat] = useState<boolean>(false);
+  const chatLogRef = useRef<HTMLDivElement | null>(null);
   const [dbMeta, setDbMeta] = useState<DatabaseMeta | null>(null);
   const [isTestingConnection, setIsTestingConnection] = useState<boolean>(false);
   const [connectionTestResult, setConnectionTestResult] =
@@ -159,6 +161,12 @@ export function DashboardApp() {
   const [chatMessages, setChatMessages] = useState<MockLogMessage[]>(INITIAL_MOCK_CHAT);
   const [chatDraft, setChatDraft] = useState<string>("");
   const [translateEnabled, setTranslateEnabled] = useState<boolean>(true);
+
+  useEffect(() => {
+    const el = chatLogRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [chatMessages, activeTab, chatSubTab]);
 
   const [mockTtsEngine, setMockTtsEngine] = useState<string>("VOICEVOX (Mock)");
   const [mockTtsSpeed, setMockTtsSpeed] = useState<number>(1.0);
@@ -383,6 +391,9 @@ export function DashboardApp() {
         model: settings.model,
         provider: settings.aiProvider,
         apiKey: settings.apiKey,
+        systemPrompt:
+          settings.systemPrompt ||
+          compileSystemPromptFromPayload(settings.personaPayload),
         userText: text,
         history: historySnapshot,
         onToken: (accumulated) => {
@@ -400,7 +411,12 @@ export function DashboardApp() {
       if (inTauri) {
         void appendChatMessageSQLite(userId, activeModel.id, "user", text);
         void appendChatMessageSQLite(petId, activeModel.id, "pet", reply);
-        void emit(PET_EVENTS.MOCK_USER_SEND, { text, reply }).catch(() => {});
+        void emit(PET_EVENTS.MOCK_USER_SEND, {
+          text,
+          reply,
+          mood: result.mood,
+          emotion: result.emotionTag,
+        }).catch(() => {});
       }
     } finally {
       setIsSendingChat(false);
@@ -415,6 +431,8 @@ export function DashboardApp() {
     settings.apiKey,
     settings.model,
     settings.ollamaEndpoint,
+    settings.personaPayload,
+    settings.systemPrompt,
   ]);
 
   const handleClearChat = useCallback(() => {
@@ -1118,7 +1136,7 @@ export function DashboardApp() {
                       </button>
                     </div>
 
-                    <div className="dash-chat-log">
+                    <div className="dash-chat-log" ref={chatLogRef}>
                       {chatMessages.map((msg) => (
                         <div
                           key={msg.id}
