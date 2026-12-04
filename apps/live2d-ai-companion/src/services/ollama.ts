@@ -7,6 +7,7 @@ import type {
   OllamaStreamChunk,
 } from "../types/chat";
 import { pickRandom } from "../utils/animation";
+import { pushDevLog } from "../utils/devLog";
 import {
   OFFLINE_FALLBACK_REPLIES,
   OLLAMA_HEALTH_TIMEOUT_MS,
@@ -287,4 +288,68 @@ export async function sendOllamaChatStream({
       externalSignal.removeEventListener("abort", onExternalAbort);
     }
   }
+}
+
+export interface SimpleChatHistoryItem {
+  sender: "user" | "pet";
+  text: string;
+}
+
+export interface SendBasicOllamaChatParams {
+  endpoint: string;
+  model: string;
+  userText: string;
+  history?: SimpleChatHistoryItem[];
+  onToken?: (accumulated: string) => void;
+  signal?: AbortSignal;
+}
+
+/**
+ * Shared helper for both Pet Overlay and Dashboard Chat to send a direct
+ * Ollama chat request (without persona tuning) with DevLog diagnostics.
+ */
+export async function sendBasicOllamaChat({
+  endpoint,
+  model,
+  userText,
+  history = [],
+  onToken,
+  signal,
+}: SendBasicOllamaChatParams): Promise<ChatSendResult> {
+  const cleanModel = model.trim() || "qwen2.5:3b";
+  const messages: OllamaApiMessage[] = [
+    ...history
+      .slice(-6)
+      .filter((m) => m.text.trim().length > 0 && m.text !== "...")
+      .map((m) => ({
+        role: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
+        content: m.text,
+      })),
+    { role: "user", content: userText },
+  ];
+
+  pushDevLog("api", "info", `Mengirim pesan ke Ollama (${cleanModel})`, endpoint);
+
+  const result = await sendOllamaChatStream({
+    endpoint,
+    model: cleanModel,
+    messages,
+    callbacks: {
+      onToken: (_token, accumulated) => onToken?.(accumulated),
+      signal,
+    },
+  });
+
+  if (result.isFallback) {
+    pushDevLog(
+      "api",
+      "warn",
+      `Ollama fallback (${result.errorReason ?? "offline"})`,
+      result.content,
+    );
+  } else if (result.errorReason !== "aborted") {
+    pushDevLog("api", "info", `Balasan Ollama diterima (${cleanModel})`, result.content);
+  }
+
+  return result;
 }

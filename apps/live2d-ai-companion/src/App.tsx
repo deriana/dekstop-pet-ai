@@ -8,13 +8,13 @@ import {
   useWindowInteraction,
   type DragDirection,
 } from "./hooks/useWindowInteraction";
+import { inferMoodFromText, sendBasicOllamaChat } from "./services/ollama";
 import type { CharacterModelProfile, CompanionMood } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
   DRAG_REACTIONS,
   GREETING_MESSAGE,
   HOLD_REACTIONS,
-  MOCK_COMPANION_REPLIES,
   PET_EVENTS,
   PET_HEAD_REACTIONS,
 } from "./utils/constants";
@@ -88,6 +88,7 @@ export function App() {
   const allModels = getAllModels(customModels);
   const activeModel = resolveActiveModel(allModels, selectedModelId);
   const [mockInput, setMockInput] = useState<string>("");
+  const [isSendingChat, setIsSendingChat] = useState<boolean>(false);
   const [bubbleText, setBubbleText] = useState<string>("");
   const [bubbleVisible, setBubbleVisible] = useState<boolean>(false);
   const [bubbleKind, setBubbleKind] = useState<"chat" | "reminder">("chat");
@@ -406,24 +407,60 @@ export function App() {
   }, [hydrated, settings.reactions, speakMock]);
 
   const handleSendMockMessage = useCallback(
-    (rawText: string) => {
+    async (rawText: string) => {
       const text = rawText.trim();
-      if (!text) return;
-      const reply = pickRandom(MOCK_COMPANION_REPLIES);
+      if (!text || isSendingChat) return;
+
+      setIsSendingChat(true);
       if (settings.showSpeechBubble) {
-        speakMock(reply, "happy");
+        clearTimers();
+        setBubbleText("...");
+        setBubbleKind("chat");
+        setBubbleReminderLabel(null);
+        setBubbleVisible(true);
+        setMood("curious");
       }
-      if (inTauri) {
-        const now = Date.now();
-        void appendChatMessageSQLite(`u-${now}`, activeModel.id, "user", text);
-        void appendChatMessageSQLite(`p-${now + 1}`, activeModel.id, "pet", reply);
-        void emit(PET_EVENTS.MOCK_SPEAK, {
+
+      try {
+        const result = await sendBasicOllamaChat({
+          endpoint: settings.ollamaEndpoint,
+          model: settings.model,
           userText: text,
-          replyText: reply,
-        }).catch(() => {});
+          onToken: (accumulated) => {
+            if (settings.showSpeechBubble) {
+              setBubbleText(accumulated);
+            }
+          },
+        });
+
+        const reply = result.content;
+        if (settings.showSpeechBubble) {
+          speakMock(reply, inferMoodFromText(text, result.isFallback));
+        }
+
+        if (inTauri) {
+          const now = Date.now();
+          void appendChatMessageSQLite(`u-${now}`, activeModel.id, "user", text);
+          void appendChatMessageSQLite(`p-${now + 1}`, activeModel.id, "pet", reply);
+          void emit(PET_EVENTS.MOCK_SPEAK, {
+            userText: text,
+            replyText: reply,
+          }).catch(() => {});
+        }
+      } finally {
+        setIsSendingChat(false);
       }
     },
-    [activeModel.id, inTauri, settings.showSpeechBubble, speakMock],
+    [
+      activeModel.id,
+      clearTimers,
+      inTauri,
+      isSendingChat,
+      settings.model,
+      settings.ollamaEndpoint,
+      settings.showSpeechBubble,
+      speakMock,
+    ],
   );
 
   // Sync expressions list, motions & state to the separate Control Center window
@@ -578,9 +615,10 @@ export function App() {
   }, [inTauri]);
 
   const submitOverlayInput = () => {
-    if (!mockInput.trim()) return;
-    handleSendMockMessage(mockInput);
+    if (!mockInput.trim() || isSendingChat) return;
+    const text = mockInput;
     setMockInput("");
+    void handleSendMockMessage(text);
   };
 
   const t = getTranslations(language);
@@ -713,8 +751,8 @@ export function App() {
                 type="button"
                 className="miri-bar-icon"
                 onClick={submitOverlayInput}
-                disabled={!mockInput.trim()}
-                title="Kirim (Mock)"
+                disabled={!mockInput.trim() || isSendingChat}
+                title="Kirim ke Ollama"
               >
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M22 2L11 13" />

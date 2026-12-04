@@ -21,11 +21,8 @@ import type {
   Live2DParameterInfo,
 } from "../services/live2d";
 import type { CharacterModelProfile, Live2DLoadState } from "../types/character";
-import { pickRandom } from "../utils/animation";
-import {
-  MOCK_COMPANION_REPLIES,
-  PET_EVENTS,
-} from "../utils/constants";
+import { sendBasicOllamaChat } from "../services/ollama";
+import { PET_EVENTS } from "../utils/constants";
 import {
   appendDevLogEntry,
   clearDevLogs,
@@ -148,6 +145,7 @@ export function DashboardApp() {
   // Upload & Database Backup UI state
   const [isImportingModel, setIsImportingModel] = useState<boolean>(false);
   const [isBusyBackup, setIsBusyBackup] = useState<boolean>(false);
+  const [isSendingChat, setIsSendingChat] = useState<boolean>(false);
   const [dbMeta, setDbMeta] = useState<DatabaseMeta | null>(null);
   const [isTestingConnection, setIsTestingConnection] = useState<boolean>(false);
   const [connectionTestResult, setConnectionTestResult] =
@@ -362,28 +360,58 @@ export function DashboardApp() {
     [activeModel, inTauri, showToast],
   );
 
-  const sendMockChat = useCallback(() => {
+  const sendMockChat = useCallback(async () => {
     const text = chatDraft.trim();
-    if (!text) return;
+    if (!text || isSendingChat) return;
 
     const now = Date.now();
     const userId = `u-${now}`;
     const petId = `p-${now + 1}`;
-    const reply = pickRandom(MOCK_COMPANION_REPLIES);
+    const historySnapshot = chatMessages.slice(-6);
 
     setChatMessages((prev) => [
       ...prev,
       { id: userId, sender: "user", text },
-      { id: petId, sender: "pet", text: reply },
+      { id: petId, sender: "pet", text: "..." },
     ]);
     setChatDraft("");
+    setIsSendingChat(true);
 
-    if (inTauri) {
-      void appendChatMessageSQLite(userId, activeModel.id, "user", text);
-      void appendChatMessageSQLite(petId, activeModel.id, "pet", reply);
-      void emit(PET_EVENTS.MOCK_USER_SEND, { text, reply }).catch(() => {});
+    try {
+      const result = await sendBasicOllamaChat({
+        endpoint: settings.ollamaEndpoint,
+        model: settings.model,
+        userText: text,
+        history: historySnapshot,
+        onToken: (accumulated) => {
+          setChatMessages((prev) =>
+            prev.map((m) => (m.id === petId ? { ...m, text: accumulated } : m)),
+          );
+        },
+      });
+
+      const reply = result.content;
+      setChatMessages((prev) =>
+        prev.map((m) => (m.id === petId ? { ...m, text: reply } : m)),
+      );
+
+      if (inTauri) {
+        void appendChatMessageSQLite(userId, activeModel.id, "user", text);
+        void appendChatMessageSQLite(petId, activeModel.id, "pet", reply);
+        void emit(PET_EVENTS.MOCK_USER_SEND, { text, reply }).catch(() => {});
+      }
+    } finally {
+      setIsSendingChat(false);
     }
-  }, [activeModel.id, chatDraft, inTauri]);
+  }, [
+    activeModel.id,
+    chatDraft,
+    chatMessages,
+    inTauri,
+    isSendingChat,
+    settings.model,
+    settings.ollamaEndpoint,
+  ]);
 
   const handleClearChat = useCallback(() => {
     setChatMessages(INITIAL_MOCK_CHAT);
@@ -1109,7 +1137,7 @@ export function DashboardApp() {
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
-                            sendMockChat();
+                            void sendMockChat();
                           }
                         }}
                         placeholder={t.tabs.chat.inputPlaceholder}
@@ -1117,10 +1145,10 @@ export function DashboardApp() {
                       <button
                         type="button"
                         className="dash-btn-primary"
-                        onClick={sendMockChat}
-                        disabled={!chatDraft.trim()}
+                        onClick={() => void sendMockChat()}
+                        disabled={!chatDraft.trim() || isSendingChat}
                       >
-                        {t.tabs.chat.send}
+                        {isSendingChat ? "..." : t.tabs.chat.send}
                       </button>
                     </div>
                   </div>
