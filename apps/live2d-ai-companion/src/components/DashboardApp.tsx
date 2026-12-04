@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
+import { CustomSelect } from "./CustomSelect";
 import { DeveloperTab } from "./DeveloperTab";
 import { HomeTab } from "./HomeTab";
 import { Live2DBlueprint } from "./Live2DBlueprint";
+import { NavIcon } from "./NavIcons";
 import { PersonaTab } from "./PersonaTab";
 import { SettingsTab } from "./SettingsTab";
 import { StartupSplash } from "./StartupSplash";
+import { ToggleSwitch } from "./ToggleSwitch";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import {
   getProviderPreset,
@@ -35,6 +38,7 @@ import {
 import {
   EMOTION_TAGS,
   resolveExpressionForEmotion,
+  type EmotionTag,
 } from "../utils/emotions";
 import { getTranslations } from "../utils/i18n";
 import {
@@ -105,6 +109,19 @@ function formatMotionLabel(
   );
 }
 
+const EMOTION_UI_META: Record<
+  EmotionTag,
+  { label: string; dotColor: string }
+> = {
+  NEUTRAL: { label: "Tenang / Normal", dotColor: "#94A3B8" },
+  HAPPY: { label: "Senang / Ceria", dotColor: "#34D399" },
+  SHY: { label: "Malu-malu", dotColor: "#F472B6" },
+  SAD: { label: "Sedih", dotColor: "#60A5FA" },
+  ANGRY: { label: "Kesal / Marah", dotColor: "#F87171" },
+  CURIOUS: { label: "Penasaran", dotColor: "#A78BFA" },
+  SURPRISED: { label: "Kaget", dotColor: "#FBBF24" },
+};
+
 const INITIAL_MOCK_CHAT: MockLogMessage[] = [
   {
     id: "m-1",
@@ -152,6 +169,7 @@ export function DashboardApp() {
   const [isImportingModel, setIsImportingModel] = useState<boolean>(false);
   const [isBusyBackup, setIsBusyBackup] = useState<boolean>(false);
   const [isSendingChat, setIsSendingChat] = useState<boolean>(false);
+  const [testingEmotionTag, setTestingEmotionTag] = useState<EmotionTag | null>(null);
   const chatLogRef = useRef<HTMLDivElement | null>(null);
   const [dbMeta, setDbMeta] = useState<DatabaseMeta | null>(null);
   const [isTestingConnection, setIsTestingConnection] = useState<boolean>(false);
@@ -682,17 +700,35 @@ export function DashboardApp() {
 
   const t = getTranslations(language);
 
-  const navItems: Array<{ id: SidebarTab; label: string; badge?: string }> = [
-    { id: "home", label: t.nav.home },
-    { id: "library", label: t.nav.library },
-    { id: "animation", label: t.nav.animation },
-    { id: "persona", label: t.nav.persona },
-    { id: "chat", label: t.nav.chat },
-    { id: "voice", label: t.nav.voice, badge: "Preview" },
-    { id: "environment", label: t.nav.environment },
-    { id: "settings", label: t.nav.settings },
-    { id: "editor", label: t.nav.editor },
-    { id: "developer", label: t.nav.developer },
+  const navGroups: Array<{
+    groupLabel: string;
+    items: Array<{ id: SidebarTab; label: string; badge?: string }>;
+  }> = [
+    {
+      groupLabel: "UTAMA",
+      items: [
+        { id: "home", label: t.nav.home },
+        { id: "library", label: t.nav.library },
+        { id: "chat", label: t.nav.chat },
+      ],
+    },
+    {
+      groupLabel: "KUSTOMISASI",
+      items: [
+        { id: "animation", label: t.nav.animation },
+        { id: "persona", label: t.nav.persona },
+        { id: "voice", label: t.nav.voice, badge: "Preview" },
+        { id: "environment", label: t.nav.environment },
+      ],
+    },
+    {
+      groupLabel: "SISTEM",
+      items: [
+        { id: "editor", label: t.nav.editor },
+        { id: "settings", label: t.nav.settings },
+        { id: "developer", label: t.nav.developer },
+      ],
+    },
   ];
 
   return (
@@ -704,53 +740,40 @@ export function DashboardApp() {
         modelName={activeModel.name}
         t={t.boot}
       />
-      {/* Top Bar — inspired by Miri */}
+      {/* Top Control Bar — Linear / Raycast inspired */}
       <header className="dash-topbar">
         <div className="dash-topbar-left">
-          <label className="dash-inline-field">
-            <span>{t.topbar.characterLabel}</span>
-            <select
-              value={activeModel.id}
-              onChange={(e) => switchModel(e.target.value)}
-            >
-              {allModels.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.source === "custom" ? `Custom • ${m.name}` : m.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CustomSelect
+            compact
+            ariaLabel={t.topbar.characterLabel}
+            value={activeModel.id}
+            onChange={(val) => switchModel(val)}
+            options={allModels.map((m) => ({
+              value: m.id,
+              label: m.source === "custom" ? `Custom • ${m.name}` : m.name,
+            }))}
+          />
 
           <button
             type="button"
-            className="dash-btn-secondary"
-            style={{
-              width: 29,
-              height: 29,
-              padding: 0,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-            }}
+            className="dash-icon-btn"
             onClick={() => void emit(PET_EVENTS.RELOAD_MODEL).catch(() => {})}
             title={t.labels.reloadModel}
             aria-label={t.labels.reloadModel}
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.1">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M21 12a9 9 0 1 1-2.64-6.36" />
               <polyline points="21 3 21 9 15 9" />
             </svg>
           </button>
+        </div>
 
-          <label className="dash-check">
-            <input
-              type="checkbox"
-              checked={petVisible}
-              onChange={(e) => togglePetVisible(e.target.checked)}
-            />
-            <span>{t.topbar.showCharacter}</span>
-          </label>
+        <div className="dash-topbar-center">
+          <ToggleSwitch
+            checked={petVisible}
+            onChange={(next) => togglePetVisible(next)}
+            label={t.topbar.showCharacter}
+          />
 
           {!petVisible && (
             <button
@@ -762,41 +785,50 @@ export function DashboardApp() {
             </button>
           )}
 
-          <label className="dash-check">
-            <input
-              type="checkbox"
-              checked={settings.alwaysOnTop}
-              onChange={(e) => patchPetSettings({ alwaysOnTop: e.target.checked })}
-            />
-            <span>{t.topbar.alwaysOnTop}</span>
-          </label>
+          <ToggleSwitch
+            checked={settings.alwaysOnTop}
+            onChange={(next) => patchPetSettings({ alwaysOnTop: next })}
+            label={t.topbar.alwaysOnTop}
+          />
         </div>
 
         <div className="dash-topbar-right">
           <button
             type="button"
-            className="dash-btn-secondary"
-            style={{ padding: "4px 10px", fontSize: 12 }}
+            className="dash-icon-btn"
             onClick={() =>
               patchPetSettings({
                 theme: settings.theme === "light" ? "dark" : "light",
               })
             }
-            title="Ganti Tema Dark / Light"
+            title={settings.theme === "light" ? "Switch to Dark Mode" : "Switch to Light Mode"}
+            aria-label="Toggle Theme"
           >
-            {settings.theme === "light" ? "Light" : "Dark"}
+            {settings.theme === "light" ? (
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+              </svg>
+            )}
           </button>
-          <span className="dash-pill-badge">Ruriru • v0.1.0</span>
-          <select
-            className="dash-lang-select"
+
+          <CustomSelect
+            compact
+            ariaLabel="Bahasa UI"
             value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            aria-label="Bahasa"
-          >
-            <option value="Indonesia">Indonesia</option>
-            <option value="English">English</option>
-            <option value="日本語">日本語</option>
-          </select>
+            onChange={(val) => setLanguage(val)}
+            options={[
+              { value: "Indonesia", label: "ID" },
+              { value: "English", label: "EN" },
+              { value: "日本語", label: "JP" },
+            ]}
+          />
+
+          <span className="dash-version-badge">v0.1.0</span>
         </div>
       </header>
 
@@ -804,42 +836,53 @@ export function DashboardApp() {
         {/* Left Navigation Sidebar */}
         <aside className="dash-sidebar">
           <nav className="dash-nav">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`dash-nav-item ${activeTab === item.id ? "is-active" : ""}`}
-                onClick={() => setActiveTab(item.id)}
-              >
-                <span>{item.label}</span>
-                {item.badge && <em className="dash-nav-tag">{item.badge}</em>}
-              </button>
+            {navGroups.map((group) => (
+              <div key={group.groupLabel} className="dash-nav-group">
+                <div className="dash-nav-group-label">{group.groupLabel}</div>
+                {group.items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`dash-nav-item ${activeTab === item.id ? "is-active" : ""}`}
+                    onClick={() => setActiveTab(item.id)}
+                  >
+                    <span className="dash-nav-item-left">
+                      <NavIcon id={item.id} />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.badge && <em className="dash-nav-tag">{item.badge}</em>}
+                  </button>
+                ))}
+              </div>
             ))}
           </nav>
 
           <div className="dash-sidebar-footer">
-            <button
-              type="button"
-              className="dash-footer-btn"
-              onClick={() => showToast("Versi 0.1.0 — Ruriru Companion (Live2D + SQLite)")}
-            >
-              {t.topbar.updates}
-            </button>
-            <div className="dash-fps-row">
-              <i
-                className="dash-dot-green"
-                style={
-                  liveFps !== null && liveFps < Math.min(20, settings.targetFps * 0.6)
-                    ? { background: "#fbbf24" }
-                    : undefined
-                }
-              />
-              <span>
-                {liveFps !== null
-                  ? `${liveFps} / ${settings.targetFps} FPS`
-                  : `${settings.targetFps} FPS cap`}{" "}
-                • Tauri v2
-              </span>
+            <div className="dash-status-card">
+              <button
+                type="button"
+                className="dash-footer-btn"
+                onClick={() => showToast("Versi 0.1.0 — Ruriru Companion (Live2D + SQLite)")}
+              >
+                <span>{t.topbar.updates}</span>
+                <span className="dash-footer-ver">v0.1.0</span>
+              </button>
+              <div className="dash-fps-row">
+                <i
+                  className="dash-dot-green"
+                  style={
+                    liveFps !== null && liveFps < Math.min(20, settings.targetFps * 0.6)
+                      ? { background: "#fbbf24" }
+                      : undefined
+                  }
+                />
+                <span>
+                  {liveFps !== null
+                    ? `${liveFps} / ${settings.targetFps} FPS`
+                    : `${settings.targetFps} FPS cap`}{" "}
+                  • Tauri v2
+                </span>
+              </div>
             </div>
           </div>
         </aside>
@@ -940,23 +983,24 @@ export function DashboardApp() {
                 <div className="dash-control-group">
                   <label className="dash-field">
                     <span>Mode / Properti Cepat</span>
-                    <select
+                    <CustomSelect
+                      ariaLabel="Mode / Properti Cepat"
                       value={activeExpression ?? "__normal__"}
-                      onChange={(e) => {
-                        if (e.target.value === "__normal__") {
+                      onChange={(val) => {
+                        if (val === "__normal__") {
                           resetExpression();
                         } else {
-                          triggerExpression(e.target.value);
+                          triggerExpression(val);
                         }
                       }}
-                    >
-                      <option value="__normal__">Normal (Default)</option>
-                      {expressions.map((exp) => (
-                        <option key={exp} value={exp}>
-                          {formatExpressionLabel(exp, activeModel)}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: "__normal__", label: "Normal (Default)" },
+                        ...expressions.map((exp) => ({
+                          value: exp,
+                          label: formatExpressionLabel(exp, activeModel),
+                        })),
+                      ]}
+                    />
                   </label>
                 </div>
               </div>
@@ -1051,7 +1095,7 @@ export function DashboardApp() {
                       Mapping Ekspresi AI &amp; Interaksi ({activeModel.name})
                     </h3>
                     <p className="dash-muted" style={{ margin: "4px 0 0" }}>
-                      Atur ekspresi Live2D yang dipicu saat AI membalas dengan state emosi tertentu atau saat pet diklik/dielus.
+                      Pilih ekspresi Live2D untuk tiap suasana hati AI dan reaksi saat pet diklik/dielus.
                     </p>
                   </div>
                   <button
@@ -1067,8 +1111,9 @@ export function DashboardApp() {
                     Reset Auto
                   </button>
                 </div>
-                <div className="dash-form-stack" style={{ marginTop: 12 }}>
+                <div className="dash-emotion-list">
                   {EMOTION_TAGS.map((tag) => {
+                    const meta = EMOTION_UI_META[tag];
                     const currentMap = settings.modelExpressionMappings[activeModel.id] ?? {};
                     const selectedVal = currentMap[tag] ?? "__auto__";
                     const autoResolved = resolveExpressionForEmotion(tag, expressions);
@@ -1077,22 +1122,25 @@ export function DashboardApp() {
                         ? "Normal (Reset)"
                         : autoResolved
                           ? formatExpressionLabel(autoResolved, activeModel)
-                          : "Tidak ada cocok";
+                          : "Belum ada cocok";
+                    const isTesting = testingEmotionTag === tag;
                     return (
-                      <div
-                        key={tag}
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "120px 1fr auto",
-                          gap: 8,
-                          alignItems: "center",
-                        }}
-                      >
-                        <strong style={{ fontSize: 13 }}>[{tag}]</strong>
-                        <select
+                      <div key={tag} className="dash-emotion-row">
+                        <div className="dash-emotion-info">
+                          <span className="dash-emotion-pill">
+                            <i
+                              className="dash-emotion-dot"
+                              style={{ background: meta.dotColor }}
+                            />
+                            <code>{tag}</code>
+                          </span>
+                          <span className="dash-emotion-human">{meta.label}</span>
+                        </div>
+
+                        <CustomSelect
+                          ariaLabel={`Ekspresi untuk ${meta.label}`}
                           value={selectedVal}
-                          onChange={(e) => {
-                            const val = e.target.value;
+                          onChange={(val) => {
                             const prevModelMap =
                               settings.modelExpressionMappings[activeModel.id] ?? {};
                             const nextModelMap = { ...prevModelMap };
@@ -1108,19 +1156,25 @@ export function DashboardApp() {
                               },
                             });
                           }}
-                        >
-                          <option value="__auto__">Auto ({autoLabel})</option>
-                          <option value="__reset__">Normal (Reset Default)</option>
-                          {expressions.map((exp) => (
-                            <option key={exp} value={exp}>
-                              {formatExpressionLabel(exp, activeModel)} ({exp})
-                            </option>
-                          ))}
-                        </select>
+                          options={[
+                            { value: "__auto__", label: `Auto (${autoLabel})` },
+                            { value: "__reset__", label: "Normal (Reset Default)" },
+                            ...expressions.map((exp) => ({
+                              value: exp,
+                              label: formatExpressionLabel(exp, activeModel),
+                              hint: exp !== formatExpressionLabel(exp, activeModel) ? exp : undefined,
+                            })),
+                          ]}
+                        />
+
                         <button
                           type="button"
-                          className="dash-btn-secondary"
+                          className={`dash-btn-test ${isTesting ? "is-testing" : ""}`}
                           onClick={() => {
+                            setTestingEmotionTag(tag);
+                            window.setTimeout(() => {
+                              setTestingEmotionTag((cur) => (cur === tag ? null : cur));
+                            }, 900);
                             const resolved = resolveExpressionForEmotion(
                               tag,
                               expressions,
@@ -1131,11 +1185,14 @@ export function DashboardApp() {
                             } else if (resolved) {
                               triggerExpression(resolved);
                             } else {
-                              showToast(`Belum ada ekspresi cocok untuk [${tag}]`);
+                              showToast(`Belum ada ekspresi cocok untuk ${meta.label}`);
                             }
                           }}
                         >
-                          Tes
+                          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                            <polygon points="6 4 20 12 6 20 6 4" />
+                          </svg>
+                          <span>{isTesting ? "Aktif" : "Tes"}</span>
                         </button>
                       </div>
                     );
@@ -1286,22 +1343,24 @@ export function DashboardApp() {
                   <div className="dash-card">
                     <h3>{t.tabs.chat.mockMethodTitle}</h3>
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                      <label className="dash-inline-field">
+                      <div className="dash-inline-field">
                         <span>Bahasa Balasan AI</span>
-                        <select
+                        <CustomSelect
+                          ariaLabel="Bahasa Balasan AI"
                           value={settings.aiResponseLanguage}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             patchPetSettings({
-                              aiResponseLanguage: e.target.value as AiResponseLanguage,
+                              aiResponseLanguage: val as AiResponseLanguage,
                             })
                           }
-                        >
-                          <option value="auto">Otomatis (Ikuti bahasa user)</option>
-                          <option value="Indonesia">Indonesia</option>
-                          <option value="English">English</option>
-                          <option value="日本語">日本語 (Jepang)</option>
-                        </select>
-                      </label>
+                          options={[
+                            { value: "auto", label: "Otomatis (Ikuti bahasa user)" },
+                            { value: "Indonesia", label: "Indonesia" },
+                            { value: "English", label: "English" },
+                            { value: "日本語", label: "日本語 (Jepang)" },
+                          ]}
+                        />
+                      </div>
                       <small className="dash-muted">
                         Misal kamu chat pakai bahasa Indonesia tapi pilih <strong>日本語</strong>{" "}
                         atau <strong>English</strong>, AI akan membalas dalam bahasa yang dipilih.
@@ -1369,12 +1428,12 @@ export function DashboardApp() {
                     OpenAI-compatible).
                   </p>
                   <div className="dash-form-stack">
-                    <label className="dash-field">
+                    <div className="dash-field">
                       <span>LLM Provider</span>
-                      <select
+                      <CustomSelect
+                        ariaLabel="LLM Provider"
                         value={settings.aiProvider}
-                        onChange={(e) => {
-                          const nextProvider = e.target.value;
+                        onChange={(nextProvider) => {
                           const nextPreset = getProviderPreset(nextProvider);
                           const patch: Partial<PetOverlaySettings> = {
                             aiProvider: nextProvider,
@@ -1388,14 +1447,15 @@ export function DashboardApp() {
                           patchPetSettings(patch);
                           setConnectionTestResult(null);
                         }}
-                      >
-                        <option>Ollama (Lokal)</option>
-                        <option>OpenAI Compatible</option>
-                        <option>Google Gemini</option>
-                        <option>Anthropic Claude</option>
-                        <option>OpenRouter</option>
-                      </select>
-                    </label>
+                        options={[
+                          { value: "Ollama (Lokal)", label: "Ollama (Lokal)" },
+                          { value: "OpenAI Compatible", label: "OpenAI Compatible" },
+                          { value: "Google Gemini", label: "Google Gemini" },
+                          { value: "Anthropic Claude", label: "Anthropic Claude" },
+                          { value: "OpenRouter", label: "OpenRouter" },
+                        ]}
+                      />
+                    </div>
                     <label className="dash-field">
                       <span>Endpoint URL</span>
                       <input
@@ -1853,29 +1913,31 @@ export function DashboardApp() {
 
               <div className="dash-card">
                 <div className="dash-form-stack">
-                  <label className="dash-field">
+                  <div className="dash-field">
                     <span>{t.tabs.voice.ttsEngine}</span>
-                    <select
+                    <CustomSelect
+                      ariaLabel={t.tabs.voice.ttsEngine}
                       value={mockTtsEngine}
-                      onChange={(e) => {
-                        setMockTtsEngine(e.target.value);
+                      onChange={(val) => {
+                        setMockTtsEngine(val);
                         pushDevLog(
                           "tts",
                           "info",
                           logText(
-                            `Engine TTS diubah ke ${e.target.value}`,
-                            `TTS engine changed to ${e.target.value}`,
-                            `TTS エンジンを変更: ${e.target.value}`,
+                            `Engine TTS diubah ke ${val}`,
+                            `TTS engine changed to ${val}`,
+                            `TTS エンジンを変更: ${val}`,
                           ),
                         );
                       }}
-                    >
-                      <option>VOICEVOX (Mock)</option>
-                      <option>AivisSpeech (Mock)</option>
-                      <option>Edge TTS (Mock)</option>
-                      <option>Off (Lip-Sync Simulation Only)</option>
-                    </select>
-                  </label>
+                      options={[
+                        { value: "VOICEVOX (Mock)", label: "VOICEVOX (Mock)" },
+                        { value: "AivisSpeech (Mock)", label: "AivisSpeech (Mock)" },
+                        { value: "Edge TTS (Mock)", label: "Edge TTS (Mock)" },
+                        { value: "Off (Lip-Sync Simulation Only)", label: "Off (Lip-Sync Simulation Only)" },
+                      ]}
+                    />
+                  </div>
 
                   <div className="dash-control-group">
                     <div className="dash-range-head">
