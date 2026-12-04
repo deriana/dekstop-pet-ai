@@ -338,9 +338,9 @@ export interface SendBasicOllamaChatParams {
 function buildLanguageInstruction(lang: AiResponseLanguage = "auto"): string {
   switch (lang) {
     case "Indonesia":
-      return "LANGUAGE RULE: Always reply in casual everyday Indonesian (bahasa gaul/santai sehari-hari, bukan bahasa baku/formal). Never say 'Ada yang bisa saya bantu'.";
+      return "ATURAN BAHASA (WAJIB): Balas HANYA dalam Bahasa Indonesia santai/gaul sehari-hari (bukan bahasa baku/formal). DILARANG mencampur kalimat bahasa Inggris penuh, bahasa Jepang (hiragana/katakana/kanji), atau aksara Mandarin. Jangan pernah berkata 'Ada yang bisa saya bantu'.";
     case "English":
-      return "LANGUAGE RULE (CRITICAL): You MUST reply ONLY in casual everyday English (natural spoken slang like gonna, kinda, tbh, ngl, chill). NEVER reply in Indonesian, even if the persona description or user message is in Indonesian. Never say 'Ada yang bisa saya bantu' or 'How may I help you today'.";
+      return "LANGUAGE RULE (CRITICAL): You MUST reply ONLY in casual everyday English (natural spoken slang like gonna, kinda, tbh, ngl, chill). NEVER reply in Indonesian, Japanese, or Chinese characters, even if the persona description or user message uses them. Never say 'Ada yang bisa saya bantu' or 'How may I help you today'.";
     case "日本語":
       return "言語ルール（最優先）：ユーザーの言葉や設定がインドネシア語や英語でも、返信は必ず自然な日常会話の日本語（タメ口：マジ、やばい、〜じゃん、めっちゃ等）だけにしてください。英語・ローマ字・インドネシア語・敬語は絶対に使わず、ひらがな・カタカナ・漢字のみで書いてください。";
     default:
@@ -397,11 +397,13 @@ export async function sendBasicOllamaChat({
   const fullSystemPrompt = promptParts.join("\n\n");
 
   const effectiveUserText =
-    responseLanguage === "English"
-      ? `${userText}\n\n[Reply in casual English, stay in character]`
-      : responseLanguage === "日本語"
-        ? `${userText}\n\n[自然なタメ口の日本語で返信して]`
-        : userText;
+    responseLanguage === "Indonesia"
+      ? `${userText}\n\n[Balas hanya dalam Bahasa Indonesia santai]`
+      : responseLanguage === "English"
+        ? `${userText}\n\n[Reply only in casual English, stay in character]`
+        : responseLanguage === "日本語"
+          ? `${userText}\n\n[自然なタメ口の日本語だけで返信して]`
+          : userText;
 
   const messages: OllamaApiMessage[] = [
     { role: "system", content: fullSystemPrompt },
