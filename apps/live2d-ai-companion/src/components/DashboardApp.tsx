@@ -108,7 +108,7 @@ const INITIAL_MOCK_CHAT: MockLogMessage[] = [
   {
     id: "m-2",
     sender: "pet",
-    text: "Kyaa!? Halo! Aku udah siap nemenin kamu di desktop nih~ (Mode Mock UI aktif, coba ketik pesan atau pilih ekspresi di tab Animasi!)",
+    text: "Kyaa!? Halo! Aku udah siap nemenin kamu di desktop nih~ Coba ketik pesan untuk ngobrol lewat Ollama!",
   },
 ];
 

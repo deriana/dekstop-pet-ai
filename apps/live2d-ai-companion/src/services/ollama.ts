@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import type { CompanionMood } from "../types/character";
 import type {
   ChatSendCallbacks,
@@ -38,6 +40,16 @@ export async function checkOllamaConnection(
   timeoutMs: number = OLLAMA_HEALTH_TIMEOUT_MS,
 ): Promise<OllamaHealthResult> {
   const endpoint = normalizeOllamaEndpoint(rawEndpoint);
+
+  if (isTauriRuntime()) {
+    try {
+      const models = await invoke<string[]>("ollama_tags", { endpoint });
+      return { ok: true, models };
+    } catch {
+      return { ok: false, models: [] };
+    }
+  }
+
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
@@ -330,15 +342,41 @@ export async function sendBasicOllamaChat({
 
   pushDevLog("api", "info", `Mengirim pesan ke Ollama (${cleanModel})`, endpoint);
 
-  const result = await sendOllamaChatStream({
-    endpoint,
-    model: cleanModel,
-    messages,
-    callbacks: {
-      onToken: (_token, accumulated) => onToken?.(accumulated),
-      signal,
-    },
-  });
+  let result: ChatSendResult;
+  if (isTauriRuntime()) {
+    try {
+      const content = await invoke<string>("ollama_chat", {
+        endpoint,
+        model: cleanModel,
+        messages,
+      });
+      onToken?.(content);
+      result = { content, isFallback: false };
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const reason =
+        msg === "model_missing"
+          ? "model_missing"
+          : msg === "timeout"
+            ? "timeout"
+            : "offline";
+      result = {
+        content: buildFallbackReply(userText, reason),
+        isFallback: true,
+        errorReason: msg || reason,
+      };
+    }
+  } else {
+    result = await sendOllamaChatStream({
+      endpoint,
+      model: cleanModel,
+      messages,
+      callbacks: {
+        onToken: (_token, accumulated) => onToken?.(accumulated),
+        signal,
+      },
+    });
+  }
 
   if (result.isFallback) {
     pushDevLog(

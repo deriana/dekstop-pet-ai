@@ -2251,6 +2251,7 @@ dependencies = [
  "gtk",
  "percent-encoding",
  "rand 0.8.8",
+ "reqwest",
  "rfd",
  "rusqlite",
  "serde",
