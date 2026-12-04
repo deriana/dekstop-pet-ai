@@ -342,7 +342,7 @@ function buildLanguageInstruction(lang: AiResponseLanguage = "auto"): string {
     case "English":
       return "LANGUAGE RULE (CRITICAL): You MUST reply ONLY in casual everyday English (natural spoken slang like gonna, kinda, tbh, ngl, chill). NEVER reply in Indonesian, even if the persona description or user message is in Indonesian. Never say 'Ada yang bisa saya bantu' or 'How may I help you today'.";
     case "日本語":
-      return "言語ルール（最優先）：ユーザーの言葉や設定がインドネシア語でも、返信は必ず自然な日常会話の日本語（タメ口：マジ、やばい、〜じゃん、めっちゃ等）だけにしてください。インドネシア語や敬語は絶対に使わないでください。";
+      return "言語ルール（最優先）：ユーザーの言葉や設定がインドネシア語や英語でも、返信は必ず自然な日常会話の日本語（タメ口：マジ、やばい、〜じゃん、めっちゃ等）だけにしてください。英語・ローマ字・インドネシア語・敬語は絶対に使わず、ひらがな・カタカナ・漢字のみで書いてください。";
     default:
       return "LANGUAGE RULE: Reply in the same language as the user's message, using casual everyday speech (not stiff/formal).";
   }
