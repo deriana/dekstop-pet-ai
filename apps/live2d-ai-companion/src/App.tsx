@@ -12,13 +12,12 @@ import { sendBasicOllamaChat } from "./services/ollama";
 import type { CharacterModelProfile, CompanionMood } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
-  DRAG_REACTIONS,
-  GREETING_MESSAGE,
-  HOLD_REACTIONS,
+  getLocalizedPetReactions,
   PET_EVENTS,
-  PET_HEAD_REACTIONS,
+  resolvePetBubbleLanguage,
 } from "./utils/constants";
 import { logText, pushDevLog, setDevLogLanguage } from "./utils/devLog";
+import type { EmotionTag } from "./utils/emotions";
 import { getTranslations } from "./utils/i18n";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
@@ -96,6 +95,10 @@ export function App() {
   const [bubbleReminderLabel, setBubbleReminderLabel] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [mood, setMood] = useState<CompanionMood>("neutral");
+  const [activeEmotion, setActiveEmotion] = useState<EmotionTag>("NEUTRAL");
+
+  const bubbleLang = resolvePetBubbleLanguage(settings.aiResponseLanguage, language);
+  const localizedReactions = getLocalizedPetReactions(bubbleLang);
 
   const hideTimerRef = useRef<number | null>(null);
   const speakTimerRef = useRef<number | null>(null);
@@ -124,6 +127,7 @@ export function App() {
         kind?: "chat" | "reminder";
         reminderLabel?: string;
         durationMs?: number;
+        emotionTag?: EmotionTag;
       },
     ) => {
       clearTimers();
@@ -132,6 +136,9 @@ export function App() {
       setBubbleReminderLabel(options?.reminderLabel ?? null);
       setBubbleVisible(true);
       setMood(nextMood);
+      if (options?.emotionTag) {
+        setActiveEmotion(options.emotionTag);
+      }
       setIsSpeaking(true);
 
       const speakDuration = Math.min(Math.max(text.length * 40, 1100), 3200);
@@ -142,6 +149,7 @@ export function App() {
       hideTimerRef.current = window.setTimeout(() => {
         setBubbleVisible(false);
         setMood("neutral");
+        setActiveEmotion("NEUTRAL");
       }, options?.durationMs ?? 7500);
     },
     [clearTimers],
@@ -155,6 +163,8 @@ export function App() {
     sensitivity: settings.interactionSensitivity,
     isSpeaking,
     mood,
+    emotionTag: activeEmotion,
+    expressionMapping: settings.modelExpressionMappings[activeModel.id],
     autoExpression: settings.autoExpression,
     targetFps: settings.targetFps,
     modelUrl: activeModel.modelUrl,
@@ -202,11 +212,20 @@ export function App() {
   const handleCharacterClick = useCallback(
     (localX: number, localY: number) => {
       const ev = live2d.triggerTap(localX, localY);
-      if (ev && settings.showSpeechBubble) {
-        speakMock(ev.reactionText, ev.hitArea === "head" ? "blush" : "happy");
+      if (!ev) return;
+      const area = ev.hitArea === "head" ? "head" : ev.hitArea === "body" ? "body" : "default";
+      const tapEmotion: EmotionTag = area === "head" ? "SHY" : "HAPPY";
+      const tapMood: CompanionMood = area === "head" ? "blush" : "happy";
+      if (settings.showSpeechBubble) {
+        speakMock(pickRandom(localizedReactions.tap[area]), tapMood, {
+          emotionTag: tapEmotion,
+        });
+      } else {
+        setMood(tapMood);
+        setActiveEmotion(tapEmotion);
       }
     },
-    [live2d, settings.showSpeechBubble, speakMock],
+    [live2d, localizedReactions, settings.showSpeechBubble, speakMock],
   );
 
   const handleClickThroughSync = useCallback((enabled: boolean) => {
@@ -248,9 +267,12 @@ export function App() {
       if (now - lastDragReactionAtRef.current < 3200) return;
       lastDragReactionAtRef.current = now;
       if (settings.showSpeechBubble) {
-        speakMock(pickRandom(DRAG_REACTIONS[direction]), "surprised");
+        speakMock(pickRandom(localizedReactions.drag[direction]), "surprised", {
+          emotionTag: "SURPRISED",
+        });
       } else {
         setMood("surprised");
+        setActiveEmotion("SURPRISED");
       }
       pushDevLog(
         "system",
@@ -264,6 +286,7 @@ export function App() {
     },
     [
       inTauri,
+      localizedReactions,
       settings.reactions.dragReactionEnabled,
       settings.showSpeechBubble,
       settings.snapToTaskbar,
@@ -274,30 +297,46 @@ export function App() {
   const handleCharacterHold = useCallback(() => {
     if (!settings.reactions.petHoldReactionEnabled) return;
     if (settings.showSpeechBubble) {
-      speakMock(pickRandom(HOLD_REACTIONS), "blush");
+      speakMock(pickRandom(localizedReactions.hold), "curious", {
+        emotionTag: "CURIOUS",
+      });
     } else {
-      setMood("blush");
+      setMood("curious");
+      setActiveEmotion("CURIOUS");
     }
     pushDevLog(
       "system",
       "info",
       logText("Reaksi pegang tahan", "Pet hold reaction", "長押し反応"),
     );
-  }, [settings.reactions.petHoldReactionEnabled, settings.showSpeechBubble, speakMock]);
+  }, [
+    localizedReactions,
+    settings.reactions.petHoldReactionEnabled,
+    settings.showSpeechBubble,
+    speakMock,
+  ]);
 
   const handleCharacterPet = useCallback(() => {
     if (!settings.reactions.petHoldReactionEnabled) return;
     if (settings.showSpeechBubble) {
-      speakMock(pickRandom(PET_HEAD_REACTIONS), "happy");
+      speakMock(pickRandom(localizedReactions.petHead), "blush", {
+        emotionTag: "SHY",
+      });
     } else {
-      setMood("happy");
+      setMood("blush");
+      setActiveEmotion("SHY");
     }
     pushDevLog(
       "system",
       "info",
       logText("Reaksi elus kepala", "Headpat reaction", "なでなで反応"),
     );
-  }, [settings.reactions.petHoldReactionEnabled, settings.showSpeechBubble, speakMock]);
+  }, [
+    localizedReactions,
+    settings.reactions.petHoldReactionEnabled,
+    settings.showSpeechBubble,
+    speakMock,
+  ]);
 
   const windowInteraction = useWindowInteraction({
     clickThrough: settings.clickThrough,
@@ -340,15 +379,20 @@ export function App() {
     startupGreetedRef.current = true;
     if (settings.reactions.startupGreetingEnabled && settings.showSpeechBubble) {
       const greetingText =
-        settings.personaPayload.greetingMessage.trim() || GREETING_MESSAGE;
+        bubbleLang === "Indonesia" && settings.personaPayload.greetingMessage.trim()
+          ? settings.personaPayload.greetingMessage.trim()
+          : localizedReactions.greeting;
       const timer = window.setTimeout(() => {
-        speakMock(greetingText, "happy");
+        speakMock(greetingText, "happy", { emotionTag: "HAPPY" });
       }, 650);
       return () => window.clearTimeout(timer);
     }
   }, [
+    bubbleLang,
     hydrated,
     live2d.loadState,
+    localizedReactions,
+    settings.personaPayload.greetingMessage,
     settings.reactions.startupGreetingEnabled,
     settings.showSpeechBubble,
     speakMock,
@@ -384,15 +428,15 @@ export function App() {
 
     if (reactions.restReminderEnabled) {
       scheduleReminder(
-        "Istirahat & Peregangan",
-        `Sudah ${reactions.restIntervalMinutes} menit nih~ Yuk istirahat sebentar, lemaskan bahu dan mata kamu!`,
+        localizedReactions.restReminderLabel,
+        localizedReactions.restReminderMessage(reactions.restIntervalMinutes),
         reactions.restIntervalMinutes,
       );
     }
     if (reactions.waterReminderEnabled) {
       scheduleReminder(
-        "Minum Air",
-        `Waktunya minum air putih dulu ya~ Biar tetap fokus dan nggak dehidrasi!`,
+        localizedReactions.waterReminderLabel,
+        localizedReactions.waterReminderMessage,
         reactions.waterIntervalMinutes,
       );
     }
@@ -442,7 +486,10 @@ export function App() {
 
         const reply = result.content;
         if (settings.showSpeechBubble) {
-          speakMock(reply, result.mood);
+          speakMock(reply, result.mood, { emotionTag: result.emotionTag });
+        } else {
+          setMood(result.mood);
+          setActiveEmotion(result.emotionTag);
         }
 
         if (inTauri) {
@@ -584,11 +631,13 @@ export function App() {
       live2dRef.current.reloadModel();
     });
 
-    register<{ text: string; reply: string; mood?: CompanionMood }>(
+    register<{ text: string; reply: string; mood?: CompanionMood; emotion?: EmotionTag }>(
       PET_EVENTS.MOCK_USER_SEND,
       (payload) => {
         if (payload?.reply) {
-          speakMockRef.current(payload.reply, payload.mood ?? "happy");
+          speakMockRef.current(payload.reply, payload.mood ?? "happy", {
+            emotionTag: payload.emotion ?? "HAPPY",
+          });
         }
       },
     );

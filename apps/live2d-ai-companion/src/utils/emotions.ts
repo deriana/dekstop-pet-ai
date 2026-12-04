@@ -143,7 +143,7 @@ export function getEmotionPromptInstruction(
 
 const EMOTION_TAG_REGEX =
   /\[(NEUTRAL|HAPPY|SHY|SAD|ANGRY|CURIOUS|SURPRISED|SMILE|BLUSH|LAUGH|CRY|MAD|SHOCK|THINK)\]/gi;
-const ANY_TRAILING_TAG_REGEX = /\s*\[[A-Z_]{2,16}\]\s*$/g;
+const ANY_HALLUCINATED_TAG_REGEX = /\s*\[[A-Z][A-Z0-9_]{1,19}\]\s*/g;
 const VOCAL_CUE_REGEX = /\[(BREATH|PAUSE|GIGGLE|SIGH|WHISPER)\]/gi;
 
 const TAG_ALIASES: Record<string, EmotionTag> = {
@@ -204,7 +204,7 @@ export function parseEmotionFromReply(
       }
       return "";
     })
-    .replace(ANY_TRAILING_TAG_REGEX, "")
+    .replace(ANY_HALLUCINATED_TAG_REGEX, " ")
     .replace(/\s{2,}/g, " ")
     .trim();
 
@@ -218,4 +218,42 @@ export function parseEmotionFromReply(
     tts: config.tts,
     vocalCues,
   };
+}
+
+export const EMOTION_EXPRESSION_KEYWORDS: Record<EmotionTag, readonly string[]> = {
+  NEUTRAL: ["neutral", "default", "normal"],
+  HAPPY: ["happy", "smile", "joy", "laugh", "star", "qizi1", "photopose", "catfilter"],
+  SHY: ["shy", "blush", "baozhen", "embarrass", "tapreact"],
+  SAD: ["sad", "cry", "tear", "weeping", "qizi2", "blankcat"],
+  ANGRY: ["angry", "mad", "annoyed", "furious"],
+  CURIOUS: ["curious", "think", "wonder", "holdpen", "glasses"],
+  SURPRISED: ["surprised", "shock", "white eyes", "cateyesshake"],
+};
+
+export function resolveExpressionForEmotion(
+  tag: EmotionTag,
+  availableExpressions: readonly string[],
+  customMap?: Partial<Record<EmotionTag, string>>,
+): string | "__reset__" | null {
+  if (availableExpressions.length === 0) return null;
+
+  const manual = customMap?.[tag];
+  if (manual === "__reset__") return "__reset__";
+  if (manual) {
+    const exact = availableExpressions.find(
+      (e) => e.toLowerCase() === manual.toLowerCase(),
+    );
+    if (exact) return exact;
+  }
+
+  const keywords = EMOTION_EXPRESSION_KEYWORDS[tag] ?? [];
+  for (const kw of keywords) {
+    const lowerKw = kw.toLowerCase();
+    const matched = availableExpressions.find((exp) =>
+      exp.toLowerCase().includes(lowerKw),
+    );
+    if (matched) return matched;
+  }
+
+  return tag === "NEUTRAL" ? "__reset__" : null;
 }

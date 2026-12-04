@@ -12,12 +12,18 @@ import type {
 } from "../types/character";
 import { MODEL_URL } from "../utils/constants";
 import { logText, pushDevLog } from "../utils/devLog";
+import {
+  resolveExpressionForEmotion,
+  type EmotionTag,
+} from "../utils/emotions";
 
 export interface UseLive2DOptions {
   scale: number;
   sensitivity: number;
   isSpeaking: boolean;
   mood: CompanionMood;
+  emotionTag?: EmotionTag;
+  expressionMapping?: Partial<Record<EmotionTag, string>>;
   autoExpression?: boolean;
   targetFps?: number;
   modelUrl?: string;
@@ -28,6 +34,8 @@ export function useLive2D({
   sensitivity,
   isSpeaking,
   mood,
+  emotionTag,
+  expressionMapping,
   autoExpression = true,
   targetFps = 60,
   modelUrl = MODEL_URL,
@@ -135,10 +143,24 @@ export function useLive2D({
   }, [targetFps]);
 
   useEffect(() => {
-    if (loadState === "ready" && autoExpression) {
-      engineRef.current?.triggerMood(mood);
+    if (loadState !== "ready" || !autoExpression) return;
+    if (emotionTag) {
+      const resolved = resolveExpressionForEmotion(
+        emotionTag,
+        availableExpressions,
+        expressionMapping,
+      );
+      if (resolved === "__reset__") {
+        engineRef.current?.resetExpression();
+      } else if (resolved) {
+        engineRef.current?.triggerExpressionByName(resolved);
+      } else {
+        engineRef.current?.triggerMood(mood);
+      }
+      return;
     }
-  }, [mood, loadState, autoExpression]);
+    engineRef.current?.triggerMood(mood);
+  }, [mood, emotionTag, expressionMapping, availableExpressions, loadState, autoExpression]);
 
   // Window-wide smooth pointer tracking (zero React setState per frame)
   useEffect(() => {

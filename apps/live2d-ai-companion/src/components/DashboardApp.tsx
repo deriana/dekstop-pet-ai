@@ -32,6 +32,10 @@ import {
   subscribeDevLogs,
   type DevLogEntry,
 } from "../utils/devLog";
+import {
+  EMOTION_TAGS,
+  resolveExpressionForEmotion,
+} from "../utils/emotions";
 import { getTranslations } from "../utils/i18n";
 import {
   DEFAULT_MODEL_ID,
@@ -1037,6 +1041,105 @@ export function DashboardApp() {
                       {formatExpressionLabel(exp, activeModel)}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <div className="dash-card">
+                <div className="dash-card-head-row">
+                  <div>
+                    <h3 style={{ margin: 0 }}>
+                      Mapping Ekspresi AI &amp; Interaksi ({activeModel.name})
+                    </h3>
+                    <p className="dash-muted" style={{ margin: "4px 0 0" }}>
+                      Atur ekspresi Live2D yang dipicu saat AI membalas dengan state emosi tertentu atau saat pet diklik/dielus.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className="dash-btn-secondary"
+                    onClick={() => {
+                      const nextMaps = { ...settings.modelExpressionMappings };
+                      delete nextMaps[activeModel.id];
+                      patchPetSettings({ modelExpressionMappings: nextMaps });
+                      showToast(`Mapping ekspresi ${activeModel.name} direset ke Auto`);
+                    }}
+                  >
+                    Reset Auto
+                  </button>
+                </div>
+                <div className="dash-form-stack" style={{ marginTop: 12 }}>
+                  {EMOTION_TAGS.map((tag) => {
+                    const currentMap = settings.modelExpressionMappings[activeModel.id] ?? {};
+                    const selectedVal = currentMap[tag] ?? "__auto__";
+                    const autoResolved = resolveExpressionForEmotion(tag, expressions);
+                    const autoLabel =
+                      autoResolved === "__reset__"
+                        ? "Normal (Reset)"
+                        : autoResolved
+                          ? formatExpressionLabel(autoResolved, activeModel)
+                          : "Tidak ada cocok";
+                    return (
+                      <div
+                        key={tag}
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "120px 1fr auto",
+                          gap: 8,
+                          alignItems: "center",
+                        }}
+                      >
+                        <strong style={{ fontSize: 13 }}>[{tag}]</strong>
+                        <select
+                          value={selectedVal}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const prevModelMap =
+                              settings.modelExpressionMappings[activeModel.id] ?? {};
+                            const nextModelMap = { ...prevModelMap };
+                            if (val === "__auto__") {
+                              delete nextModelMap[tag];
+                            } else {
+                              nextModelMap[tag] = val;
+                            }
+                            patchPetSettings({
+                              modelExpressionMappings: {
+                                ...settings.modelExpressionMappings,
+                                [activeModel.id]: nextModelMap,
+                              },
+                            });
+                          }}
+                        >
+                          <option value="__auto__">Auto ({autoLabel})</option>
+                          <option value="__reset__">Normal (Reset Default)</option>
+                          {expressions.map((exp) => (
+                            <option key={exp} value={exp}>
+                              {formatExpressionLabel(exp, activeModel)} ({exp})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="dash-btn-secondary"
+                          onClick={() => {
+                            const resolved = resolveExpressionForEmotion(
+                              tag,
+                              expressions,
+                              currentMap,
+                            );
+                            if (resolved === "__reset__") {
+                              resetExpression();
+                            } else if (resolved) {
+                              triggerExpression(resolved);
+                            } else {
+                              showToast(`Belum ada ekspresi cocok untuk [${tag}]`);
+                            }
+                          }}
+                        >
+                          Tes
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

@@ -68,7 +68,11 @@ export interface CustomPersonaItem {
   payload?: PersonaPayload;
 }
 
+import type { EmotionTag } from "./emotions";
+
 export type AiResponseLanguage = "auto" | "Indonesia" | "English" | "日本語";
+
+export type ModelExpressionMapping = Partial<Record<EmotionTag, string>>;
 
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
@@ -78,6 +82,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   aiProvider: string;
   apiKey: string;
   aiResponseLanguage: AiResponseLanguage;
+  modelExpressionMappings: Record<string, ModelExpressionMapping>;
   personaPreset: string;
   personaPayload: PersonaPayload;
   customPersonas: CustomPersonaItem[];
@@ -344,6 +349,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   aiProvider: "Ollama (Lokal)",
   apiKey: "",
   aiResponseLanguage: "auto",
+  modelExpressionMappings: {},
   personaPreset: "Playful",
   personaPayload: DEFAULT_PERSONA_PAYLOAD,
   customPersonas: [],
@@ -532,6 +538,26 @@ function sanitizePersonaPayload(raw: unknown): PersonaPayload {
   };
 }
 
+function sanitizeModelExpressionMappings(
+  raw: unknown,
+): Record<string, ModelExpressionMapping> {
+  if (!isRecord(raw)) return {};
+  const result: Record<string, ModelExpressionMapping> = {};
+  for (const [modelId, mapVal] of Object.entries(raw)) {
+    if (!isRecord(mapVal)) continue;
+    const cleanMap: ModelExpressionMapping = {};
+    for (const [tag, exp] of Object.entries(mapVal)) {
+      if (typeof exp === "string" && exp.trim()) {
+        cleanMap[tag as EmotionTag] = exp.trim();
+      }
+    }
+    if (Object.keys(cleanMap).length > 0) {
+      result[modelId] = cleanMap;
+    }
+  }
+  return result;
+}
+
 function sanitizeCustomPersonas(raw: unknown): CustomPersonaItem[] {
   if (!Array.isArray(raw)) return [];
   const items: CustomPersonaItem[] = [];
@@ -678,6 +704,9 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       raw.aiResponseLanguage === "auto"
         ? raw.aiResponseLanguage
         : INITIAL_PET_SETTINGS.aiResponseLanguage,
+    modelExpressionMappings: sanitizeModelExpressionMappings(
+      raw.modelExpressionMappings,
+    ),
     personaPreset:
       typeof raw.personaPreset === "string" && raw.personaPreset.trim()
         ? raw.personaPreset
