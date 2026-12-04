@@ -382,6 +382,7 @@ export function DashboardApp() {
         endpoint: settings.ollamaEndpoint,
         model: settings.model,
         provider: settings.aiProvider,
+        apiKey: settings.apiKey,
         userText: text,
         history: historySnapshot,
         onToken: (accumulated) => {
@@ -411,6 +412,7 @@ export function DashboardApp() {
     inTauri,
     isSendingChat,
     settings.aiProvider,
+    settings.apiKey,
     settings.model,
     settings.ollamaEndpoint,
   ]);
@@ -1263,6 +1265,7 @@ export function DashboardApp() {
                         <option>Ollama (Lokal)</option>
                         <option>OpenAI Compatible</option>
                         <option>Google Gemini</option>
+                        <option>Anthropic Claude</option>
                         <option>OpenRouter</option>
                       </select>
                     </label>

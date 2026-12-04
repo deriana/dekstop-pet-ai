@@ -5,6 +5,7 @@ export type AiProviderId =
   | "Ollama (Lokal)"
   | "OpenAI Compatible"
   | "Google Gemini"
+  | "Anthropic Claude"
   | "OpenRouter";
 
 export interface ProviderPreset {
@@ -51,6 +52,19 @@ export const PROVIDER_PRESETS: Record<AiProviderId, ProviderPreset> = {
       "gemini-2.5-flash",
       "gemini-2.5-pro",
       "gemini-2.0-flash",
+    ],
+    requiresApiKey: true,
+  },
+  "Anthropic Claude": {
+    id: "Anthropic Claude",
+    defaultEndpoint: "https://api.anthropic.com",
+    endpointPlaceholder: "https://api.anthropic.com",
+    defaultModel: "claude-3-5-haiku-latest",
+    modelPlaceholder: "claude-3-5-haiku-latest",
+    suggestedModels: [
+      "claude-3-5-haiku-latest",
+      "claude-3-7-sonnet-latest",
+      "claude-sonnet-4-20250514",
     ],
     requiresApiKey: true,
   },
@@ -241,6 +255,52 @@ export async function testAiConnection({
   const base = targetEndpoint;
 
   try {
+    if (preset.id === "Anthropic Claude") {
+      const url = `${base}/v1/models`;
+      const res = await fetchJsonWithTimeout(
+        url,
+        {
+          method: "GET",
+          headers: {
+            "x-api-key": trimmedKey,
+            "anthropic-version": "2023-06-01",
+          },
+        },
+        timeoutMs,
+      );
+      if (!res.ok) {
+        const msg = `HTTP ${res.status}: ${extractApiErrorMessage(res.data, res.statusText)}`;
+        pushDevLog(
+          "api",
+          "error",
+          logText(
+            `Tes koneksi ${preset.id} gagal`,
+            `${preset.id} connection test failed`,
+            `${preset.id} 接続テスト失敗`,
+          ),
+          msg,
+        );
+        return { ok: false, models: [], message: msg };
+      }
+      const dataObj = res.data as { data?: Array<{ id?: string }> } | null;
+      const models = (dataObj?.data ?? [])
+        .map((m) => m.id)
+        .filter((id): id is string => Boolean(id))
+        .slice(0, 25);
+      const msg = `Terhubung ke ${preset.id} (${models.length} model tersedia).`;
+      pushDevLog(
+        "api",
+        "info",
+        logText(
+          `Tes koneksi ${preset.id} berhasil`,
+          `${preset.id} connection test succeeded`,
+          `${preset.id} 接続テスト成功`,
+        ),
+        msg,
+      );
+      return { ok: true, models, message: msg };
+    }
+
     if (preset.id === "Google Gemini") {
       const geminiBase = base.replace(/\/v1beta$/, "");
       const url = `${geminiBase}/v1beta/models?key=${encodeURIComponent(trimmedKey)}`;

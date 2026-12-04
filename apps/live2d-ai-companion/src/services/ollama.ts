@@ -75,11 +75,14 @@ export async function checkOllamaConnection(
 
 function buildFallbackReply(
   userMessage: string,
-  reason: "offline" | "model_missing" | "timeout",
+  reason: "offline" | "model_missing" | "timeout" | "auth_error",
   providerLabel = "AI",
 ): string {
   const lower = userMessage.toLowerCase();
 
+  if (reason === "auth_error") {
+    return `API Key ${providerLabel} belum valid atau kosong. Cek pengaturan di tab Chat -> API Key ya!`;
+  }
   if (reason === "model_missing") {
     return `Model belum ditemukan di ${providerLabel}. Cek nama model di tab Chat -> API Key dulu ya!`;
   }
@@ -315,6 +318,7 @@ export interface SendBasicOllamaChatParams {
   endpoint: string;
   model: string;
   provider?: string;
+  apiKey?: string;
   userText: string;
   history?: SimpleChatHistoryItem[];
   onToken?: (accumulated: string) => void;
@@ -323,12 +327,14 @@ export interface SendBasicOllamaChatParams {
 
 /**
  * Shared helper for both Pet Overlay and Dashboard Chat to send a direct
- * AI chat request (without persona tuning) with DevLog diagnostics.
+ * AI chat request (Ollama, Gemini, Claude, OpenRouter, OpenAI-compatible)
+ * through the Tauri backend (CORS-free) with DevLog diagnostics.
  */
 export async function sendBasicOllamaChat({
   endpoint,
   model,
-  provider = "AI",
+  provider = "Ollama (Lokal)",
+  apiKey = "",
   userText,
   history = [],
   onToken,
@@ -351,17 +357,20 @@ export async function sendBasicOllamaChat({
   let result: ChatSendResult;
   if (isTauriRuntime()) {
     try {
-      const content = await invoke<string>("ollama_chat", {
+      const content = await invoke<string>("ai_chat", {
+        provider,
         endpoint,
         model: cleanModel,
+        apiKey,
         messages,
       });
       onToken?.(content);
       result = { content, isFallback: false };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      const reason =
-        msg === "model_missing"
+      const reason = msg.startsWith("auth_error")
+        ? "auth_error"
+        : msg === "model_missing"
           ? "model_missing"
           : msg === "timeout"
             ? "timeout"

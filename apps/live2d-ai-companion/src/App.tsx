@@ -426,6 +426,7 @@ export function App() {
           endpoint: settings.ollamaEndpoint,
           model: settings.model,
           provider: settings.aiProvider,
+          apiKey: settings.apiKey,
           userText: text,
           onToken: (accumulated) => {
             if (settings.showSpeechBubble) {
@@ -458,6 +459,7 @@ export function App() {
       inTauri,
       isSendingChat,
       settings.aiProvider,
+      settings.apiKey,
       settings.model,
       settings.ollamaEndpoint,
       settings.showSpeechBubble,

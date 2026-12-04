@@ -1,3 +1,4 @@
+mod ai;
 mod crypto;
 mod db;
 mod models;
@@ -841,129 +842,6 @@ fn exit_companion(app: AppHandle) {
     app.exit(0);
 }
 
-#[derive(serde::Serialize, serde::Deserialize)]
-struct OllamaChatMsg {
-    role: String,
-    content: String,
-}
-
-#[derive(serde::Deserialize)]
-struct OllamaTagsResponse {
-    models: Option<Vec<OllamaTagModel>>,
-}
-
-#[derive(serde::Deserialize)]
-struct OllamaTagModel {
-    name: Option<String>,
-}
-
-#[derive(serde::Deserialize)]
-struct OllamaChatResponse {
-    message: Option<OllamaChatMsg>,
-    error: Option<String>,
-}
-
-fn normalize_http_endpoint(raw: &str) -> String {
-    let trimmed = raw.trim().trim_end_matches('/');
-    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
-        trimmed.to_string()
-    } else {
-        "http://localhost:11434".to_string()
-    }
-}
-
-#[tauri::command]
-async fn ollama_tags(endpoint: String) -> Result<Vec<String>, String> {
-    let base = normalize_http_endpoint(&endpoint);
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(4))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let resp = client
-        .get(format!("{base}/api/tags"))
-        .send()
-        .await
-        .map_err(|e| e.to_string())?;
-
-    if !resp.status().is_success() {
-        return Err(format!("HTTP {}", resp.status()));
-    }
-
-    let data: OllamaTagsResponse = resp.json().await.map_err(|e| e.to_string())?;
-    let models = data
-        .models
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|m| m.name)
-        .collect();
-    Ok(models)
-}
-
-#[tauri::command]
-async fn ollama_chat(
-    endpoint: String,
-    model: String,
-    messages: Vec<OllamaChatMsg>,
-) -> Result<String, String> {
-    let base = normalize_http_endpoint(&endpoint);
-    let clean_model = if model.trim().is_empty() {
-        "qwen2.5:3b".to_string()
-    } else {
-        model.trim().to_string()
-    };
-
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(60))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let payload = serde_json::json!({
-        "model": clean_model,
-        "messages": messages,
-        "stream": false,
-        "options": {
-            "temperature": 0.75,
-            "num_predict": 220
-        }
-    });
-
-    let resp = client
-        .post(format!("{base}/api/chat"))
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|e| {
-            if e.is_timeout() {
-                "timeout".to_string()
-            } else {
-                e.to_string()
-            }
-        })?;
-
-    let status = resp.status();
-    if !status.is_success() {
-        let body = resp.text().await.unwrap_or_default();
-        if status.as_u16() == 404 || body.to_lowercase().contains("not found") {
-            return Err("model_missing".to_string());
-        }
-        return Err(format!("http_{}: {body}", status.as_u16()));
-    }
-
-    let data: OllamaChatResponse = resp.json().await.map_err(|e| e.to_string())?;
-    if let Some(err) = data.error {
-        return Err(err);
-    }
-    let content = data
-        .message
-        .map(|m| m.content.trim().to_string())
-        .unwrap_or_default();
-    if content.is_empty() {
-        return Err("empty_response".to_string());
-    }
-    Ok(content)
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let shared_state = Arc::new(SharedInteractionState {
@@ -1218,8 +1096,8 @@ pub fn run() {
             db::db_reset_settings,
             db::db_backup_export,
             db::db_backup_import,
-            ollama_tags,
-            ollama_chat
+            ai::ollama_tags,
+            ai::ai_chat
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ruriru Companion");
