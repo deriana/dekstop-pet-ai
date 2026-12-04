@@ -46,7 +46,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: http://ruriru-model.localhost ruriru-model:; connect-src 'self' http://ruriru-model.localhost ruriru-model: http: https: ws://localhost:1420 ws://localhost:1421"
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://ruriru-model.localhost ruriru-model:; connect-src 'self' http://ruriru-model.localhost ruriru-model: http: https: ws://localhost:1420 ws://localhost:1421"
     }
   },
   "bundle": {
