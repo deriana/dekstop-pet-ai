@@ -13,7 +13,7 @@ body,
   padding: 0;
   overflow: hidden;
   background: transparent !important;
-  font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: "Calibri", "Segoe UI", system-ui, -apple-system, sans-serif;
   color: #f1f5f9;
   user-select: none;
   -webkit-font-smoothing: antialiased;
@@ -2022,7 +2022,7 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
    ========================================================= */
 
 .dash-shell {
-  font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: "Calibri", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
   background: #0b0c10;
   color: #f3f4f6;
 }
