@@ -2382,22 +2382,37 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .cselect-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  min-width: 100%;
-  max-height: 240px;
-  overflow-y: auto;
-  z-index: 90;
+  z-index: 9999;
   padding: 4px;
   border-radius: 10px;
-  background: rgba(21, 24, 33, 0.94);
+  background: rgba(21, 24, 33, 0.96);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.cselect-portal[data-theme="light"] {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: #cbd5e1;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+}
+
+.cselect-portal[data-theme="light"] .cselect-option {
+  color: #334155;
+}
+
+.cselect-portal[data-theme="light"] .cselect-option:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.cselect-portal[data-theme="light"] .cselect-option.is-selected {
+  background: rgba(99, 102, 241, 0.12);
+  color: #4338ca;
 }
 
 .cselect-option {
