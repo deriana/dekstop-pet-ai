@@ -25,7 +25,7 @@ export const PROVIDER_PRESETS: Record<AiProviderId, ProviderPreset> = {
     endpointPlaceholder: "http://localhost:11434",
     defaultModel: "qwen2.5:3b",
     modelPlaceholder: "qwen2.5:3b",
-    suggestedModels: ["qwen2.5:3b", "qwen2.5:7b", "llama3.2:3b", "gemma2:2b"],
+    suggestedModels: ["ruriru-qwen", "qwen2.5:3b", "qwen2.5:7b", "llama3.2:3b", "gemma2:2b"],
     requiresApiKey: false,
   },
   "OpenAI Compatible": {
