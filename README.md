@@ -12,7 +12,7 @@
 [![PIXI.js v7](https://img.shields.io/badge/PIXI.js-v7.4.3-e91e63.svg)](https://pixijs.com/)
 [![Platform](https://img.shields.io/badge/Platform-Linux%20(Wayland%2FX11)%20%7C%20Windows%20%7C%20macOS-6366f1.svg)](#3-dukungan-platform--panduan-linux-wayland--hyprland)
 
-*Created by **[Deryana](https://github.com/deriana)** — Free to use, modify, fork, and contribute under the MIT License.*
+*Created by **[Deryana](https://github.com/deriana)** ([Hugging Face](https://huggingface.co/deryana) • [Model LoRA: `deryana/ruriru-qwen2.5-3b-lora`](https://huggingface.co/deryana/ruriru-qwen2.5-3b-lora)) — Free to use, modify, fork, and contribute under the MIT License.*
 
 </div>
 
