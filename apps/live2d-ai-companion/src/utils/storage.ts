@@ -310,7 +310,7 @@ export const PERSONA_PRESET_PAYLOADS: Record<string, PersonaPayload> = {
 export function compileSystemPromptFromPayload(p: PersonaPayload): string {
   const lines: string[] = [
     `Kamu adalah ${p.identity.name} (${p.identity.archetype}), berperan sebagai ${p.identity.role}.`,
-    `Bahasa: ${p.speech_style.language}. Nada bicara: ${p.speech_style.tone}.`,
+    `Nada bicara: ${p.speech_style.tone} (santai sehari-hari, JANGAN kaku atau seperti customer service).`,
     `Gunakan kata ganti "${p.speech_style.pronouns.self}" untuk diri sendiri dan "${p.speech_style.pronouns.user}" untuk pengguna.`,
   ];
   if (p.personality.core_traits.length > 0) {

@@ -3,7 +3,7 @@ import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import type { CompanionMood } from "../types/character";
 import type { AiResponseLanguage } from "../utils/storage";
 import {
-  EMOTION_PROMPT_INSTRUCTION,
+  getEmotionPromptInstruction,
   parseEmotionFromReply,
   type EmotionTag,
   type TtsEmotionTuning,
@@ -338,14 +338,27 @@ export interface SendBasicOllamaChatParams {
 function buildLanguageInstruction(lang: AiResponseLanguage = "auto"): string {
   switch (lang) {
     case "Indonesia":
-      return "WAJIB: Balas selalu dalam Bahasa Indonesia yang natural, meskipun user menulis dalam bahasa lain.";
+      return "LANGUAGE RULE: Always reply in casual everyday Indonesian (bahasa gaul/santai sehari-hari, bukan bahasa baku/formal). Never say 'Ada yang bisa saya bantu'.";
     case "English":
-      return "IMPORTANT: Always reply in natural English, even if the user writes in Indonesian or another language.";
+      return "LANGUAGE RULE (CRITICAL): You MUST reply ONLY in casual everyday English (natural spoken slang like gonna, kinda, tbh, ngl, chill). NEVER reply in Indonesian, even if the persona description or user message is in Indonesian. Never say 'Ada yang bisa saya bantu' or 'How may I help you today'.";
     case "日本語":
-      return "重要：ユーザーがインドネシア語や英語など他の言語で話しかけても、必ず自然な日本語で返信してください。";
+      return "言語ルール（最優先）：ユーザーの言葉や設定がインドネシア語でも、返信は必ず自然な日常会話の日本語（タメ口：マジ、やばい、〜じゃん、めっちゃ等）だけにしてください。インドネシア語や敬語は絶対に使わないでください。";
     default:
-      return "Balas menggunakan bahasa yang sama dengan pesan user (auto-detect).";
+      return "LANGUAGE RULE: Reply in the same language as the user's message, using casual everyday speech (not stiff/formal).";
   }
+}
+
+function sanitizePromptForTargetLanguage(
+  prompt: string,
+  lang: AiResponseLanguage,
+): string {
+  const trimmed = prompt.trim();
+  if (!trimmed || lang === "auto" || lang === "Indonesia") return trimmed;
+  // Remove conflicting Indonesian-only directives so small models (3B) obey EN/JP
+  return trimmed
+    .replace(/Bahasa:\s*[^\n.]+[.\n]?/gi, "")
+    .replace(/Gunakan bahasa Indonesia[^\n.]+[.\n]?/gi, "")
+    .trim();
 }
 
 export interface AiChatResult extends ChatSendResult {
@@ -374,12 +387,21 @@ export async function sendBasicOllamaChat({
 }: SendBasicOllamaChatParams): Promise<AiChatResult> {
   const cleanModel = model.trim() || "qwen2.5:3b";
   const langInstruction = buildLanguageInstruction(responseLanguage);
+  const cleanedPersona = sanitizePromptForTargetLanguage(systemPrompt, responseLanguage);
+  const emotionInstruction = getEmotionPromptInstruction(responseLanguage);
   const promptParts = [
-    systemPrompt.trim(),
     langInstruction,
-    EMOTION_PROMPT_INSTRUCTION,
+    cleanedPersona,
+    emotionInstruction,
   ].filter(Boolean);
   const fullSystemPrompt = promptParts.join("\n\n");
+
+  const effectiveUserText =
+    responseLanguage === "English"
+      ? `${userText}\n\n[Reply in casual English, stay in character]`
+      : responseLanguage === "日本語"
+        ? `${userText}\n\n[自然なタメ口の日本語で返信して]`
+        : userText;
 
   const messages: OllamaApiMessage[] = [
     { role: "system", content: fullSystemPrompt },
@@ -390,7 +412,7 @@ export async function sendBasicOllamaChat({
         role: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
         content: m.text,
       })),
-    { role: "user", content: userText },
+    { role: "user", content: effectiveUserText },
   ];
 
   pushDevLog("api", "info", `Mengirim pesan ke ${provider} (${cleanModel})`, endpoint);

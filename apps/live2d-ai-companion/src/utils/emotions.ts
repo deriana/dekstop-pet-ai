@@ -126,11 +126,35 @@ export const PROSODY_CUES: Record<VocalCueTag, VocalCueConfig> = {
 export const VOCAL_CUE_TAGS = Object.keys(PROSODY_CUES) as VocalCueTag[];
 
 export const EMOTION_PROMPT_INSTRUCTION =
-  `Gunakan intonasi natural: kamu boleh menyisipkan cue vokal seperlunya (${VOCAL_CUE_TAGS.map((c) => `[${c}]`).join(", ")}) di sela kalimat, lalu akhiri setiap balasan dengan tepat satu tag emosi: ${EMOTION_TAGS.map((t) => `[${t}]`).join(", ")}. Contoh: "Hmph, [BREATH] bukan berarti aku peduli ya! [SHY]"`;
+  `Gunakan bahasa sehari-hari yang santai dan natural (hindari gaya kaku seperti customer service). Kamu boleh menyisipkan cue vokal (${VOCAL_CUE_TAGS.map((c) => `[${c}]`).join(", ")}) di sela kalimat, lalu akhiri setiap balasan dengan tepat satu tag emosi: ${EMOTION_TAGS.map((t) => `[${t}]`).join(", ")}. Contoh: "Hmph, [BREATH] bukan berarti aku peduli ya! [SHY]"`;
+
+export function getEmotionPromptInstruction(
+  lang: "auto" | "Indonesia" | "English" | "日本語" = "auto",
+): string {
+  switch (lang) {
+    case "English":
+      return `Use casual everyday spoken English (never stiff or robotic customer-service phrasing). You may sprinkle vocal cues (${VOCAL_CUE_TAGS.map((c) => `[${c}]`).join(", ")}) and MUST end every reply with exactly ONE emotion tag from: ${EMOTION_TAGS.map((t) => `[${t}]`).join(", ")}. Example: "Hmph, [BREATH] it's not like I'm waiting for you or anything! [SHY]"`;
+    case "日本語":
+      return `自然なタメ口・日常会話の日本語で話してください（です・ます調や硬いAI口調は禁止）。必要なら (${VOCAL_CUE_TAGS.map((c) => `[${c}]`).join(", ")}) を入れて、最後は必ず次の感情タグ1つだけで終わってください: ${EMOTION_TAGS.map((t) => `[${t}]`).join(", ")}。例: "ふんっ、[BREATH] 別に気にしてるわけじゃないし！ [SHY]"`;
+    default:
+      return EMOTION_PROMPT_INSTRUCTION;
+  }
+}
 
 const EMOTION_TAG_REGEX =
-  /\[(NEUTRAL|HAPPY|SHY|SAD|ANGRY|CURIOUS|SURPRISED)\]/gi;
+  /\[(NEUTRAL|HAPPY|SHY|SAD|ANGRY|CURIOUS|SURPRISED|SMILE|BLUSH|LAUGH|CRY|MAD|SHOCK|THINK)\]/gi;
+const ANY_TRAILING_TAG_REGEX = /\s*\[[A-Z_]{2,16}\]\s*$/g;
 const VOCAL_CUE_REGEX = /\[(BREATH|PAUSE|GIGGLE|SIGH|WHISPER)\]/gi;
+
+const TAG_ALIASES: Record<string, EmotionTag> = {
+  SMILE: "HAPPY",
+  LAUGH: "HAPPY",
+  BLUSH: "SHY",
+  CRY: "SAD",
+  MAD: "ANGRY",
+  SHOCK: "SURPRISED",
+  THINK: "CURIOUS",
+};
 
 export interface ParsedEmotionReply {
   cleanText: string;
@@ -164,9 +188,11 @@ export function parseEmotionFromReply(
 
   const cleanText = rawText
     .replace(EMOTION_TAG_REGEX, (_match, rawTag: string) => {
-      const upper = rawTag.toUpperCase() as EmotionTag;
+      const upper = rawTag.toUpperCase();
       if (upper in EMOTION_STATES) {
-        detected = upper;
+        detected = upper as EmotionTag;
+      } else if (upper in TAG_ALIASES) {
+        detected = TAG_ALIASES[upper];
       }
       return "";
     })
@@ -178,6 +204,7 @@ export function parseEmotionFromReply(
       }
       return "";
     })
+    .replace(ANY_TRAILING_TAG_REGEX, "")
     .replace(/\s{2,}/g, " ")
     .trim();
 

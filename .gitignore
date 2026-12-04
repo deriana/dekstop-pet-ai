@@ -35,3 +35,6 @@ apps/*/public/models/*/*.moc3
 apps/*/public/models/*/*.png
 apps/*/public/models/*/*.4096/
 apps/*/public/models/*/*.8192/
+
+# Local scraped slang & AI training datasets (reviewed locally, never committed)
+local-datasets/
