@@ -431,6 +431,7 @@ export function App() {
           systemPrompt:
             settings.systemPrompt ||
             compileSystemPromptFromPayload(settings.personaPayload),
+          responseLanguage: settings.aiResponseLanguage,
           userText: text,
           onToken: (accumulated) => {
             if (settings.showSpeechBubble) {
@@ -463,6 +464,7 @@ export function App() {
       inTauri,
       isSendingChat,
       settings.aiProvider,
+      settings.aiResponseLanguage,
       settings.apiKey,
       settings.model,
       settings.ollamaEndpoint,

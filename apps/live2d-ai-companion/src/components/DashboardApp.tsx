@@ -52,6 +52,7 @@ import {
   sanitizePersistedState,
   savePersistedState,
   type CustomReminderItem,
+  type AiResponseLanguage,
   type DatabaseMeta,
   type DatabaseSnapshot,
   type ReactionSettings,
@@ -160,7 +161,6 @@ export function DashboardApp() {
   const [language, setLanguage] = useState<string>(() => initialPersisted.language);
   const [chatMessages, setChatMessages] = useState<MockLogMessage[]>(INITIAL_MOCK_CHAT);
   const [chatDraft, setChatDraft] = useState<string>("");
-  const [translateEnabled, setTranslateEnabled] = useState<boolean>(true);
 
   useEffect(() => {
     const el = chatLogRef.current;
@@ -394,6 +394,7 @@ export function DashboardApp() {
         systemPrompt:
           settings.systemPrompt ||
           compileSystemPromptFromPayload(settings.personaPayload),
+        responseLanguage: settings.aiResponseLanguage,
         userText: text,
         history: historySnapshot,
         onToken: (accumulated) => {
@@ -428,6 +429,7 @@ export function DashboardApp() {
     inTauri,
     isSendingChat,
     settings.aiProvider,
+    settings.aiResponseLanguage,
     settings.apiKey,
     settings.model,
     settings.ollamaEndpoint,
@@ -1181,22 +1183,26 @@ export function DashboardApp() {
                   <div className="dash-card">
                     <h3>{t.tabs.chat.mockMethodTitle}</h3>
                     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                      <label className="dash-check">
-                        <input
-                          type="checkbox"
-                          checked={translateEnabled}
-                          onChange={(e) => setTranslateEnabled(e.target.checked)}
-                        />
-                        <span>{t.tabs.chat.useLangLabel}</span>
-                      </label>
                       <label className="dash-inline-field">
-                        <span>{t.tabs.chat.translateToLabel}</span>
-                        <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+                        <span>Bahasa Balasan AI</span>
+                        <select
+                          value={settings.aiResponseLanguage}
+                          onChange={(e) =>
+                            patchPetSettings({
+                              aiResponseLanguage: e.target.value as AiResponseLanguage,
+                            })
+                          }
+                        >
+                          <option value="auto">Otomatis (Ikuti bahasa user)</option>
                           <option value="Indonesia">Indonesia</option>
                           <option value="English">English</option>
-                          <option value="日本語">日本語</option>
+                          <option value="日本語">日本語 (Jepang)</option>
                         </select>
                       </label>
+                      <small className="dash-muted">
+                        Misal kamu chat pakai bahasa Indonesia tapi pilih <strong>日本語</strong>{" "}
+                        atau <strong>English</strong>, AI akan membalas dalam bahasa yang dipilih.
+                      </small>
                     </div>
                   </div>
                 </>

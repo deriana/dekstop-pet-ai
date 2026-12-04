@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import type { CompanionMood } from "../types/character";
+import type { AiResponseLanguage } from "../utils/storage";
 import {
   EMOTION_PROMPT_INSTRUCTION,
   parseEmotionFromReply,
@@ -327,10 +328,24 @@ export interface SendBasicOllamaChatParams {
   provider?: string;
   apiKey?: string;
   systemPrompt?: string;
+  responseLanguage?: AiResponseLanguage;
   userText: string;
   history?: SimpleChatHistoryItem[];
   onToken?: (accumulated: string) => void;
   signal?: AbortSignal;
+}
+
+function buildLanguageInstruction(lang: AiResponseLanguage = "auto"): string {
+  switch (lang) {
+    case "Indonesia":
+      return "WAJIB: Balas selalu dalam Bahasa Indonesia yang natural, meskipun user menulis dalam bahasa lain.";
+    case "English":
+      return "IMPORTANT: Always reply in natural English, even if the user writes in Indonesian or another language.";
+    case "日本語":
+      return "重要：ユーザーがインドネシア語や英語など他の言語で話しかけても、必ず自然な日本語で返信してください。";
+    default:
+      return "Balas menggunakan bahasa yang sama dengan pesan user (auto-detect).";
+  }
 }
 
 export interface AiChatResult extends ChatSendResult {
@@ -351,15 +366,20 @@ export async function sendBasicOllamaChat({
   provider = "Ollama (Lokal)",
   apiKey = "",
   systemPrompt = "",
+  responseLanguage = "auto",
   userText,
   history = [],
   onToken,
   signal,
 }: SendBasicOllamaChatParams): Promise<AiChatResult> {
   const cleanModel = model.trim() || "qwen2.5:3b";
-  const fullSystemPrompt = systemPrompt.trim()
-    ? `${systemPrompt.trim()}\n\n${EMOTION_PROMPT_INSTRUCTION}`
-    : EMOTION_PROMPT_INSTRUCTION;
+  const langInstruction = buildLanguageInstruction(responseLanguage);
+  const promptParts = [
+    systemPrompt.trim(),
+    langInstruction,
+    EMOTION_PROMPT_INSTRUCTION,
+  ].filter(Boolean);
+  const fullSystemPrompt = promptParts.join("\n\n");
 
   const messages: OllamaApiMessage[] = [
     { role: "system", content: fullSystemPrompt },

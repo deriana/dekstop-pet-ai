@@ -68,6 +68,8 @@ export interface CustomPersonaItem {
   payload?: PersonaPayload;
 }
 
+export type AiResponseLanguage = "auto" | "Indonesia" | "English" | "日本語";
+
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
@@ -75,6 +77,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   targetFps: TargetFpsOption;
   aiProvider: string;
   apiKey: string;
+  aiResponseLanguage: AiResponseLanguage;
   personaPreset: string;
   personaPayload: PersonaPayload;
   customPersonas: CustomPersonaItem[];
@@ -340,6 +343,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   targetFps: 60,
   aiProvider: "Ollama (Lokal)",
   apiKey: "",
+  aiResponseLanguage: "auto",
   personaPreset: "Playful",
   personaPayload: DEFAULT_PERSONA_PAYLOAD,
   customPersonas: [],
@@ -667,6 +671,13 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
         ? raw.aiProvider
         : INITIAL_PET_SETTINGS.aiProvider,
     apiKey: typeof raw.apiKey === "string" ? raw.apiKey : INITIAL_PET_SETTINGS.apiKey,
+    aiResponseLanguage:
+      raw.aiResponseLanguage === "Indonesia" ||
+      raw.aiResponseLanguage === "English" ||
+      raw.aiResponseLanguage === "日本語" ||
+      raw.aiResponseLanguage === "auto"
+        ? raw.aiResponseLanguage
+        : INITIAL_PET_SETTINGS.aiResponseLanguage,
     personaPreset:
       typeof raw.personaPreset === "string" && raw.personaPreset.trim()
         ? raw.personaPreset
