@@ -504,37 +504,37 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 .dash-check input[type="checkbox"] {
   width: 15px;
   height: 15px;
-  accent-color: #5b7cfa;
+  accent-color: #e85d90;
   cursor: pointer;
 }
 
 .dash-btn-reopen {
   appearance: none;
-  border: 1px solid rgba(91, 124, 250, 0.55);
-  background: #3b82f6;
+  border: none;
+  background: #e85d90;
   color: #ffffff;
-  border-radius: 7px;
-  padding: 5px 10px;
+  border-radius: 999px;
+  padding: 5px 12px;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background 0.14s ease;
+  transition: background 0.14s ease, transform 0.12s ease;
 }
 
 .dash-btn-reopen:hover {
-  background: #2563eb;
+  background: #d94e82;
 }
 
 .dash-pill-badge {
   font-size: 11px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: rgba(91, 124, 250, 0.16);
-  border: 1px solid rgba(91, 124, 250, 0.35);
-  color: #a5b4fc;
+  background: rgba(232, 93, 144, 0.16);
+  border: none;
+  color: #f9a8c5;
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -937,24 +937,23 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 
 .dash-chat-bubble {
   max-width: 78%;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: #262b36;
-  border: 1px solid #323846;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: #2a2127;
+  border: none;
   font-size: 13px;
   line-height: 1.45;
   user-select: text;
 }
 
 .dash-chat-row.is-user .dash-chat-bubble {
-  background: #2b3550;
-  border-color: #3f5280;
+  background: #3b2531;
 }
 
 .dash-chat-author {
   display: block;
   font-size: 11px;
-  color: #94a3b8;
+  color: #b49aa6;
   margin-bottom: 3px;
 }
 
@@ -966,9 +965,9 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #171920;
-  border: 1px solid #2f3442;
-  border-radius: 10px;
+  background: #2a2127;
+  border: none;
+  border-radius: 12px;
   padding: 6px 8px 6px 12px;
 }
 
@@ -2583,6 +2582,50 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   color: #191418;
   font-weight: 600;
   transform: scale(0.96);
+}
+
+.dash-shell input[type="range"],
+.dash-shell input[type="checkbox"] {
+  accent-color: #e85d90;
+}
+
+.dash-subtabs {
+  border-bottom: 1px solid rgba(253, 242, 246, 0.06);
+}
+
+.dash-chat-header {
+  border-bottom: 1px solid rgba(253, 242, 246, 0.06);
+}
+
+.dash-switch-row {
+  background: #2a2127;
+  border: none;
+  border-radius: 12px;
+}
+
+.dash-shell[data-theme="light"] .dash-switch-row {
+  background: #f2dfe6;
+}
+
+.dash-shell[data-theme="light"] .dash-chat-bubble {
+  background: #f2dfe6;
+  color: #36202a;
+}
+
+.dash-shell[data-theme="light"] .dash-chat-row.is-user .dash-chat-bubble {
+  background: #f7cadb;
+  color: #36202a;
+}
+
+.dash-shell[data-theme="light"] .dash-chat-composer {
+  background: #f2dfe6;
+}
+
+.dash-shell[data-theme="light"] .devlog-level-pill.is-active,
+.dash-shell[data-theme="light"] .dash-nav-item.is-active {
+  background: #d94e82;
+  border-color: #d94e82;
+  color: #ffffff;
 }
 
 /* Sakura Pastel Light Theme (directly matching ruriru-icon.png) */
