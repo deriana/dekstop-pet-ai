@@ -109,17 +109,14 @@ function formatMotionLabel(
   );
 }
 
-const EMOTION_UI_META: Record<
-  EmotionTag,
-  { label: string; dotColor: string }
-> = {
-  NEUTRAL: { label: "Tenang / Normal", dotColor: "#94A3B8" },
-  HAPPY: { label: "Senang / Ceria", dotColor: "#34D399" },
-  SHY: { label: "Malu-malu", dotColor: "#F472B6" },
-  SAD: { label: "Sedih", dotColor: "#60A5FA" },
-  ANGRY: { label: "Kesal / Marah", dotColor: "#F87171" },
-  CURIOUS: { label: "Penasaran", dotColor: "#A78BFA" },
-  SURPRISED: { label: "Kaget", dotColor: "#FBBF24" },
+const EMOTION_UI_META: Record<EmotionTag, string> = {
+  NEUTRAL: "Tenang",
+  HAPPY: "Senang",
+  SHY: "Malu-malu",
+  SAD: "Sedih",
+  ANGRY: "Kesal",
+  CURIOUS: "Penasaran",
+  SURPRISED: "Kaget",
 };
 
 const INITIAL_MOCK_CHAT: MockLogMessage[] = [
@@ -700,35 +697,17 @@ export function DashboardApp() {
 
   const t = getTranslations(language);
 
-  const navGroups: Array<{
-    groupLabel: string;
-    items: Array<{ id: SidebarTab; label: string; badge?: string }>;
-  }> = [
-    {
-      groupLabel: "UTAMA",
-      items: [
-        { id: "home", label: t.nav.home },
-        { id: "library", label: t.nav.library },
-        { id: "chat", label: t.nav.chat },
-      ],
-    },
-    {
-      groupLabel: "KUSTOMISASI",
-      items: [
-        { id: "animation", label: t.nav.animation },
-        { id: "persona", label: t.nav.persona },
-        { id: "voice", label: t.nav.voice, badge: "Preview" },
-        { id: "environment", label: t.nav.environment },
-      ],
-    },
-    {
-      groupLabel: "SISTEM",
-      items: [
-        { id: "editor", label: t.nav.editor },
-        { id: "settings", label: t.nav.settings },
-        { id: "developer", label: t.nav.developer },
-      ],
-    },
+  const navItems: Array<{ id: SidebarTab; label: string; badge?: string }> = [
+    { id: "home", label: t.nav.home },
+    { id: "library", label: t.nav.library },
+    { id: "chat", label: t.nav.chat },
+    { id: "animation", label: t.nav.animation },
+    { id: "persona", label: t.nav.persona },
+    { id: "voice", label: t.nav.voice, badge: "Preview" },
+    { id: "environment", label: t.nav.environment },
+    { id: "editor", label: t.nav.editor },
+    { id: "settings", label: t.nav.settings },
+    { id: "developer", label: t.nav.developer },
   ];
 
   return (
@@ -836,53 +815,35 @@ export function DashboardApp() {
         {/* Left Navigation Sidebar */}
         <aside className="dash-sidebar">
           <nav className="dash-nav">
-            {navGroups.map((group) => (
-              <div key={group.groupLabel} className="dash-nav-group">
-                <div className="dash-nav-group-label">{group.groupLabel}</div>
-                {group.items.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`dash-nav-item ${activeTab === item.id ? "is-active" : ""}`}
-                    onClick={() => setActiveTab(item.id)}
-                  >
-                    <span className="dash-nav-item-left">
-                      <NavIcon id={item.id} />
-                      <span>{item.label}</span>
-                    </span>
-                    {item.badge && <em className="dash-nav-tag">{item.badge}</em>}
-                  </button>
-                ))}
-              </div>
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`dash-nav-item ${activeTab === item.id ? "is-active" : ""}`}
+                onClick={() => setActiveTab(item.id)}
+              >
+                <span className="dash-nav-item-left">
+                  <NavIcon id={item.id} />
+                  <span>{item.label}</span>
+                </span>
+                {item.badge && <em className="dash-nav-tag">{item.badge}</em>}
+              </button>
             ))}
           </nav>
 
           <div className="dash-sidebar-footer">
-            <div className="dash-status-card">
-              <button
-                type="button"
-                className="dash-footer-btn"
-                onClick={() => showToast("Versi 0.1.0 — Ruriru Companion (Live2D + SQLite)")}
-              >
-                <span>{t.topbar.updates}</span>
-                <span className="dash-footer-ver">v0.1.0</span>
-              </button>
-              <div className="dash-fps-row">
-                <i
-                  className="dash-dot-green"
-                  style={
-                    liveFps !== null && liveFps < Math.min(20, settings.targetFps * 0.6)
-                      ? { background: "#fbbf24" }
-                      : undefined
-                  }
-                />
-                <span>
-                  {liveFps !== null
-                    ? `${liveFps} / ${settings.targetFps} FPS`
-                    : `${settings.targetFps} FPS cap`}{" "}
-                  • Tauri v2
-                </span>
-              </div>
+            <button
+              type="button"
+              className="dash-footer-plain"
+              onClick={() => showToast("Versi 0.1.0 — Ruriru Companion (Live2D + SQLite)")}
+            >
+              {t.topbar.updates} • v0.1.0
+            </button>
+            <div className="dash-fps-plain">
+              {liveFps !== null
+                ? `${liveFps} / ${settings.targetFps} FPS`
+                : `${settings.targetFps} FPS cap`}{" "}
+              • Tauri v2
             </div>
           </div>
         </aside>
@@ -1113,7 +1074,7 @@ export function DashboardApp() {
                 </div>
                 <div className="dash-emotion-list">
                   {EMOTION_TAGS.map((tag) => {
-                    const meta = EMOTION_UI_META[tag];
+                    const emotionLabel = EMOTION_UI_META[tag];
                     const currentMap = settings.modelExpressionMappings[activeModel.id] ?? {};
                     const selectedVal = currentMap[tag] ?? "__auto__";
                     const autoResolved = resolveExpressionForEmotion(tag, expressions);
@@ -1126,19 +1087,10 @@ export function DashboardApp() {
                     const isTesting = testingEmotionTag === tag;
                     return (
                       <div key={tag} className="dash-emotion-row">
-                        <div className="dash-emotion-info">
-                          <span className="dash-emotion-pill">
-                            <i
-                              className="dash-emotion-dot"
-                              style={{ background: meta.dotColor }}
-                            />
-                            <code>{tag}</code>
-                          </span>
-                          <span className="dash-emotion-human">{meta.label}</span>
-                        </div>
+                        <span className="dash-emotion-human">{emotionLabel}</span>
 
                         <CustomSelect
-                          ariaLabel={`Ekspresi untuk ${meta.label}`}
+                          ariaLabel={`Ekspresi untuk ${emotionLabel}`}
                           value={selectedVal}
                           onChange={(val) => {
                             const prevModelMap =
@@ -1185,11 +1137,11 @@ export function DashboardApp() {
                             } else if (resolved) {
                               triggerExpression(resolved);
                             } else {
-                              showToast(`Belum ada ekspresi cocok untuk ${meta.label}`);
+                              showToast(`Belum ada ekspresi cocok untuk ${emotionLabel}`);
                             }
                           }}
                         >
-                          <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                          <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor">
                             <polygon points="6 4 20 12 6 20 6 4" />
                           </svg>
                           <span>{isTesting ? "Aktif" : "Tes"}</span>
