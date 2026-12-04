@@ -463,7 +463,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       chat: {
         talkWith: "Bicara dengan",
         newChat: "Chat Baru",
-        inputPlaceholder: "Tanyakan sesuatu ke Ollama...",
+        inputPlaceholder: "Tanyakan sesuatu...",
         send: "Kirim",
         mockMethodTitle: "Bahasa & Terjemahan",
         useLangLabel: "Gunakan bahasa & terjemahan",
@@ -733,7 +733,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       chat: {
         talkWith: "Talk with",
         newChat: "New Chat",
-        inputPlaceholder: "Ask something to Ollama...",
+        inputPlaceholder: "Ask something...",
         send: "Send",
         mockMethodTitle: "Language & Translation",
         useLangLabel: "Use language & translation",
@@ -1000,7 +1000,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       chat: {
         talkWith: "トーク相手:",
         newChat: "新規チャット",
-        inputPlaceholder: "Ollamaに何か聞いてみる...",
+        inputPlaceholder: "メッセージを入力...",
         send: "送信",
         mockMethodTitle: "言語と翻訳",
         useLangLabel: "言語と翻訳を使用",

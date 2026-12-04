@@ -62,9 +62,9 @@ export const TAP_REACTIONS: Record<string, readonly string[]> = {
 };
 
 export const OFFLINE_FALLBACK_REPLIES: readonly string[] = [
-  "Hmm, koneksi ke AI lokal (Ollama) lagi belum aktif nih. Jalankan `ollama serve` dulu ya biar aku bisa jawab lebih pintar!",
-  "Ups, Ollama belum nyala di localhost:11434~ Sementara aku mode offline dulu ya, tapi aku tetap nemenin kamu di sini!",
-  "Aku belum bisa menghubungi otak lokal aku di Ollama. Coba jalankan `ollama pull qwen2.5:3b` lalu `ollama serve` ya!",
+  "Hmm, koneksi ke AI sedang belum aktif nih. Cek endpoint atau pastikan layanan AI sudah berjalan ya!",
+  "Ups, belum bisa terhubung ke provider AI saat ini~ Sementara aku mode offline dulu ya, tapi aku tetap nemenin kamu di sini!",
+  "Aku belum bisa menghubungi layanan AI. Coba cek pengaturan di tab Chat -> API Key ya!",
 ];
 
 export const GREETING_MESSAGE =

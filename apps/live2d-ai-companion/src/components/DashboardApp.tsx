@@ -108,7 +108,7 @@ const INITIAL_MOCK_CHAT: MockLogMessage[] = [
   {
     id: "m-2",
     sender: "pet",
-    text: "Kyaa!? Halo! Aku udah siap nemenin kamu di desktop nih~ Coba ketik pesan untuk ngobrol lewat Ollama!",
+    text: "Kyaa!? Halo! Aku udah siap nemenin kamu di desktop nih~ Coba ketik pesan untuk mulai ngobrol!",
   },
 ];
 
@@ -381,6 +381,7 @@ export function DashboardApp() {
       const result = await sendBasicOllamaChat({
         endpoint: settings.ollamaEndpoint,
         model: settings.model,
+        provider: settings.aiProvider,
         userText: text,
         history: historySnapshot,
         onToken: (accumulated) => {
@@ -409,6 +410,7 @@ export function DashboardApp() {
     chatMessages,
     inTauri,
     isSendingChat,
+    settings.aiProvider,
     settings.model,
     settings.ollamaEndpoint,
   ]);
@@ -1102,7 +1104,8 @@ export function DashboardApp() {
                   <div className="dash-card dash-chat-card">
                     <div className="dash-chat-header">
                       <span>
-                        {t.tabs.chat.talkWith} {activeModel.name}
+                        {t.tabs.chat.talkWith}{" "}
+                        {settings.personaPayload.identity.name.trim() || activeModel.name}
                       </span>
                       <button
                         type="button"
@@ -1121,7 +1124,9 @@ export function DashboardApp() {
                         >
                           <div className="dash-chat-bubble">
                             <span className="dash-chat-author">
-                              {msg.sender === "user" ? "You" : activeModel.name}
+                              {msg.sender === "user"
+                                ? "You"
+                                : settings.personaPayload.identity.name.trim() || activeModel.name}
                             </span>
                             <p>{msg.text}</p>
                           </div>

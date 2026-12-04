@@ -73,24 +73,28 @@ export async function checkOllamaConnection(
   }
 }
 
-function buildFallbackReply(userMessage: string, reason: "offline" | "model_missing" | "timeout"): string {
+function buildFallbackReply(
+  userMessage: string,
+  reason: "offline" | "model_missing" | "timeout",
+  providerLabel = "AI",
+): string {
   const lower = userMessage.toLowerCase();
 
   if (reason === "model_missing") {
-    return "Model AI belum ditemukan di Ollama lokal. Jalankan `ollama pull qwen2.5:3b` di terminal dulu ya!";
+    return `Model belum ditemukan di ${providerLabel}. Cek nama model di tab Chat -> API Key dulu ya!`;
   }
   if (reason === "timeout") {
-    return "Hmm, respon Ollama agak lama nih~ Coba kirim pesan pendek dulu atau cek apakah model sedang dimuat ya!";
+    return `Hmm, respon ${providerLabel} agak lama nih~ Coba kirim pesan pendek dulu atau cek apakah model sedang dimuat ya!`;
   }
 
   if (/\b(halo|hai|hi|hello|pagi|siang|sore|malam)\b/.test(lower)) {
-    return "Hai hai! Saat ini AI lokal (Ollama) sedang offline, jadi aku balas pakai mode hemat dulu ya~ Jalankan `ollama serve` biar kita bisa ngobrol bebas!";
+    return `Hai hai! Saat ini koneksi ke ${providerLabel} sedang offline, jadi aku balas pakai mode hemat dulu ya~`;
   }
   if (/\b(lucu|imut|keren|cantik|bagus|hebat|makasih|terima kasih)\b/.test(lower)) {
-    return "Hehe, makasih banyak~ Walaupun Ollama lagi offline, pujian kamu tetap bikin aku senang kok!";
+    return `Hehe, makasih banyak~ Walaupun ${providerLabel} lagi offline, pujian kamu tetap bikin aku senang kok!`;
   }
   if (lower.includes("?")) {
-    return "Pertanyaan menarik nih! Sayangnya AI lokal (Ollama) belum aktif. Jalankan `ollama serve` di perangkat kamu biar aku bisa jawab lengkap ya!";
+    return `Pertanyaan menarik nih! Sayangnya koneksi ke ${providerLabel} belum aktif. Cek pengaturan di tab Chat -> API Key ya!`;
   }
 
   return pickRandom(OFFLINE_FALLBACK_REPLIES);
@@ -310,6 +314,7 @@ export interface SimpleChatHistoryItem {
 export interface SendBasicOllamaChatParams {
   endpoint: string;
   model: string;
+  provider?: string;
   userText: string;
   history?: SimpleChatHistoryItem[];
   onToken?: (accumulated: string) => void;
@@ -318,11 +323,12 @@ export interface SendBasicOllamaChatParams {
 
 /**
  * Shared helper for both Pet Overlay and Dashboard Chat to send a direct
- * Ollama chat request (without persona tuning) with DevLog diagnostics.
+ * AI chat request (without persona tuning) with DevLog diagnostics.
  */
 export async function sendBasicOllamaChat({
   endpoint,
   model,
+  provider = "AI",
   userText,
   history = [],
   onToken,
@@ -340,7 +346,7 @@ export async function sendBasicOllamaChat({
     { role: "user", content: userText },
   ];
 
-  pushDevLog("api", "info", `Mengirim pesan ke Ollama (${cleanModel})`, endpoint);
+  pushDevLog("api", "info", `Mengirim pesan ke ${provider} (${cleanModel})`, endpoint);
 
   let result: ChatSendResult;
   if (isTauriRuntime()) {
@@ -361,7 +367,7 @@ export async function sendBasicOllamaChat({
             ? "timeout"
             : "offline";
       result = {
-        content: buildFallbackReply(userText, reason),
+        content: buildFallbackReply(userText, reason, provider),
         isFallback: true,
         errorReason: msg || reason,
       };
@@ -382,11 +388,11 @@ export async function sendBasicOllamaChat({
     pushDevLog(
       "api",
       "warn",
-      `Ollama fallback (${result.errorReason ?? "offline"})`,
+      `${provider} fallback (${result.errorReason ?? "offline"})`,
       result.content,
     );
   } else if (result.errorReason !== "aborted") {
-    pushDevLog("api", "info", `Balasan Ollama diterima (${cleanModel})`, result.content);
+    pushDevLog("api", "info", `Balasan ${provider} diterima (${cleanModel})`, result.content);
   }
 
   return result;

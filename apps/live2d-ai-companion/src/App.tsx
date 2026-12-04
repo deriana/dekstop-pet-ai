@@ -425,6 +425,7 @@ export function App() {
         const result = await sendBasicOllamaChat({
           endpoint: settings.ollamaEndpoint,
           model: settings.model,
+          provider: settings.aiProvider,
           userText: text,
           onToken: (accumulated) => {
             if (settings.showSpeechBubble) {
@@ -456,6 +457,7 @@ export function App() {
       clearTimers,
       inTauri,
       isSendingChat,
+      settings.aiProvider,
       settings.model,
       settings.ollamaEndpoint,
       settings.showSpeechBubble,
@@ -752,7 +754,7 @@ export function App() {
                 className="miri-bar-icon"
                 onClick={submitOverlayInput}
                 disabled={!mockInput.trim() || isSendingChat}
-                title="Kirim ke Ollama"
+                title="Kirim pesan"
               >
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M22 2L11 13" />
