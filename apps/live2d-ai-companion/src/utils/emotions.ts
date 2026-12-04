@@ -65,17 +65,79 @@ export const EMOTION_STATES: Record<EmotionTag, EmotionStateConfig> = {
 
 export const EMOTION_TAGS = Object.keys(EMOTION_STATES) as EmotionTag[];
 
+export type VocalCueTag = "BREATH" | "PAUSE" | "GIGGLE" | "SIGH" | "WHISPER";
+
+export interface VocalCueConfig {
+  tag: VocalCueTag;
+  pauseMs: number;
+  pitchScale: number;
+  speedScale: number;
+  volumeScale: number;
+  textFallback: string;
+}
+
+/**
+ * Vocal / prosody cue table for natural TTS pacing & intonation
+ * (breath, pauses, giggles, sighs, whispers) instead of flat reading.
+ */
+export const PROSODY_CUES: Record<VocalCueTag, VocalCueConfig> = {
+  BREATH: {
+    tag: "BREATH",
+    pauseMs: 220,
+    pitchScale: 0.98,
+    speedScale: 0.95,
+    volumeScale: 0.85,
+    textFallback: "",
+  },
+  PAUSE: {
+    tag: "PAUSE",
+    pauseMs: 380,
+    pitchScale: 1.0,
+    speedScale: 1.0,
+    volumeScale: 1.0,
+    textFallback: "...",
+  },
+  GIGGLE: {
+    tag: "GIGGLE",
+    pauseMs: 120,
+    pitchScale: 1.12,
+    speedScale: 1.08,
+    volumeScale: 1.05,
+    textFallback: "hehe~",
+  },
+  SIGH: {
+    tag: "SIGH",
+    pauseMs: 300,
+    pitchScale: 0.9,
+    speedScale: 0.86,
+    volumeScale: 0.8,
+    textFallback: "haaah...",
+  },
+  WHISPER: {
+    tag: "WHISPER",
+    pauseMs: 160,
+    pitchScale: 0.96,
+    speedScale: 0.9,
+    volumeScale: 0.65,
+    textFallback: "",
+  },
+};
+
+export const VOCAL_CUE_TAGS = Object.keys(PROSODY_CUES) as VocalCueTag[];
+
 export const EMOTION_PROMPT_INSTRUCTION =
-  `Akhiri setiap balasan dengan tepat satu tag emosi berikut: ${EMOTION_TAGS.map((t) => `[${t}]`).join(", ")}. Contoh: "Hmph, bukan berarti aku peduli! [SHY]"`;
+  `Gunakan intonasi natural: kamu boleh menyisipkan cue vokal seperlunya (${VOCAL_CUE_TAGS.map((c) => `[${c}]`).join(", ")}) di sela kalimat, lalu akhiri setiap balasan dengan tepat satu tag emosi: ${EMOTION_TAGS.map((t) => `[${t}]`).join(", ")}. Contoh: "Hmph, [BREATH] bukan berarti aku peduli ya! [SHY]"`;
 
 const EMOTION_TAG_REGEX =
   /\[(NEUTRAL|HAPPY|SHY|SAD|ANGRY|CURIOUS|SURPRISED)\]/gi;
+const VOCAL_CUE_REGEX = /\[(BREATH|PAUSE|GIGGLE|SIGH|WHISPER)\]/gi;
 
 export interface ParsedEmotionReply {
   cleanText: string;
   emotionTag: EmotionTag;
   mood: CompanionMood;
   tts: TtsEmotionTuning;
+  vocalCues: VocalCueTag[];
 }
 
 function moodToFallbackTag(mood: CompanionMood): EmotionTag {
@@ -98,11 +160,21 @@ export function parseEmotionFromReply(
   fallbackMood: CompanionMood = "happy",
 ): ParsedEmotionReply {
   let detected: EmotionTag | null = null;
+  const vocalCues: VocalCueTag[] = [];
+
   const cleanText = rawText
     .replace(EMOTION_TAG_REGEX, (_match, rawTag: string) => {
       const upper = rawTag.toUpperCase() as EmotionTag;
       if (upper in EMOTION_STATES) {
         detected = upper;
+      }
+      return "";
+    })
+    .replace(VOCAL_CUE_REGEX, (_match, rawCue: string) => {
+      const upper = rawCue.toUpperCase() as VocalCueTag;
+      if (upper in PROSODY_CUES) {
+        vocalCues.push(upper);
+        return PROSODY_CUES[upper].textFallback;
       }
       return "";
     })
@@ -117,5 +189,6 @@ export function parseEmotionFromReply(
     emotionTag: tag,
     mood: config.mood,
     tts: config.tts,
+    vocalCues,
   };
 }

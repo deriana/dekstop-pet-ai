@@ -6,6 +6,7 @@ import {
   parseEmotionFromReply,
   type EmotionTag,
   type TtsEmotionTuning,
+  type VocalCueTag,
 } from "../utils/emotions";
 import type {
   ChatSendCallbacks,
@@ -336,6 +337,7 @@ export interface AiChatResult extends ChatSendResult {
   emotionTag: EmotionTag;
   mood: CompanionMood;
   tts: TtsEmotionTuning;
+  vocalCues: VocalCueTag[];
 }
 
 /**
@@ -425,10 +427,12 @@ export async function sendBasicOllamaChat({
       parsed.cleanText,
     );
   } else if (result.errorReason !== "aborted") {
+    const cueSuffix =
+      parsed.vocalCues.length > 0 ? ` cues=${parsed.vocalCues.join(",")}` : "";
     pushDevLog(
       "api",
       "info",
-      `Balasan ${provider} diterima [${parsed.emotionTag}] (${cleanModel})`,
+      `Balasan ${provider} diterima [${parsed.emotionTag}${cueSuffix}] (${cleanModel})`,
       parsed.cleanText,
     );
   }
@@ -440,5 +444,6 @@ export async function sendBasicOllamaChat({
     emotionTag: parsed.emotionTag,
     mood: parsed.mood,
     tts: parsed.tts,
+    vocalCues: parsed.vocalCues,
   };
 }

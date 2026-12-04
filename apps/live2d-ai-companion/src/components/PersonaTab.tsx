@@ -134,7 +134,10 @@ export function PersonaTab({
   const pp = settings.personaPayload;
 
   const updatePayload = (next: PersonaPayload) => {
-    patchPetSettings({ personaPayload: next });
+    patchPetSettings({
+      personaPayload: next,
+      systemPrompt: compileSystemPromptFromPayload(next),
+    });
   };
 
   const applyPreset = (name: string) => {
