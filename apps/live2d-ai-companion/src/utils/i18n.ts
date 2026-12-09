@@ -217,6 +217,18 @@ export interface UiTranslations {
     lookupCustomEditBtn: string;
     lookupCustomEmpty: string;
     lookupCustomRemoveBtn: string;
+    activityTitle: string;
+    activityMeta: string;
+    activityEnabledLabel: string;
+    activityEnabledDesc: string;
+    activityIdleLabel: string;
+    activityIdleDesc: string;
+    activityBlacklistHeading: string;
+    activityBlacklistPh: string;
+    activityBlacklistAddBtn: string;
+    activityBlacklistHint: string;
+    activityOnToast: string;
+    activityOffToast: string;
   };
   developer: {
     heading: string;
@@ -557,6 +569,21 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       lookupCustomEditBtn: "Edit",
       lookupCustomEmpty: "Belum ada Custom API. Tambahkan kategori sendiri seperti 'resep' atau ganti API bawaan.",
       lookupCustomRemoveBtn: "Hapus",
+      activityTitle: "Izin Aktivitas Desktop (Activity Bridge)",
+      activityMeta: "activity-bridge",
+      activityEnabledLabel: "Izinkan AI Membaca Jendela Aktif",
+      activityEnabledDesc:
+        "Membaca nama aplikasi & judul jendela yang sedang fokus (jendela hidden/private otomatis disensor).",
+      activityIdleLabel: "Izinkan Celetukan Saat Idle",
+      activityIdleDesc:
+        "Mengizinkan AI menyapa/berkomentar singkat saat kamu sedang diam/nonton/main tanpa chat.",
+      activityBlacklistHeading: "Privacy Blacklist (Kata Kunci Jendela yang Disensor)",
+      activityBlacklistPh: "Tambah kata kunci (mis. bank, whatsapp, discord)...",
+      activityBlacklistAddBtn: "+ Tambah",
+      activityBlacklistHint:
+        "Password manager, mode Incognito/Private, dan jendela hidden selalu disensor otomatis.",
+      activityOnToast: "Activity Bridge diaktifkan",
+      activityOffToast: "Activity Bridge dinonaktifkan",
     },
     developer: {
       heading: "Aktivitas & Diagnostik Sistem",
@@ -901,6 +928,21 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       lookupCustomEditBtn: "Edit",
       lookupCustomEmpty: "No custom APIs yet. Add your own category like 'recipe' or override built-in APIs.",
       lookupCustomRemoveBtn: "Remove",
+      activityTitle: "Desktop Activity Permissions (Activity Bridge)",
+      activityMeta: "activity-bridge",
+      activityEnabledLabel: "Allow AI to Read Active Window",
+      activityEnabledDesc:
+        "Reads focused app name and window title (hidden/private windows are always redacted).",
+      activityIdleLabel: "Allow Idle Reactions",
+      activityIdleDesc:
+        "Allows the AI to make brief comments when you are idle/watching/gaming without chatting.",
+      activityBlacklistHeading: "Privacy Blacklist (Redacted Window Keywords)",
+      activityBlacklistPh: "Add keyword (e.g. bank, whatsapp, discord)...",
+      activityBlacklistAddBtn: "+ Add",
+      activityBlacklistHint:
+        "Password managers, Incognito/Private modes, and hidden windows are always redacted.",
+      activityOnToast: "Activity Bridge enabled",
+      activityOffToast: "Activity Bridge disabled",
     },
     developer: {
       heading: "System Activity & Diagnostics",
@@ -1243,6 +1285,21 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       lookupCustomEditBtn: "編集",
       lookupCustomEmpty: "カスタム API はありません。独自カテゴリや個人 API を追加できます。",
       lookupCustomRemoveBtn: "削除",
+      activityTitle: "デスクトップ活動権限 (Activity Bridge)",
+      activityMeta: "activity-bridge",
+      activityEnabledLabel: "アクティブウィンドウの読み取りを許可",
+      activityEnabledDesc:
+        "フォーカス中のアプリ名とタイトルを読み取ります（非表示・プライベート窓は自動マスク）。",
+      activityIdleLabel: "アイドル時のリアクションを許可",
+      activityIdleDesc:
+        "チャットなしで視聴・ゲーム中のときに AI が軽く話しかけることを許可します。",
+      activityBlacklistHeading: "プライバシーブラックリスト（マスクするキーワード）",
+      activityBlacklistPh: "キーワードを追加 (例: bank, line)...",
+      activityBlacklistAddBtn: "+ 追加",
+      activityBlacklistHint:
+        "パスワード管理・シークレットモード・非表示ウィンドウは常に自動マスクされます。",
+      activityOnToast: "Activity Bridge を有効にしました",
+      activityOffToast: "Activity Bridge を無効にしました",
     },
     developer: {
       heading: "システムログ & 診断",

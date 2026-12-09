@@ -81,6 +81,7 @@ export function SettingsTab({
   const [customUrl, setCustomUrl] = useState("");
   const [customRespPath, setCustomRespPath] = useState("");
   const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
+  const [blacklistInput, setBlacklistInput] = useState("");
 
   const fpsOptions: Array<{ value: TargetFpsOption; label: string; hint: string }> = [
     { value: 30, label: "30 FPS", hint: t.fpsHints.low },
@@ -310,6 +311,23 @@ export function SettingsTab({
   const handleRemoveCustomLookup = (id: string) => {
     onPatchSettings({
       customLookupEndpoints: settings.customLookupEndpoints.filter((e) => e.id !== id),
+    });
+  };
+
+  const handleAddBlacklistKeyword = () => {
+    const kw = blacklistInput.trim().toLowerCase();
+    if (!kw) return;
+    if (!settings.activityPrivacyBlacklist.includes(kw)) {
+      onPatchSettings({
+        activityPrivacyBlacklist: [...settings.activityPrivacyBlacklist, kw],
+      });
+    }
+    setBlacklistInput("");
+  };
+
+  const handleRemoveBlacklistKeyword = (kw: string) => {
+    onPatchSettings({
+      activityPrivacyBlacklist: settings.activityPrivacyBlacklist.filter((x) => x !== kw),
     });
   };
 
@@ -1208,6 +1226,129 @@ export function SettingsTab({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* 3.9 Activity Bridge (Active Window + Privacy Blacklist) */}
+      <div className="settings-group">
+        <div className="settings-group-head">
+          <h2>{t.activityTitle}</h2>
+          <span className="settings-group-meta">{t.activityMeta}</span>
+        </div>
+
+        <div className="settings-panel">
+          <label className="settings-row settings-row-interactive">
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.activityEnabledLabel}</span>
+              <span className="settings-row-desc">{t.activityEnabledDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.activityBridgeEnabled}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  onPatchSettings(
+                    enabled
+                      ? { activityBridgeEnabled: true }
+                      : { activityBridgeEnabled: false, activityIdleTriggerEnabled: false },
+                  );
+                  onShowToast(enabled ? t.activityOnToast : t.activityOffToast);
+                }}
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+
+          <label
+            className={`settings-row ${settings.activityBridgeEnabled ? "settings-row-interactive" : "is-disabled"}`}
+          >
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.activityIdleLabel}</span>
+              <span className="settings-row-desc">{t.activityIdleDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.activityBridgeEnabled && settings.activityIdleTriggerEnabled}
+                disabled={!settings.activityBridgeEnabled}
+                onChange={(e) =>
+                  onPatchSettings({ activityIdleTriggerEnabled: e.target.checked })
+                }
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+
+          <div
+            style={{
+              padding: "12px 14px",
+              borderTop: "1px solid var(--border-subtle, rgba(255,255,255,0.08))",
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+            }}
+          >
+            <div style={{ fontSize: "12px", fontWeight: 600 }}>{t.activityBlacklistHeading}</div>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <input
+                type="text"
+                className="dash-input"
+                style={{ flex: 1 }}
+                placeholder={t.activityBlacklistPh}
+                value={blacklistInput}
+                onChange={(e) => setBlacklistInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleAddBlacklistKeyword();
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="dash-btn-secondary"
+                onClick={handleAddBlacklistKeyword}
+              >
+                {t.activityBlacklistAddBtn}
+              </button>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+              {settings.activityPrivacyBlacklist.map((kw) => (
+                <span
+                  key={kw}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "4px 8px",
+                    borderRadius: "999px",
+                    fontSize: "11px",
+                    background: "rgba(255, 255, 255, 0.08)",
+                  }}
+                >
+                  <span>{kw}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${kw}`}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "inherit",
+                      cursor: "pointer",
+                      padding: 0,
+                      fontWeight: 700,
+                      opacity: 0.75,
+                    }}
+                    onClick={() => handleRemoveBlacklistKeyword(kw)}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+            <span className="settings-row-desc">{t.activityBlacklistHint}</span>
           </div>
         </div>
       </div>

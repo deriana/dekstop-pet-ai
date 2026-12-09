@@ -135,6 +135,9 @@ export interface PetOverlaySettings extends CompanionSettings {
   lookupCacheOnly: boolean;
   lookupSources: LookupSourceSettings;
   customLookupEndpoints: CustomLookupEndpoint[];
+  activityBridgeEnabled: boolean;
+  activityIdleTriggerEnabled: boolean;
+  activityPrivacyBlacklist: string[];
 }
 
 export interface PersistedAppState {
@@ -420,6 +423,16 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
     general: "wikipedia",
   },
   customLookupEndpoints: [],
+  activityBridgeEnabled: false,
+  activityIdleTriggerEnabled: false,
+  activityPrivacyBlacklist: [
+    "bitwarden",
+    "1password",
+    "keepass",
+    "incognito",
+    "inprivate",
+    "private browsing",
+  ],
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -790,6 +803,20 @@ function sanitizeCustomLookupEndpoints(raw: unknown): CustomLookupEndpoint[] {
   return result;
 }
 
+function sanitizeStringList(raw: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(raw)) return fallback;
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const clean = item.trim().toLowerCase();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    result.push(clean);
+  }
+  return result;
+}
+
 export function sanitizeSettings(raw: unknown): PetOverlaySettings {
   if (!isRecord(raw)) return { ...INITIAL_PET_SETTINGS };
 
@@ -918,6 +945,18 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
         : INITIAL_PET_SETTINGS.lookupCacheOnly,
     lookupSources: sanitizeLookupSources(raw.lookupSources),
     customLookupEndpoints: sanitizeCustomLookupEndpoints(raw.customLookupEndpoints),
+    activityBridgeEnabled:
+      typeof raw.activityBridgeEnabled === "boolean"
+        ? raw.activityBridgeEnabled
+        : INITIAL_PET_SETTINGS.activityBridgeEnabled,
+    activityIdleTriggerEnabled:
+      typeof raw.activityIdleTriggerEnabled === "boolean"
+        ? raw.activityIdleTriggerEnabled
+        : INITIAL_PET_SETTINGS.activityIdleTriggerEnabled,
+    activityPrivacyBlacklist: sanitizeStringList(
+      raw.activityPrivacyBlacklist,
+      INITIAL_PET_SETTINGS.activityPrivacyBlacklist,
+    ),
   };
 }
 
