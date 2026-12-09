@@ -497,8 +497,10 @@ export function App() {
 
         if (inTauri) {
           const now = Date.now();
-          void appendChatMessageSQLite(`u-${now}`, activeModel.id, "user", text);
-          void appendChatMessageSQLite(`p-${now + 1}`, activeModel.id, "pet", reply);
+          const activeTplId =
+            settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
+          void appendChatMessageSQLite(`u-${now}`, activeModel.id, "user", text, activeTplId);
+          void appendChatMessageSQLite(`p-${now + 1}`, activeModel.id, "pet", reply, activeTplId);
           void emit(PET_EVENTS.MOCK_SPEAK, {
             userText: text,
             replyText: reply,

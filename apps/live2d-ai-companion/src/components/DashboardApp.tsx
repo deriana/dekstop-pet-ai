@@ -435,8 +435,10 @@ export function DashboardApp() {
       );
 
       if (inTauri) {
-        void appendChatMessageSQLite(userId, activeModel.id, "user", text);
-        void appendChatMessageSQLite(petId, activeModel.id, "pet", reply);
+        const activeTplId =
+          settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
+        void appendChatMessageSQLite(userId, activeModel.id, "user", text, activeTplId);
+        void appendChatMessageSQLite(petId, activeModel.id, "pet", reply, activeTplId);
         void emit(PET_EVENTS.MOCK_USER_SEND, {
           text,
           reply,

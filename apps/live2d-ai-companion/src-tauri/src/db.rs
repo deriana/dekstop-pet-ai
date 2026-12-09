@@ -33,6 +33,8 @@ pub struct StoredCustomModel {
 pub struct StoredChatMessage {
     pub id: String,
     pub model_id: String,
+    #[serde(default)]
+    pub template_id: String,
     pub sender: String,
     pub text: String,
     pub created_at: i64,
@@ -103,6 +105,7 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
         CREATE TABLE IF NOT EXISTS chat_messages (
             id TEXT PRIMARY KEY,
             model_id TEXT NOT NULL,
+            template_id TEXT NOT NULL DEFAULT '',
             sender TEXT NOT NULL,
             text TEXT NOT NULL,
             created_at INTEGER NOT NULL
@@ -124,6 +127,12 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
         ",
     )
     .map_err(|e| format!("Gagal menginisialisasi skema SQLite: {e}"))?;
+
+    // Backfill migration for existing ruriru.db files created before template_id
+    let _ = conn.execute(
+        "ALTER TABLE chat_messages ADD COLUMN template_id TEXT NOT NULL DEFAULT ''",
+        [],
+    );
 
     conn.execute(
         "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', '1')",
@@ -223,7 +232,7 @@ fn read_snapshot_locked(
 
     let mut chat_stmt = conn
         .prepare(
-            "SELECT id, model_id, sender, text, created_at
+            "SELECT id, model_id, template_id, sender, text, created_at
              FROM chat_messages ORDER BY created_at ASC LIMIT 200",
         )
         .map_err(|e| format!("Query chat_messages gagal: {e}"))?;
@@ -233,9 +242,10 @@ fn read_snapshot_locked(
             Ok(StoredChatMessage {
                 id: row.get(0)?,
                 model_id: row.get(1)?,
-                sender: row.get(2)?,
-                text: row.get(3)?,
-                created_at: row.get(4)?,
+                template_id: row.get(2)?,
+                sender: row.get(3)?,
+                text: row.get(4)?,
+                created_at: row.get(5)?,
             })
         })
         .map_err(|e| format!("Membaca chat_messages gagal: {e}"))?
@@ -321,6 +331,7 @@ pub fn db_append_chat_message(
     db: State<'_, DatabaseState>,
     id: String,
     model_id: String,
+    template_id: Option<String>,
     sender: String,
     text: String,
 ) -> Result<StoredChatMessage, String> {
@@ -329,16 +340,18 @@ pub fn db_append_chat_message(
         .lock()
         .map_err(|_| "Database lock terganggu".to_string())?;
     let created_at = now_epoch_ms();
+    let clean_tpl = template_id.unwrap_or_default().trim().to_string();
     conn.execute(
-        "INSERT OR REPLACE INTO chat_messages (id, model_id, sender, text, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![id, model_id, sender, text, created_at],
+        "INSERT OR REPLACE INTO chat_messages (id, model_id, template_id, sender, text, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![id, model_id, clean_tpl, sender, text, created_at],
     )
     .map_err(|e| format!("Gagal menyimpan pesan chat: {e}"))?;
 
     Ok(StoredChatMessage {
         id,
         model_id,
+        template_id: clean_tpl,
         sender,
         text,
         created_at,
@@ -582,9 +595,9 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
             .map_err(|e| format!("Gagal membersihkan chat_messages: {e}"))?;
         for msg in &parsed.chat_messages {
             tx.execute(
-                "INSERT OR REPLACE INTO chat_messages (id, model_id, sender, text, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![msg.id, msg.model_id, msg.sender, msg.text, msg.created_at],
+                "INSERT OR REPLACE INTO chat_messages (id, model_id, template_id, sender, text, created_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![msg.id, msg.model_id, msg.template_id, msg.sender, msg.text, msg.created_at],
             )
             .map_err(|e| format!("Gagal memulihkan chat_messages: {e}"))?;
         }

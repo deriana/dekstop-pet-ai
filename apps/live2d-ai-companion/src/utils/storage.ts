@@ -180,6 +180,7 @@ export interface PersistedAppState {
 export interface StoredChatMessage {
   id: string;
   modelId: string;
+  templateId?: string;
   sender: "user" | "pet";
   text: string;
   createdAt: number;
@@ -1334,10 +1335,17 @@ export async function appendChatMessageSQLite(
   modelId: string,
   sender: "user" | "pet",
   text: string,
+  templateId?: string | null,
 ): Promise<void> {
   if (!isTauriEnv()) return;
   try {
-    await invoke("db_append_chat_message", { id, modelId, sender, text });
+    await invoke("db_append_chat_message", {
+      id,
+      modelId,
+      templateId: templateId ?? "",
+      sender,
+      text,
+    });
   } catch (err) {
     console.error("[SQLite] db_append_chat_message failed:", err);
   }
