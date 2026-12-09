@@ -237,6 +237,14 @@ export interface UiTranslations {
     timerBridgeModifyDesc: string;
     timerBridgeOnToast: string;
     timerBridgeOffToast: string;
+    clipboardTitle: string;
+    clipboardMeta: string;
+    clipboardEnabledLabel: string;
+    clipboardEnabledDesc: string;
+    clipboardRedactLabel: string;
+    clipboardRedactDesc: string;
+    clipboardOnToast: string;
+    clipboardOffToast: string;
   };
   developer: {
     heading: string;
@@ -602,6 +610,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Mengizinkan AI menyetel timer baru atau menyalakan/mematikan pengingat saat diminta.",
       timerBridgeOnToast: "Timer Bridge diaktifkan",
       timerBridgeOffToast: "Timer Bridge dinonaktifkan",
+      clipboardTitle: "Izin Clipboard (Clipboard Bridge)",
+      clipboardMeta: "clipboard-bridge",
+      clipboardEnabledLabel: "Izinkan AI Membaca Clipboard (On-Demand)",
+      clipboardEnabledDesc:
+        "Hanya membaca teks yang baru kamu copy saat kamu memintanya (tidak pernah polling otomatis).",
+      clipboardRedactLabel: "Sensor Otomatis API Key / Token / Private Key",
+      clipboardRedactDesc:
+        "Menyensor isi clipboard secara lokal jika terdeteksi pola secret, token JWT, atau private key.",
+      clipboardOnToast: "Clipboard Bridge diaktifkan",
+      clipboardOffToast: "Clipboard Bridge dinonaktifkan",
     },
     developer: {
       heading: "Aktivitas & Diagnostik Sistem",
@@ -971,6 +989,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Allows the AI to set new custom timers or toggle reminders when you ask.",
       timerBridgeOnToast: "Timer Bridge enabled",
       timerBridgeOffToast: "Timer Bridge disabled",
+      clipboardTitle: "Clipboard Permissions (Clipboard Bridge)",
+      clipboardMeta: "clipboard-bridge",
+      clipboardEnabledLabel: "Allow AI to Read Clipboard (On-Demand)",
+      clipboardEnabledDesc:
+        "Reads copied text only when you explicitly ask (never polls in the background).",
+      clipboardRedactLabel: "Auto-Redact API Keys / Tokens / Private Keys",
+      clipboardRedactDesc:
+        "Locally redacts clipboard text if secret keys, JWT/Bearer tokens, or private keys are detected.",
+      clipboardOnToast: "Clipboard Bridge enabled",
+      clipboardOffToast: "Clipboard Bridge disabled",
     },
     developer: {
       heading: "System Activity & Diagnostics",
@@ -1338,6 +1366,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "ユーザーの指示に応じて AI が新しいタイマーを追加したり ON/OFF できるようにします。",
       timerBridgeOnToast: "Timer Bridge を有効にしました",
       timerBridgeOffToast: "Timer Bridge を無効にしました",
+      clipboardTitle: "クリップボード権限 (Clipboard Bridge)",
+      clipboardMeta: "clipboard-bridge",
+      clipboardEnabledLabel: "クリップボードの読み取りを許可（オンデマンド）",
+      clipboardEnabledDesc:
+        "ユーザーが明示的に頼んだときのみコピー済みテキストを読み取ります（常時監視なし）。",
+      clipboardRedactLabel: "API キー・トークン・秘密鍵を自動マスク",
+      clipboardRedactDesc:
+        "API キーや JWT、秘密鍵のパターンを検出した場合にローカルで自動マスクします。",
+      clipboardOnToast: "Clipboard Bridge を有効にしました",
+      clipboardOffToast: "Clipboard Bridge を無効にしました",
     },
     developer: {
       heading: "システムログ & 診断",

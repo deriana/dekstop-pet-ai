@@ -140,6 +140,8 @@ export interface PetOverlaySettings extends CompanionSettings {
   activityPrivacyBlacklist: string[];
   timerBridgeEnabled: boolean;
   timerBridgeAllowModify: boolean;
+  clipboardBridgeEnabled: boolean;
+  clipboardRedactSecrets: boolean;
 }
 
 export interface PersistedAppState {
@@ -437,6 +439,8 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   ],
   timerBridgeEnabled: false,
   timerBridgeAllowModify: false,
+  clipboardBridgeEnabled: false,
+  clipboardRedactSecrets: true,
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -969,6 +973,14 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.timerBridgeAllowModify === "boolean"
         ? raw.timerBridgeAllowModify
         : INITIAL_PET_SETTINGS.timerBridgeAllowModify,
+    clipboardBridgeEnabled:
+      typeof raw.clipboardBridgeEnabled === "boolean"
+        ? raw.clipboardBridgeEnabled
+        : INITIAL_PET_SETTINGS.clipboardBridgeEnabled,
+    clipboardRedactSecrets:
+      typeof raw.clipboardRedactSecrets === "boolean"
+        ? raw.clipboardRedactSecrets
+        : INITIAL_PET_SETTINGS.clipboardRedactSecrets,
   };
 }
 

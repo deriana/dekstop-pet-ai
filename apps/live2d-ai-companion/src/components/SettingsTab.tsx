@@ -1411,6 +1411,55 @@ export function SettingsTab({
         </div>
       </div>
 
+      {/* 3.11 Clipboard Bridge (On-Demand Read-Only) */}
+      <div className="settings-group">
+        <div className="settings-group-head">
+          <h2>{t.clipboardTitle}</h2>
+          <span className="settings-group-meta">{t.clipboardMeta}</span>
+        </div>
+
+        <div className="settings-panel">
+          <label className="settings-row settings-row-interactive">
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.clipboardEnabledLabel}</span>
+              <span className="settings-row-desc">{t.clipboardEnabledDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.clipboardBridgeEnabled}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  onPatchSettings({ clipboardBridgeEnabled: enabled });
+                  onShowToast(enabled ? t.clipboardOnToast : t.clipboardOffToast);
+                }}
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+
+          <label
+            className={`settings-row ${settings.clipboardBridgeEnabled ? "settings-row-interactive" : "is-disabled"}`}
+          >
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.clipboardRedactLabel}</span>
+              <span className="settings-row-desc">{t.clipboardRedactDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.clipboardRedactSecrets}
+                disabled={!settings.clipboardBridgeEnabled}
+                onChange={(e) =>
+                  onPatchSettings({ clipboardRedactSecrets: e.target.checked })
+                }
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+        </div>
+      </div>
+
       {/* 4. Storage & Backup */}
       <div className="settings-group">
         <div className="settings-group-head">
