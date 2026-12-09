@@ -148,6 +148,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   systemStatsLowBatteryWarn: boolean;
   screenBridgeEnabled: boolean;
   screenBridgeRespectBlacklist: boolean;
+  personaPluginEnabled: boolean;
 }
 
 export interface PersistedAppState {
@@ -398,6 +399,18 @@ export function compileSystemPromptFromPayload(p: PersonaPayload): string {
   return lines.join("\n");
 }
 
+export function resolvePersonaSystemPrompt(
+  settings: Pick<
+    PetOverlaySettings,
+    "personaPluginEnabled" | "systemPrompt" | "personaPayload"
+  >,
+): string {
+  if (settings.personaPluginEnabled !== true) {
+    return "";
+  }
+  return settings.systemPrompt || compileSystemPromptFromPayload(settings.personaPayload);
+}
+
 export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   ...DEFAULT_SETTINGS,
   showChatBar: true,
@@ -453,6 +466,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   systemStatsLowBatteryWarn: false,
   screenBridgeEnabled: false,
   screenBridgeRespectBlacklist: true,
+  personaPluginEnabled: false,
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -1017,6 +1031,10 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.screenBridgeRespectBlacklist === "boolean"
         ? raw.screenBridgeRespectBlacklist
         : INITIAL_PET_SETTINGS.screenBridgeRespectBlacklist,
+    personaPluginEnabled:
+      typeof raw.personaPluginEnabled === "boolean"
+        ? raw.personaPluginEnabled
+        : INITIAL_PET_SETTINGS.personaPluginEnabled,
   };
 }
 

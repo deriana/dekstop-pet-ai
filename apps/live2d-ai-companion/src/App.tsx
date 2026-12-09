@@ -22,7 +22,7 @@ import { getTranslations } from "./utils/i18n";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
   appendChatMessageSQLite,
-  compileSystemPromptFromPayload,
+  resolvePersonaSystemPrompt,
   hydrateFromSQLite,
   loadPersistedState,
   sanitizePersistedState,
@@ -379,7 +379,9 @@ export function App() {
     startupGreetedRef.current = true;
     if (settings.reactions.startupGreetingEnabled && settings.showSpeechBubble) {
       const greetingText =
-        bubbleLang === "Indonesia" && settings.personaPayload.greetingMessage.trim()
+        settings.personaPluginEnabled &&
+        bubbleLang === "Indonesia" &&
+        settings.personaPayload.greetingMessage.trim()
           ? settings.personaPayload.greetingMessage.trim()
           : localizedReactions.greeting;
       const timer = window.setTimeout(() => {
@@ -392,6 +394,7 @@ export function App() {
     hydrated,
     live2d.loadState,
     localizedReactions,
+    settings.personaPluginEnabled,
     settings.personaPayload.greetingMessage,
     settings.reactions.startupGreetingEnabled,
     settings.showSpeechBubble,
@@ -472,9 +475,7 @@ export function App() {
           model: settings.model,
           provider: settings.aiProvider,
           apiKey: settings.apiKey,
-          systemPrompt:
-            settings.systemPrompt ||
-            compileSystemPromptFromPayload(settings.personaPayload),
+          systemPrompt: resolvePersonaSystemPrompt(settings),
           responseLanguage: settings.aiResponseLanguage,
           userText: text,
           onToken: (accumulated) => {
@@ -515,6 +516,7 @@ export function App() {
       settings.apiKey,
       settings.model,
       settings.ollamaEndpoint,
+      settings.personaPluginEnabled,
       settings.personaPayload,
       settings.showSpeechBubble,
       settings.systemPrompt,

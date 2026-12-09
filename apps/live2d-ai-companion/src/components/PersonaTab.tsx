@@ -174,9 +174,60 @@ export function PersonaTab({
     <section className="dash-section">
       <div className="dash-section-head">
         <h1>{title}</h1>
-        <span className="dash-badge-live">{pp.identity.name} • {pp.identity.archetype}</span>
+        <span className="dash-badge-live">
+          {settings.personaPluginEnabled
+            ? `${pp.identity.name} • ${pp.identity.archetype}`
+            : "Default Model (Persona OFF)"}
+        </span>
       </div>
 
+      <div className="dash-card" style={{ marginBottom: 14 }}>
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+            cursor: "pointer",
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+            <strong style={{ fontSize: 13.5 }}>
+              Aktifkan Plugin Persona (Custom System Prompt)
+            </strong>
+            <span className="dash-muted" style={{ fontSize: 12 }}>
+              {settings.personaPluginEnabled
+                ? "Aktif: Ruriru mengirim system prompt persona di bawah ke AI."
+                : "Nonaktif (Default): Tidak memaksakan persona. AI mengikuti karakter/Modelfile bawaan modelnya sendiri (cocok untuk model fine-tuned / multi-persona). Bahasa respons TTS tetap mengikuti pengaturan Bahasa Respons AI."}
+            </span>
+          </div>
+          <span className="settings-switch">
+            <input
+              type="checkbox"
+              checked={settings.personaPluginEnabled}
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                patchPetSettings({ personaPluginEnabled: enabled });
+                showToast(
+                  enabled
+                    ? "Plugin Persona diaktifkan"
+                    : "Plugin Persona dimatikan (menggunakan default model)",
+                );
+              }}
+            />
+            <span className="settings-switch-track" aria-hidden="true" />
+          </span>
+        </label>
+      </div>
+
+      <div
+        style={{
+          opacity: settings.personaPluginEnabled ? 1 : 0.45,
+          pointerEvents: settings.personaPluginEnabled ? "auto" : "none",
+          transition: "opacity 0.15s ease",
+        }}
+        aria-disabled={!settings.personaPluginEnabled}
+      >
       <div className="dash-subtabs">
         {(
           [
@@ -686,6 +737,7 @@ export function PersonaTab({
           </div>
         </div>
       )}
+      </div>
     </section>
   );
 }

@@ -49,7 +49,7 @@ import {
 import {
   appendChatMessageSQLite,
   clearChatMessagesSQLite,
-  compileSystemPromptFromPayload,
+  resolvePersonaSystemPrompt,
   clearPersistedState,
   exportDatabaseBackup,
   hydrateFromSQLite,
@@ -410,9 +410,7 @@ export function DashboardApp() {
         model: settings.model,
         provider: settings.aiProvider,
         apiKey: settings.apiKey,
-        systemPrompt:
-          settings.systemPrompt ||
-          compileSystemPromptFromPayload(settings.personaPayload),
+        systemPrompt: resolvePersonaSystemPrompt(settings),
         responseLanguage: settings.aiResponseLanguage,
         userText: text,
         history: historySnapshot,
@@ -452,6 +450,7 @@ export function DashboardApp() {
     settings.apiKey,
     settings.model,
     settings.ollamaEndpoint,
+    settings.personaPluginEnabled,
     settings.personaPayload,
     settings.systemPrompt,
   ]);
