@@ -253,6 +253,14 @@ export interface UiTranslations {
     noteBridgeDeleteDesc: string;
     noteBridgeOnToast: string;
     noteBridgeOffToast: string;
+    systemStatsTitle: string;
+    systemStatsMeta: string;
+    systemStatsEnabledLabel: string;
+    systemStatsEnabledDesc: string;
+    systemStatsBatteryWarnLabel: string;
+    systemStatsBatteryWarnDesc: string;
+    systemStatsOnToast: string;
+    systemStatsOffToast: string;
   };
   developer: {
     heading: string;
@@ -638,6 +646,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Mengizinkan AI menghapus catatan yang ada di database saat kamu memintanya.",
       noteBridgeOnToast: "Note Bridge diaktifkan",
       noteBridgeOffToast: "Note Bridge dinonaktifkan",
+      systemStatsTitle: "Izin Status Sistem (System Stats Bridge)",
+      systemStatsMeta: "read-only",
+      systemStatsEnabledLabel: "Izinkan AI Membaca Status CPU, RAM & Baterai",
+      systemStatsEnabledDesc:
+        "100% read-only; hanya membaca pemakaian RAM, beban CPU, dan persentase baterai.",
+      systemStatsBatteryWarnLabel: "Izinkan Peringatan Baterai Lemah (< 20%)",
+      systemStatsBatteryWarnDesc:
+        "Mengizinkan Ruriru mengingatkan untuk mencolokkan charger saat baterai laptop hampir habis.",
+      systemStatsOnToast: "System Stats Bridge diaktifkan",
+      systemStatsOffToast: "System Stats Bridge dinonaktifkan",
     },
     developer: {
       heading: "Aktivitas & Diagnostik Sistem",
@@ -1027,6 +1045,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Allows the AI to delete saved notes from the database when you ask.",
       noteBridgeOnToast: "Note Bridge enabled",
       noteBridgeOffToast: "Note Bridge disabled",
+      systemStatsTitle: "System Stats Permissions (Read-Only)",
+      systemStatsMeta: "read-only",
+      systemStatsEnabledLabel: "Allow AI to Read CPU, RAM & Battery Status",
+      systemStatsEnabledDesc:
+        "100% read-only; reads RAM usage, CPU load, and battery percentage.",
+      systemStatsBatteryWarnLabel: "Allow Low Battery Warnings (< 20%)",
+      systemStatsBatteryWarnDesc:
+        "Allows Ruriru to remind you to plug in your charger when battery gets low.",
+      systemStatsOnToast: "System Stats Bridge enabled",
+      systemStatsOffToast: "System Stats Bridge disabled",
     },
     developer: {
       heading: "System Activity & Diagnostics",
@@ -1414,6 +1442,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "ユーザーの指示時に保存済みメモをデータベースから削除することを許可します。",
       noteBridgeOnToast: "Note Bridge を有効にしました",
       noteBridgeOffToast: "Note Bridge を無効にしました",
+      systemStatsTitle: "システム状態権限 (System Stats)",
+      systemStatsMeta: "read-only",
+      systemStatsEnabledLabel: "CPU・RAM・バッテリー情報の読み取りを許可",
+      systemStatsEnabledDesc:
+        "完全な読み取り専用で、メモリ使用量・CPU 負荷・バッテリー残量を取得します。",
+      systemStatsBatteryWarnLabel: "バッテリー低下アラート (< 20%) を許可",
+      systemStatsBatteryWarnDesc:
+        "ノート PC のバッテリー残量が少ないときに充電を促す通知を許可します。",
+      systemStatsOnToast: "System Stats Bridge を有効にしました",
+      systemStatsOffToast: "System Stats Bridge を無効にしました",
     },
     developer: {
       heading: "システムログ & 診断",

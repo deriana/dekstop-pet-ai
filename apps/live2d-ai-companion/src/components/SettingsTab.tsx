@@ -1513,6 +1513,61 @@ export function SettingsTab({
         </div>
       </div>
 
+      {/* 3.13 System Stats Bridge (Read-Only) */}
+      <div className="settings-group">
+        <div className="settings-group-head">
+          <h2>{t.systemStatsTitle}</h2>
+          <span className="settings-group-meta">{t.systemStatsMeta}</span>
+        </div>
+
+        <div className="settings-panel">
+          <label className="settings-row settings-row-interactive">
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.systemStatsEnabledLabel}</span>
+              <span className="settings-row-desc">{t.systemStatsEnabledDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.systemStatsBridgeEnabled}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  onPatchSettings(
+                    enabled
+                      ? { systemStatsBridgeEnabled: true }
+                      : { systemStatsBridgeEnabled: false, systemStatsLowBatteryWarn: false },
+                  );
+                  onShowToast(enabled ? t.systemStatsOnToast : t.systemStatsOffToast);
+                }}
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+
+          <label
+            className={`settings-row ${settings.systemStatsBridgeEnabled ? "settings-row-interactive" : "is-disabled"}`}
+          >
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.systemStatsBatteryWarnLabel}</span>
+              <span className="settings-row-desc">{t.systemStatsBatteryWarnDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={
+                  settings.systemStatsBridgeEnabled && settings.systemStatsLowBatteryWarn
+                }
+                disabled={!settings.systemStatsBridgeEnabled}
+                onChange={(e) =>
+                  onPatchSettings({ systemStatsLowBatteryWarn: e.target.checked })
+                }
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+        </div>
+      </div>
+
       {/* 4. Storage & Backup */}
       <div className="settings-group">
         <div className="settings-group-head">
