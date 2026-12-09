@@ -232,38 +232,6 @@ export function PersonaTab({
     resetTemplateForm();
   };
 
-  const handleSaveBuilderAsProfile = () => {
-    const name = pp.identity.name.trim() || "Custom Persona";
-    const slug = name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-    let id = slug || "profile";
-    let n = 2;
-    while (settings.characterTemplates.some((t) => t.id === id)) {
-      id = `${slug || "profile"}-${n++}`;
-    }
-    const created: CharacterTemplateItem = {
-      id,
-      name,
-      enabled: true,
-      llmModel: "",
-      personaSource: "builder",
-      systemPrompt: "",
-      personaPayload: pp,
-      responseLanguage: settings.aiResponseLanguage,
-      ttsVoice: "",
-      live2dModelId: "",
-    };
-    patchPetSettings({
-      characterTemplates: [...settings.characterTemplates, created],
-      activeTemplateId: created.id,
-      personaMode: "template",
-      personaPluginEnabled: true,
-    });
-    showToast(`Persona "${name}" disimpan sebagai Character Profile & diaktifkan`);
-  };
-
   const handleEditTemplate = (tpl: CharacterTemplateItem) => {
     setEditingTplId(tpl.id);
     setTplName(tpl.name);
@@ -451,13 +419,12 @@ export function PersonaTab({
               [
                 ["off", "OFF (Default Model)"],
                 ["template", "Character Profile"],
-                ["builder", "Builder (Form)"],
               ] as Array<[PersonaMode, string]>
             ).map(([m, label]) => (
               <button
                 key={m}
                 type="button"
-                className={`settings-seg-btn ${activeMode === m ? "is-active" : ""}`}
+                className={`settings-seg-btn ${(m === "template" ? activeMode !== "off" : activeMode === "off") ? "is-active" : ""}`}
                 onClick={() => setPersonaMode(m)}
               >
                 {label}
@@ -468,13 +435,11 @@ export function PersonaTab({
         <p className="dash-muted" style={{ fontSize: 12, margin: 0 }}>
           {activeMode === "off"
             ? "Tidak memaksakan persona: model menggunakan kepribadian / Modelfile bawaannya sendiri. Bahasa respons TTS tetap mengikuti pengaturan Bahasa AI."
-            : activeMode === "template"
-              ? "Pakai Character Profile siap-pakai (mengikat model LLM, prompt persis, bahasa, TTS, & context history terisolasi per profile)."
-              : "Racik kepribadian lengkap lewat form untuk base model umum yang belum di-fine-tune."}
+            : "Semua diatur dari 1 jalur Character Profile (bisa pilih Tanpa Persona, Prompt Singkat Raw, atau Persona Builder) dengan history chat terisolasi per profile."}
         </p>
       </div>
 
-      {activeMode === "template" && (
+      {activeMode !== "off" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 14 }}>
           <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -590,9 +555,11 @@ export function PersonaTab({
             )}
 
             {tplPersonaSource === "builder" && (
-              <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                Menyematkan data Persona Builder aktif saat ini ({pp.identity.name} • {pp.identity.archetype}) ke dalam profile ini.
-              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
+                  Racik kepribadian di bawah untuk disematkan ke profile ini ({pp.identity.name} • {pp.identity.archetype}).
+                </p>
+              </div>
             )}
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
@@ -726,30 +693,8 @@ export function PersonaTab({
         </div>
       )}
 
-      {activeMode === "builder" && (
-      <div>
-      <div
-        className="dash-card"
-        style={{
-          marginBottom: 14,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 10,
-          flexWrap: "wrap",
-        }}
-      >
-        <span className="dash-muted" style={{ fontSize: 12 }}>
-          Sudah selesai meracik? Simpan hasilnya ke Character Profile agar bisa di-switch dengan model & TTS-nya.
-        </span>
-        <button
-          type="button"
-          className="dash-btn-primary"
-          onClick={handleSaveBuilderAsProfile}
-        >
-          + Simpan ke Character Profile
-        </button>
-      </div>
+      {activeMode !== "off" && tplPersonaSource === "builder" && (
+      <div style={{ marginTop: 14 }}>
       <div className="dash-subtabs">
         {(
           [
