@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import type { CompanionMood } from "../types/character";
-import type { AiResponseLanguage } from "../utils/storage";
+import type { AiResponseLanguage, PersonaMode } from "../utils/storage";
 import {
   getEmotionPromptInstruction,
   parseEmotionFromReply,
@@ -328,6 +328,7 @@ export interface SendBasicOllamaChatParams {
   provider?: string;
   apiKey?: string;
   systemPrompt?: string;
+  personaMode?: PersonaMode;
   responseLanguage?: AiResponseLanguage;
   userText: string;
   history?: SimpleChatHistoryItem[];
@@ -335,7 +336,24 @@ export interface SendBasicOllamaChatParams {
   signal?: AbortSignal;
 }
 
-function buildLanguageInstruction(lang: AiResponseLanguage = "auto"): string {
+function buildLanguageInstruction(
+  lang: AiResponseLanguage = "auto",
+  personaMode: PersonaMode = "off",
+): string {
+  // For "off" and "template" (fine-tuned / multi-persona models), never inject slang/keigo-banning rules.
+  if (personaMode !== "builder") {
+    switch (lang) {
+      case "Indonesia":
+        return "Always reply concisely in natural Indonesian dialogue.";
+      case "English":
+        return "Always reply concisely in natural English dialogue.";
+      case "日本語":
+        return "Always reply concisely in natural Japanese dialogue.";
+      default:
+        return "";
+    }
+  }
+
   switch (lang) {
     case "Indonesia":
       return "ATURAN BAHASA (WAJIB): Balas HANYA dalam Bahasa Indonesia santai/gaul sehari-hari (bukan bahasa baku/formal). DILARANG mencampur kalimat bahasa Inggris penuh, bahasa Jepang (hiragana/katakana/kanji), atau aksara Mandarin. Jangan pernah berkata 'Ada yang bisa saya bantu'.";
@@ -379,6 +397,7 @@ export async function sendBasicOllamaChat({
   provider = "Ollama (Lokal)",
   apiKey = "",
   systemPrompt = "",
+  personaMode = "off",
   responseLanguage = "auto",
   userText,
   history = [],
@@ -386,27 +405,31 @@ export async function sendBasicOllamaChat({
   signal,
 }: SendBasicOllamaChatParams): Promise<AiChatResult> {
   const cleanModel = model.trim() || "qwen2.5:3b";
-  const langInstruction = buildLanguageInstruction(responseLanguage);
-  const cleanedPersona = sanitizePromptForTargetLanguage(systemPrompt, responseLanguage);
+  const langInstruction = buildLanguageInstruction(responseLanguage, personaMode);
+  const cleanedPersona =
+    personaMode === "builder"
+      ? sanitizePromptForTargetLanguage(systemPrompt, responseLanguage)
+      : systemPrompt.trim();
   const emotionInstruction = getEmotionPromptInstruction(responseLanguage);
-  const promptParts = [
-    langInstruction,
-    cleanedPersona,
-    emotionInstruction,
-  ].filter(Boolean);
+  const promptParts =
+    personaMode === "builder"
+      ? [langInstruction, cleanedPersona, emotionInstruction].filter(Boolean)
+      : [cleanedPersona, langInstruction, emotionInstruction].filter(Boolean);
   const fullSystemPrompt = promptParts.join("\n\n");
 
   const effectiveUserText =
-    responseLanguage === "Indonesia"
-      ? `${userText}\n\n[Balas hanya dalam Bahasa Indonesia santai]`
-      : responseLanguage === "English"
-        ? `${userText}\n\n[Reply only in casual English, stay in character]`
-        : responseLanguage === "日本語"
-          ? `${userText}\n\n[自然なタメ口の日本語だけで返信して]`
-          : userText;
+    personaMode !== "builder"
+      ? userText
+      : responseLanguage === "Indonesia"
+        ? `${userText}\n\n[Balas hanya dalam Bahasa Indonesia santai]`
+        : responseLanguage === "English"
+          ? `${userText}\n\n[Reply only in casual English, stay in character]`
+          : responseLanguage === "日本語"
+            ? `${userText}\n\n[自然なタメ口の日本語だけで返信して]`
+            : userText;
 
   const messages: OllamaApiMessage[] = [
-    { role: "system", content: fullSystemPrompt },
+    ...(fullSystemPrompt ? [{ role: "system" as const, content: fullSystemPrompt }] : []),
     ...history
       .slice(-6)
       .filter((m) => m.text.trim().length > 0 && m.text !== "...")

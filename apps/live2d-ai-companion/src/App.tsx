@@ -477,6 +477,7 @@ export function App() {
           provider: settings.aiProvider,
           apiKey: settings.apiKey,
           systemPrompt: resolvePersonaSystemPrompt(settings),
+          personaMode: settings.personaMode,
           responseLanguage: settings.aiResponseLanguage,
           userText: text,
           onToken: (accumulated) => {
