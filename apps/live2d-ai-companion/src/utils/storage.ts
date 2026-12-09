@@ -107,13 +107,16 @@ export interface CustomLookupEndpoint {
 }
 
 export type PersonaMode = "off" | "template" | "builder";
+export type ProfilePersonaSource = "none" | "raw" | "builder";
 
 export interface CharacterTemplateItem {
   id: string;
   name: string;
   enabled: boolean;
   llmModel: string;
+  personaSource: ProfilePersonaSource;
   systemPrompt: string;
+  personaPayload?: PersonaPayload;
   responseLanguage: AiResponseLanguage;
   ttsVoice: string;
   live2dModelId: string;
@@ -440,7 +443,16 @@ export function resolvePersonaSystemPrompt(
     const active = settings.characterTemplates.find(
       (t) => t.id === settings.activeTemplateId && t.enabled,
     );
-    return active ? active.systemPrompt : "";
+    if (!active) return "";
+    const src: ProfilePersonaSource =
+      active.personaSource ?? (active.systemPrompt.trim() ? "raw" : "none");
+    if (src === "none") return "";
+    if (src === "builder") {
+      return compileSystemPromptFromPayload(
+        active.personaPayload ?? settings.personaPayload,
+      );
+    }
+    return active.systemPrompt;
   }
   return settings.systemPrompt || compileSystemPromptFromPayload(settings.personaPayload);
 }
@@ -907,12 +919,25 @@ function sanitizeCharacterTemplates(raw: unknown): CharacterTemplateItem[] {
       item.responseLanguage === "auto"
         ? item.responseLanguage
         : "auto";
+    const systemPrompt = typeof item.systemPrompt === "string" ? item.systemPrompt : "";
+    const personaSource: ProfilePersonaSource =
+      item.personaSource === "none" ||
+      item.personaSource === "raw" ||
+      item.personaSource === "builder"
+        ? item.personaSource
+        : systemPrompt.trim()
+          ? "raw"
+          : "none";
     result.push({
       id,
       name,
       enabled: typeof item.enabled === "boolean" ? item.enabled : true,
       llmModel: typeof item.llmModel === "string" ? item.llmModel.trim() : "",
-      systemPrompt: typeof item.systemPrompt === "string" ? item.systemPrompt : "",
+      personaSource,
+      systemPrompt,
+      ...(isRecord(item.personaPayload)
+        ? { personaPayload: sanitizePersonaPayload(item.personaPayload) }
+        : {}),
       responseLanguage: lang,
       ttsVoice: typeof item.ttsVoice === "string" ? item.ttsVoice.trim() : "",
       live2dModelId: typeof item.live2dModelId === "string" ? item.live2dModelId.trim() : "",

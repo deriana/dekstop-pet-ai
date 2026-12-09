@@ -11,6 +11,7 @@ import {
   type CustomPersonaItem,
   type PersonaMode,
   type PersonaPayload,
+  type ProfilePersonaSource,
 } from "../utils/storage";
 
 type PersonaSubTab = "identity" | "traits" | "speech" | "json";
@@ -141,6 +142,7 @@ export function PersonaTab({
   const [tplModel, setTplModel] = useState("");
   const [tplLang, setTplLang] = useState<AiResponseLanguage>("auto");
   const [tplTtsVoice, setTplTtsVoice] = useState("");
+  const [tplPersonaSource, setTplPersonaSource] = useState<ProfilePersonaSource>("raw");
   const [tplPrompt, setTplPrompt] = useState("");
   const [importJsonDraft, setImportJsonDraft] = useState("");
   const [showImportBox, setShowImportBox] = useState(false);
@@ -169,12 +171,17 @@ export function PersonaTab({
     setTplModel("");
     setTplLang("auto");
     setTplTtsVoice("");
+    setTplPersonaSource("raw");
     setTplPrompt("");
   };
 
   const handleSaveTemplate = () => {
     const name = tplName.trim();
     if (!name) return;
+    const effectivePrompt = tplPersonaSource === "raw" ? tplPrompt : "";
+    const embeddedPayload =
+      tplPersonaSource === "builder" ? settings.personaPayload : undefined;
+
     if (editingTplId) {
       const nextList = settings.characterTemplates.map((tpl) =>
         tpl.id === editingTplId
@@ -184,7 +191,9 @@ export function PersonaTab({
               llmModel: tplModel.trim(),
               responseLanguage: tplLang,
               ttsVoice: tplTtsVoice.trim(),
-              systemPrompt: tplPrompt,
+              personaSource: tplPersonaSource,
+              systemPrompt: effectivePrompt,
+              personaPayload: embeddedPayload,
             }
           : tpl,
       );
@@ -205,7 +214,9 @@ export function PersonaTab({
         name,
         enabled: true,
         llmModel: tplModel.trim(),
-        systemPrompt: tplPrompt,
+        personaSource: tplPersonaSource,
+        systemPrompt: effectivePrompt,
+        ...(embeddedPayload ? { personaPayload: embeddedPayload } : {}),
         responseLanguage: tplLang,
         ttsVoice: tplTtsVoice.trim(),
         live2dModelId: "",
@@ -221,12 +232,45 @@ export function PersonaTab({
     resetTemplateForm();
   };
 
+  const handleSaveBuilderAsProfile = () => {
+    const name = pp.identity.name.trim() || "Custom Persona";
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    let id = slug || "profile";
+    let n = 2;
+    while (settings.characterTemplates.some((t) => t.id === id)) {
+      id = `${slug || "profile"}-${n++}`;
+    }
+    const created: CharacterTemplateItem = {
+      id,
+      name,
+      enabled: true,
+      llmModel: "",
+      personaSource: "builder",
+      systemPrompt: "",
+      personaPayload: pp,
+      responseLanguage: settings.aiResponseLanguage,
+      ttsVoice: "",
+      live2dModelId: "",
+    };
+    patchPetSettings({
+      characterTemplates: [...settings.characterTemplates, created],
+      activeTemplateId: created.id,
+      personaMode: "template",
+      personaPluginEnabled: true,
+    });
+    showToast(`Persona "${name}" disimpan sebagai Character Profile & diaktifkan`);
+  };
+
   const handleEditTemplate = (tpl: CharacterTemplateItem) => {
     setEditingTplId(tpl.id);
     setTplName(tpl.name);
     setTplModel(tpl.llmModel);
     setTplLang(tpl.responseLanguage);
     setTplTtsVoice(tpl.ttsVoice);
+    setTplPersonaSource(tpl.personaSource ?? (tpl.systemPrompt.trim() ? "raw" : "none"));
     setTplPrompt(tpl.systemPrompt);
   };
 
@@ -297,12 +341,22 @@ export function PersonaTab({
           raw.responseLanguage === "auto"
             ? raw.responseLanguage
             : "auto";
+        const sysPrompt = typeof raw.systemPrompt === "string" ? raw.systemPrompt : "";
+        const src: ProfilePersonaSource =
+          raw.personaSource === "none" ||
+          raw.personaSource === "raw" ||
+          raw.personaSource === "builder"
+            ? raw.personaSource
+            : sysPrompt.trim()
+              ? "raw"
+              : "none";
         added.push({
           id,
           name,
           enabled: raw.enabled !== false,
           llmModel: typeof raw.llmModel === "string" ? raw.llmModel.trim() : "",
-          systemPrompt: typeof raw.systemPrompt === "string" ? raw.systemPrompt : "",
+          personaSource: src,
+          systemPrompt: sysPrompt,
           responseLanguage: lang,
           ttsVoice: typeof raw.ttsVoice === "string" ? raw.ttsVoice.trim() : "",
           live2dModelId: typeof raw.live2dModelId === "string" ? raw.live2dModelId.trim() : "",
@@ -497,13 +551,49 @@ export function PersonaTab({
               />
             </div>
 
-            <textarea
-              rows={3}
-              className="dash-input"
-              placeholder="System prompt persis untuk model ini (kosongkan jika ikut default Modelfile)"
-              value={tplPrompt}
-              onChange={(e) => setTplPrompt(e.target.value)}
-            />
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 600 }}>Sumber Persona untuk Profile Ini</span>
+              <div className="settings-seg">
+                {(
+                  [
+                    ["none", "Tanpa Persona (Default Model)"],
+                    ["raw", "Prompt Singkat (Raw)"],
+                    ["builder", "Pakai Persona Builder"],
+                  ] as Array<[ProfilePersonaSource, string]>
+                ).map(([src, label]) => (
+                  <button
+                    key={src}
+                    type="button"
+                    className={`settings-seg-btn ${tplPersonaSource === src ? "is-active" : ""}`}
+                    onClick={() => setTplPersonaSource(src)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {tplPersonaSource === "none" && (
+              <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
+                Tanpa Persona: profile ini tidak mengirim system prompt override—murni mengikuti bobot/Modelfile modelnya.
+              </p>
+            )}
+
+            {tplPersonaSource === "raw" && (
+              <textarea
+                rows={3}
+                className="dash-input"
+                placeholder="System prompt persis untuk model ini (mis. You are Chocola from NEKOPARA...)"
+                value={tplPrompt}
+                onChange={(e) => setTplPrompt(e.target.value)}
+              />
+            )}
+
+            {tplPersonaSource === "builder" && (
+              <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
+                Menyematkan data Persona Builder aktif saat ini ({pp.identity.name} • {pp.identity.archetype}) ke dalam profile ini.
+              </p>
+            )}
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
               {editingTplId && (
@@ -587,7 +677,11 @@ export function PersonaTab({
                           }}
                           title={tpl.systemPrompt}
                         >
-                          {tpl.systemPrompt || "(Default system prompt model)"}
+                          {tpl.personaSource === "none"
+                            ? "(Tanpa Persona — Default Model)"
+                            : tpl.personaSource === "builder"
+                              ? `(Persona Builder: ${tpl.personaPayload?.identity.name || "Custom"})`
+                              : tpl.systemPrompt || "(Prompt kosong)"}
                         </div>
                       </div>
                     </label>
@@ -634,6 +728,28 @@ export function PersonaTab({
 
       {activeMode === "builder" && (
       <div>
+      <div
+        className="dash-card"
+        style={{
+          marginBottom: 14,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 10,
+          flexWrap: "wrap",
+        }}
+      >
+        <span className="dash-muted" style={{ fontSize: 12 }}>
+          Sudah selesai meracik? Simpan hasilnya ke Character Profile agar bisa di-switch dengan model & TTS-nya.
+        </span>
+        <button
+          type="button"
+          className="dash-btn-primary"
+          onClick={handleSaveBuilderAsProfile}
+        >
+          + Simpan ke Character Profile
+        </button>
+      </div>
       <div className="dash-subtabs">
         {(
           [
