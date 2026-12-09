@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { PetOverlaySettings } from "../App";
 import type { UiTranslations } from "../utils/i18n";
 import {
+  clearTemplateChatMessagesSQLite,
   compileSystemPromptFromPayload,
   PERSONA_PRESET_PAYLOADS,
   PERSONA_PROMPTS,
@@ -156,7 +157,7 @@ export function PersonaTab({
     });
     const labels: Record<PersonaMode, string> = {
       off: "Mode Default Model aktif (Persona OFF)",
-      template: "Mode Character Template aktif",
+      template: "Mode Character Profile aktif",
       builder: "Mode Persona Builder aktif",
     };
     showToast(labels[mode]);
@@ -188,16 +189,16 @@ export function PersonaTab({
           : tpl,
       );
       patchPetSettings({ characterTemplates: nextList });
-      showToast(`Template "${name}" diperbarui`);
+      showToast(`Profile "${name}" diperbarui`);
     } else {
       const slug = name
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "");
-      let id = slug || "tpl";
+      let id = slug || "profile";
       let n = 2;
       while (settings.characterTemplates.some((t) => t.id === id)) {
-        id = `${slug || "tpl"}-${n++}`;
+        id = `${slug || "profile"}-${n++}`;
       }
       const created: CharacterTemplateItem = {
         id,
@@ -214,9 +215,8 @@ export function PersonaTab({
         activeTemplateId: created.id,
         personaMode: "template",
         personaPluginEnabled: true,
-        historyResetAt: Date.now(),
       });
-      showToast(`Template "${name}" ditambahkan & diaktifkan`);
+      showToast(`Profile "${name}" ditambahkan & diaktifkan`);
     }
     resetTemplateForm();
   };
@@ -238,9 +238,19 @@ export function PersonaTab({
       activeTemplateId: tpl.id,
       aiResponseLanguage: tpl.responseLanguage,
       ...(tpl.llmModel ? { model: tpl.llmModel } : {}),
-      historyResetAt: Date.now(),
     });
-    showToast(`Template "${tpl.name}" aktif (history LLM di-reset)`);
+    showToast(`Profile "${tpl.name}" aktif (context terisolasi per profile)`);
+  };
+
+  const handleResetProfileContext = (tpl: CharacterTemplateItem) => {
+    patchPetSettings({
+      profileHistoryResetAt: {
+        ...(settings.profileHistoryResetAt ?? {}),
+        [tpl.id]: Date.now(),
+      },
+    });
+    void clearTemplateChatMessagesSQLite(tpl.id);
+    showToast(`Context history untuk "${tpl.name}" dibersihkan`);
   };
 
   const handleToggleTemplateEnabled = (id: string, enabled: boolean) => {
@@ -363,8 +373,8 @@ export function PersonaTab({
             ? "Default Model (Persona OFF)"
             : activeMode === "template"
               ? activeTpl
-                ? `Template: ${activeTpl.name}`
-                : "Template (Belum dipilih)"
+                ? `Profile: ${activeTpl.name}`
+                : "Character Profile (Belum dipilih)"
               : `${pp.identity.name} • ${pp.identity.archetype}`}
         </span>
       </div>
@@ -386,7 +396,7 @@ export function PersonaTab({
             {(
               [
                 ["off", "OFF (Default Model)"],
-                ["template", "Template (Multi-Persona)"],
+                ["template", "Character Profile"],
                 ["builder", "Builder (Form)"],
               ] as Array<[PersonaMode, string]>
             ).map(([m, label]) => (
@@ -405,7 +415,7 @@ export function PersonaTab({
           {activeMode === "off"
             ? "Tidak memaksakan persona: model menggunakan kepribadian / Modelfile bawaannya sendiri. Bahasa respons TTS tetap mengikuti pengaturan Bahasa AI."
             : activeMode === "template"
-              ? "Pakai template siap-pakai (mengikat model LLM, prompt persis, bahasa, & TTS). Ganti template otomatis me-reset history LLM agar karakter tidak bocor."
+              ? "Pakai Character Profile siap-pakai (mengikat model LLM, prompt persis, bahasa, TTS, & context history terisolasi per profile)."
               : "Racik kepribadian lengkap lewat form untuk base model umum yang belum di-fine-tune."}
         </p>
       </div>
@@ -415,7 +425,7 @@ export function PersonaTab({
           <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h3 style={{ margin: 0 }}>
-                {editingTplId ? "Edit Character Template" : "Tambah Character Template"}
+                {editingTplId ? "Edit Character Profile" : "Tambah Character Profile"}
               </h3>
               <button
                 type="button"
@@ -511,18 +521,18 @@ export function PersonaTab({
                 disabled={!tplName.trim()}
                 onClick={handleSaveTemplate}
               >
-                {editingTplId ? "Simpan Perubahan" : "+ Simpan Template"}
+                {editingTplId ? "Simpan Perubahan" : "+ Simpan Profile"}
               </button>
             </div>
           </div>
 
           <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <h3 style={{ margin: 0 }}>
-              Daftar Template ({settings.characterTemplates.length})
+              Daftar Character Profile ({settings.characterTemplates.length})
             </h3>
             {settings.characterTemplates.length === 0 ? (
               <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                Belum ada template. Tambahkan di atas atau import JSON pack.
+                Belum ada Character Profile. Tambahkan di atas atau import JSON pack.
               </p>
             ) : (
               settings.characterTemplates.map((tpl) => {
@@ -590,6 +600,14 @@ export function PersonaTab({
                         onClick={() => handleActivateTemplate(tpl)}
                       >
                         {isActive ? "Aktif" : "Pakai"}
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => handleResetProfileContext(tpl)}
+                        title="Bersihkan riwayat chat LLM khusus untuk profile ini"
+                      >
+                        Reset Context
                       </button>
                       <button
                         type="button"

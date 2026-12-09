@@ -90,6 +90,7 @@ interface MockLogMessage {
   id: string;
   sender: "user" | "pet";
   text: string;
+  templateId?: string;
 }
 
 function formatExpressionLabel(
@@ -394,19 +395,32 @@ export function DashboardApp() {
     const now = Date.now();
     const userId = `u-${now}`;
     const petId = `p-${now + 1}`;
-    const resetAt = settings.historyResetAt || 0;
-    const filteredHistory = resetAt > 0
-      ? chatMessages.filter((m) => {
-          const ts = Number(m.id.replace(/^[up]-/, ""));
-          return !Number.isFinite(ts) || ts >= resetAt;
-        })
-      : chatMessages;
+    const activeTplId =
+      settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
+    const resetAt =
+      settings.personaMode === "template" && activeTplId
+        ? Math.max(
+            settings.historyResetAt || 0,
+            settings.profileHistoryResetAt?.[activeTplId] || 0,
+          )
+        : settings.historyResetAt || 0;
+
+    const filteredHistory = chatMessages.filter((m) => {
+      if (settings.personaMode === "template") {
+        if ((m.templateId ?? "") !== activeTplId) return false;
+      }
+      if (resetAt > 0) {
+        const ts = Number(m.id.replace(/^[up]-/, ""));
+        if (Number.isFinite(ts) && ts < resetAt) return false;
+      }
+      return true;
+    });
     const historySnapshot = filteredHistory.slice(-6);
 
     setChatMessages((prev) => [
       ...prev,
-      { id: userId, sender: "user", text },
-      { id: petId, sender: "pet", text: "..." },
+      { id: userId, sender: "user", text, templateId: activeTplId },
+      { id: petId, sender: "pet", text: "...", templateId: activeTplId },
     ]);
     setChatDraft("");
     setIsSendingChat(true);
@@ -465,6 +479,7 @@ export function DashboardApp() {
     settings.characterTemplates,
     settings.activeTemplateId,
     settings.historyResetAt,
+    settings.profileHistoryResetAt,
     settings.personaPayload,
     settings.systemPrompt,
   ]);

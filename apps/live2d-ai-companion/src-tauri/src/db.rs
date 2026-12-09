@@ -369,6 +369,23 @@ pub fn db_clear_chat_messages(db: State<'_, DatabaseState>) -> Result<(), String
     Ok(())
 }
 
+#[tauri::command]
+pub fn db_clear_chat_messages_for_template(
+    db: State<'_, DatabaseState>,
+    template_id: String,
+) -> Result<(), String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    conn.execute(
+        "DELETE FROM chat_messages WHERE template_id = ?1",
+        [template_id.trim()],
+    )
+    .map_err(|e| format!("Gagal menghapus riwayat chat profile: {e}"))?;
+    Ok(())
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteEntry {

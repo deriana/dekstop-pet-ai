@@ -1095,6 +1095,7 @@ pub fn run() {
             db::db_save_state,
             db::db_append_chat_message,
             db::db_clear_chat_messages,
+            db::db_clear_chat_messages_for_template,
             db::db_notes_list,
             db::db_notes_add,
             db::db_notes_delete,

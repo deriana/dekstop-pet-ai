@@ -166,6 +166,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   characterTemplates: CharacterTemplateItem[];
   activeTemplateId: string | null;
   historyResetAt: number;
+  profileHistoryResetAt: Record<string, number>;
 }
 
 export interface PersistedAppState {
@@ -198,6 +199,7 @@ export interface DatabaseSnapshot {
   chatMessages: Array<{
     id: string;
     modelId: string;
+    templateId?: string;
     sender: string;
     text: string;
     createdAt: number;
@@ -503,6 +505,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   characterTemplates: [],
   activeTemplateId: null,
   historyResetAt: 0,
+  profileHistoryResetAt: {},
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -918,6 +921,17 @@ function sanitizeCharacterTemplates(raw: unknown): CharacterTemplateItem[] {
   return result;
 }
 
+function sanitizeProfileHistoryResetAt(raw: unknown): Record<string, number> {
+  if (!isRecord(raw)) return {};
+  const result: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+      result[k] = v;
+    }
+  }
+  return result;
+}
+
 export function sanitizeSettings(raw: unknown): PetOverlaySettings {
   if (!isRecord(raw)) return { ...INITIAL_PET_SETTINGS };
 
@@ -1119,6 +1133,7 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.historyResetAt === "number" && Number.isFinite(raw.historyResetAt)
         ? raw.historyResetAt
         : 0,
+    profileHistoryResetAt: sanitizeProfileHistoryResetAt(raw.profileHistoryResetAt),
   };
 }
 
@@ -1157,6 +1172,7 @@ export function normalizeChatMessages(
   return rows.map((row) => ({
     id: row.id,
     modelId: row.modelId,
+    templateId: row.templateId ?? "",
     sender: row.sender === "user" ? "user" : "pet",
     text: row.text,
     createdAt: row.createdAt,
@@ -1357,6 +1373,15 @@ export async function clearChatMessagesSQLite(): Promise<void> {
     await invoke("db_clear_chat_messages");
   } catch (err) {
     console.error("[SQLite] db_clear_chat_messages failed:", err);
+  }
+}
+
+export async function clearTemplateChatMessagesSQLite(templateId: string): Promise<void> {
+  if (!isTauriEnv()) return;
+  try {
+    await invoke("db_clear_chat_messages_for_template", { templateId });
+  } catch (err) {
+    console.error("[SQLite] db_clear_chat_messages_for_template failed:", err);
   }
 }
 
