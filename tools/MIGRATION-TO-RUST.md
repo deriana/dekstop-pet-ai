@@ -28,6 +28,9 @@ Saat ini `tools/media-bridge/media-bridge.mjs` dan `tools/app-bridge/app-bridge.
 5. **Activity Bridge (`tools/activity-bridge/activity-bridge.mjs` → `src-tauri/src/activity.rs`)**
    - Pindahkan pembacaan Active Window + idle time + built-in privacy/hidden redaction + `activityPrivacyBlacklist` dengan guard `#[cfg(target_os = ...)]`.
 
+6. **Clipboard Bridge (`tools/clipboard-bridge/clipboard-bridge.mjs` → `src-tauri/src/clipboard.rs`)**
+   - Pindahkan pembacaan clipboard on-demand (`arboard` crate / native OS API) + secret redaction dengan pengecekan `clipboardBridgeEnabled` & `clipboardRedactSecrets`.
+
 4. **Guardrail Wajib Tetap Dipertahankan**
    - Semua kode spesifik Linux wajib di bawah `#[cfg(target_os = "linux")]` (lihat `AGENTS.md`).
    - Jalankan `cargo check` di `apps/live2d-ai-companion/src-tauri`, `pnpm typecheck`, dan `pnpm build:web` setelah migrasi.
