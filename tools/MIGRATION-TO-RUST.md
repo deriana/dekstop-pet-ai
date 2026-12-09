@@ -25,6 +25,9 @@ Saat ini `tools/media-bridge/media-bridge.mjs` dan `tools/app-bridge/app-bridge.
 4. **Lookup Bridge (`tools/lookup-bridge/lookup-bridge.mjs` → `src-tauri/src/lookup.rs`)**
    - Pindahkan offline keyword normalizer + `reqwest` (sudah ada di `Cargo.toml`) + cache SQLite (`ruriru.db`) dengan pengecekan `lookupEnabled`, `lookupCacheOnly`, dan `lookupSources`.
 
+5. **Activity Bridge (`tools/activity-bridge/activity-bridge.mjs` → `src-tauri/src/activity.rs`)**
+   - Pindahkan pembacaan Active Window + idle time + built-in privacy/hidden redaction + `activityPrivacyBlacklist` dengan guard `#[cfg(target_os = ...)]`.
+
 4. **Guardrail Wajib Tetap Dipertahankan**
    - Semua kode spesifik Linux wajib di bawah `#[cfg(target_os = "linux")]` (lihat `AGENTS.md`).
    - Jalankan `cargo check` di `apps/live2d-ai-companion/src-tauri`, `pnpm typecheck`, dan `pnpm build:web` setelah migrasi.
