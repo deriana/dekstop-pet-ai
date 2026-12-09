@@ -152,6 +152,71 @@ export interface UiTranslations {
     autostartErrToast: string;
     copyPathErrToast: string;
     fpsToastPrefix: string;
+    mediaTitle: string;
+    mediaMeta: string;
+    mediaDetectLabel: string;
+    mediaDetectDesc: string;
+    mediaControlLabel: string;
+    mediaControlDesc: string;
+    mediaDetectOnToast: string;
+    mediaDetectOffToast: string;
+    mediaControlOnToast: string;
+    mediaControlOffToast: string;
+    appBridgeTitle: string;
+    appBridgeMeta: string;
+    appBridgeEnabledLabel: string;
+    appBridgeEnabledDesc: string;
+    appBridgeAllowCloseLabel: string;
+    appBridgeAllowCloseDesc: string;
+    appBridgeScanBtn: string;
+    appBridgeScanningBtn: string;
+    appBridgeSearchPlaceholder: string;
+    appBridgeEmptyScan: string;
+    appBridgeWebNotice: string;
+    appBridgeSelectedCount: string;
+    appBridgeAllowCloseShort: string;
+    appBridgeOnToast: string;
+    appBridgeOffToast: string;
+    fsBridgeTitle: string;
+    fsBridgeSelectedCount: string;
+    fsBridgeEnabledLabel: string;
+    fsBridgeEnabledDesc: string;
+    fsBridgeWriteLabel: string;
+    fsBridgeWriteDesc: string;
+    fsBridgeDeleteLabel: string;
+    fsBridgeDeleteDesc: string;
+    fsBridgeAddBtn: string;
+    fsBridgeEmpty: string;
+    fsBridgeWebNotice: string;
+    fsBridgeAllowWriteShort: string;
+    fsBridgeAllowDeleteShort: string;
+    fsBridgeRemoveBtn: string;
+    fsBridgeOnToast: string;
+    fsBridgeOffToast: string;
+    lookupTitle: string;
+    lookupMeta: string;
+    lookupEnabledLabel: string;
+    lookupEnabledDesc: string;
+    lookupCacheOnlyLabel: string;
+    lookupCacheOnlyDesc: string;
+    lookupAnimeLabel: string;
+    lookupGameLabel: string;
+    lookupMusicLabel: string;
+    lookupGeneralLabel: string;
+    lookupSourceNone: string;
+    lookupOnToast: string;
+    lookupOffToast: string;
+    lookupCustomHeading: string;
+    lookupCustomCategoryPh: string;
+    lookupCustomNamePh: string;
+    lookupCustomUrlPh: string;
+    lookupCustomPathPh: string;
+    lookupCustomAddBtn: string;
+    lookupCustomSaveBtn: string;
+    lookupCustomCancelBtn: string;
+    lookupCustomEditBtn: string;
+    lookupCustomEmpty: string;
+    lookupCustomRemoveBtn: string;
   };
   developer: {
     heading: string;
@@ -418,6 +483,80 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       autostartErrToast: "Gagal mengubah autostart",
       copyPathErrToast: "Gagal menyalin lokasi database",
       fpsToastPrefix: "Target frame rate diatur ke",
+      mediaTitle: "Izin Media & Musik (Pipeline)",
+      mediaMeta: "media-bridge",
+      mediaDetectLabel: "Izinkan Deteksi Lagu (Baca Metadata)",
+      mediaDetectDesc:
+        "Mengizinkan companion membaca judul & artis lagu yang sedang diputar (hanya baca, tanpa kontrol).",
+      mediaControlLabel: "Izinkan AI Mengontrol Musik (Play / Pause / Next / Prev)",
+      mediaControlDesc:
+        "Mengizinkan AI menjalankan perintah kontrol pemutar musik saat kamu memintanya (memerlukan izin deteksi).",
+      mediaDetectOnToast: "Deteksi metadata lagu diizinkan",
+      mediaDetectOffToast: "Deteksi metadata lagu dinonaktifkan",
+      mediaControlOnToast: "Kontrol musik oleh AI diizinkan",
+      mediaControlOffToast: "Kontrol musik oleh AI dinonaktifkan",
+      appBridgeTitle: "Izin Aplikasi (App Bridge)",
+      appBridgeMeta: "app-bridge",
+      appBridgeEnabledLabel: "Izinkan AI Membuka Aplikasi Terpilih",
+      appBridgeEnabledDesc:
+        "AI hanya dapat mengakses aplikasi yang kamu centang di daftar di bawah (tanpa exec bebas).",
+      appBridgeAllowCloseLabel: "Izinkan AI Menutup Aplikasi",
+      appBridgeAllowCloseDesc:
+        "Mengizinkan AI menutup aplikasi (graceful close) untuk aplikasi yang ditandai boleh ditutup.",
+      appBridgeScanBtn: "Scan Aplikasi Terpasang",
+      appBridgeScanningBtn: "Memindai...",
+      appBridgeSearchPlaceholder: "Cari aplikasi (mis. Spotify, Discord)...",
+      appBridgeEmptyScan: "Klik 'Scan Aplikasi Terpasang' untuk memuat daftar aplikasi di OS.",
+      appBridgeWebNotice: "Pemindaian aplikasi OS hanya tersedia di aplikasi desktop Tauri.",
+      appBridgeSelectedCount: "aplikasi diizinkan",
+      appBridgeAllowCloseShort: "Boleh Tutup",
+      appBridgeOnToast: "App Bridge diaktifkan",
+      appBridgeOffToast: "App Bridge dinonaktifkan",
+      fsBridgeTitle: "Izin File & Folder (File Bridge)",
+      fsBridgeSelectedCount: "folder sandbox",
+      fsBridgeEnabledLabel: "Izinkan AI Membaca & Membuka Folder Sandbox",
+      fsBridgeEnabledDesc:
+        "AI hanya dapat melihat isi dan membaca file teks di dalam folder yang kamu pilih di bawah.",
+      fsBridgeWriteLabel: "Izinkan Buat, Edit & Rename File",
+      fsBridgeWriteDesc:
+        "Mengizinkan AI membuat folder, mengedit file teks, atau mengganti nama di folder yang ditandai.",
+      fsBridgeDeleteLabel: "Izinkan Hapus ke Trash / Recycle Bin",
+      fsBridgeDeleteDesc:
+        "Tidak pernah menghapus permanen; memindahkan ke Trash OS untuk folder yang ditandai.",
+      fsBridgeAddBtn: "+ Tambah Folder Izin",
+      fsBridgeEmpty: "Belum ada folder izin. Klik '+ Tambah Folder Izin' untuk memilih folder.",
+      fsBridgeWebNotice: "Pemilih folder OS hanya tersedia di aplikasi desktop Tauri.",
+      fsBridgeAllowWriteShort: "Tulis",
+      fsBridgeAllowDeleteShort: "Trash",
+      fsBridgeRemoveBtn: "Hapus",
+      fsBridgeOnToast: "File Bridge diaktifkan",
+      fsBridgeOffToast: "File Bridge dinonaktifkan",
+      lookupTitle: "Izin Lookup Konten (Search Allowance)",
+      lookupMeta: "lookup-bridge",
+      lookupEnabledLabel: "Izinkan AI Mencari Info Anime / Game / Musik",
+      lookupEnabledDesc:
+        "Memakai cache lokal 30 hari agar jarang hit internet; AI hanya boleh akses sumber yang dipilih.",
+      lookupCacheOnlyLabel: "Mode Hemat (Hanya Cache Lokal)",
+      lookupCacheOnlyDesc:
+        "Jika aktif, AI hanya membaca cache yang sudah tersimpan tanpa menyentuh internet sama sekali.",
+      lookupAnimeLabel: "Sumber Anime / Film",
+      lookupGameLabel: "Sumber Game",
+      lookupMusicLabel: "Sumber Musik",
+      lookupGeneralLabel: "Sumber Umum",
+      lookupSourceNone: "Nonaktif (Blokir)",
+      lookupOnToast: "Lookup Konten diaktifkan",
+      lookupOffToast: "Lookup Konten dinonaktifkan",
+      lookupCustomHeading: "Custom API Plugin (Topik & API Pribadi)",
+      lookupCustomCategoryPh: "Kategori (mis. resep, anime)",
+      lookupCustomNamePh: "Nama Plugin (mis. API Resep)",
+      lookupCustomUrlPh: "URL Template (mis. https://api.kamu/resep?q={query})",
+      lookupCustomPathPh: "JSON Field opsional (mis. data.0.summary)",
+      lookupCustomAddBtn: "+ Tambah API",
+      lookupCustomSaveBtn: "Simpan Perubahan",
+      lookupCustomCancelBtn: "Batal",
+      lookupCustomEditBtn: "Edit",
+      lookupCustomEmpty: "Belum ada Custom API. Tambahkan kategori sendiri seperti 'resep' atau ganti API bawaan.",
+      lookupCustomRemoveBtn: "Hapus",
     },
     developer: {
       heading: "Aktivitas & Diagnostik Sistem",
@@ -688,6 +827,80 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       autostartErrToast: "Failed to update autostart",
       copyPathErrToast: "Failed to copy database path",
       fpsToastPrefix: "Target frame rate set to",
+      mediaTitle: "Media & Music Permissions (Pipeline)",
+      mediaMeta: "media-bridge",
+      mediaDetectLabel: "Allow Song Detection (Read Metadata)",
+      mediaDetectDesc:
+        "Allows the companion to read the currently playing track title and artist (read-only).",
+      mediaControlLabel: "Allow AI Music Control (Play / Pause / Next / Prev)",
+      mediaControlDesc:
+        "Allows the AI to run playback control commands when you ask (requires song detection).",
+      mediaDetectOnToast: "Song metadata detection allowed",
+      mediaDetectOffToast: "Song metadata detection disabled",
+      mediaControlOnToast: "AI music control allowed",
+      mediaControlOffToast: "AI music control disabled",
+      appBridgeTitle: "Application Permissions (App Bridge)",
+      appBridgeMeta: "app-bridge",
+      appBridgeEnabledLabel: "Allow AI to Open Selected Apps",
+      appBridgeEnabledDesc:
+        "The AI can only launch apps checked in the allowlist below (no arbitrary shell exec).",
+      appBridgeAllowCloseLabel: "Allow AI to Close Apps",
+      appBridgeAllowCloseDesc:
+        "Allows the AI to gracefully close apps that also have 'Allow Close' enabled.",
+      appBridgeScanBtn: "Scan Installed Apps",
+      appBridgeScanningBtn: "Scanning...",
+      appBridgeSearchPlaceholder: "Search apps (e.g. Spotify, Discord)...",
+      appBridgeEmptyScan: "Click 'Scan Installed Apps' to load applications from your OS.",
+      appBridgeWebNotice: "OS application scanning is only available in the Tauri desktop app.",
+      appBridgeSelectedCount: "apps allowed",
+      appBridgeAllowCloseShort: "Allow Close",
+      appBridgeOnToast: "App Bridge enabled",
+      appBridgeOffToast: "App Bridge disabled",
+      fsBridgeTitle: "File & Folder Permissions (File Bridge)",
+      fsBridgeSelectedCount: "sandbox folders",
+      fsBridgeEnabledLabel: "Allow AI to Read & Open Sandbox Folders",
+      fsBridgeEnabledDesc:
+        "The AI can only list and read text files inside the folders you pick below.",
+      fsBridgeWriteLabel: "Allow Create, Edit & Rename Files",
+      fsBridgeWriteDesc:
+        "Allows the AI to create folders, edit text files, or rename items in marked folders.",
+      fsBridgeDeleteLabel: "Allow Move to OS Trash / Recycle Bin",
+      fsBridgeDeleteDesc:
+        "Never permanently deletes; moves items to OS Trash for marked folders.",
+      fsBridgeAddBtn: "+ Add Allowed Folder",
+      fsBridgeEmpty: "No allowed folders yet. Click '+ Add Allowed Folder' to pick one.",
+      fsBridgeWebNotice: "OS folder picker is only available in the Tauri desktop app.",
+      fsBridgeAllowWriteShort: "Write",
+      fsBridgeAllowDeleteShort: "Trash",
+      fsBridgeRemoveBtn: "Remove",
+      fsBridgeOnToast: "File Bridge enabled",
+      fsBridgeOffToast: "File Bridge disabled",
+      lookupTitle: "Content Lookup Permissions (Search Allowance)",
+      lookupMeta: "lookup-bridge",
+      lookupEnabledLabel: "Allow AI to Look Up Anime / Game / Music Info",
+      lookupEnabledDesc:
+        "Uses a 30-day local cache to minimize internet requests; only selected sources are allowed.",
+      lookupCacheOnlyLabel: "Offline Cache-Only Mode",
+      lookupCacheOnlyDesc:
+        "When enabled, only reads existing local cache and makes zero internet requests.",
+      lookupAnimeLabel: "Anime / Movie Source",
+      lookupGameLabel: "Game Source",
+      lookupMusicLabel: "Music Source",
+      lookupGeneralLabel: "General Source",
+      lookupSourceNone: "Disabled (Block)",
+      lookupOnToast: "Content Lookup enabled",
+      lookupOffToast: "Content Lookup disabled",
+      lookupCustomHeading: "Custom API Plugins (Your Own Topics & APIs)",
+      lookupCustomCategoryPh: "Category (e.g. recipe, anime)",
+      lookupCustomNamePh: "Plugin Name (e.g. Recipe API)",
+      lookupCustomUrlPh: "URL Template (e.g. https://your-api/recipe?q={query})",
+      lookupCustomPathPh: "Optional JSON Field (e.g. data.0.summary)",
+      lookupCustomAddBtn: "+ Add API",
+      lookupCustomSaveBtn: "Save Changes",
+      lookupCustomCancelBtn: "Cancel",
+      lookupCustomEditBtn: "Edit",
+      lookupCustomEmpty: "No custom APIs yet. Add your own category like 'recipe' or override built-in APIs.",
+      lookupCustomRemoveBtn: "Remove",
     },
     developer: {
       heading: "System Activity & Diagnostics",
@@ -956,6 +1169,80 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       autostartErrToast: "自動起動の設定に失敗しました",
       copyPathErrToast: "データベースパスのコピーに失敗しました",
       fpsToastPrefix: "ターゲット FPS を設定しました:",
+      mediaTitle: "メディア・音楽アクセス権限",
+      mediaMeta: "media-bridge",
+      mediaDetectLabel: "再生中の曲の検出を許可（メタデータ読み取り）",
+      mediaDetectDesc:
+        "コンパニオンが再生中の曲名やアーティスト名を読み取ることを許可します（読み取り専用）。",
+      mediaControlLabel: "AI による音楽操作を許可（再生 / 一時停止 / 次へ / 前へ）",
+      mediaControlDesc:
+        "ユーザーの指示時に AI が再生コントロールを実行することを許可します（曲の検出が有効な場合のみ）。",
+      mediaDetectOnToast: "曲のメタデータ検出を許可しました",
+      mediaDetectOffToast: "曲のメタデータ検出を無効にしました",
+      mediaControlOnToast: "AI による音楽操作を許可しました",
+      mediaControlOffToast: "AI による音楽操作を無効にしました",
+      appBridgeTitle: "アプリ操作権限 (App Bridge)",
+      appBridgeMeta: "app-bridge",
+      appBridgeEnabledLabel: "選択したアプリを AI が開くことを許可",
+      appBridgeEnabledDesc:
+        "下のリストでチェックしたアプリのみ起動できます（任意のシェル実行は不可）。",
+      appBridgeAllowCloseLabel: "AI によるアプリの終了を許可",
+      appBridgeAllowCloseDesc:
+        "「終了を許可」がオンのアプリを AI が通常終了できるようにします。",
+      appBridgeScanBtn: "インストール済みアプリをスキャン",
+      appBridgeScanningBtn: "スキャン中...",
+      appBridgeSearchPlaceholder: "アプリを検索 (例: Spotify, Discord)...",
+      appBridgeEmptyScan: "「スキャン」を押して OS のアプリ一覧を取得します。",
+      appBridgeWebNotice: "OS アプリのスキャンは Tauri デスクトップ版でのみ利用できます。",
+      appBridgeSelectedCount: "件許可済み",
+      appBridgeAllowCloseShort: "終了許可",
+      appBridgeOnToast: "App Bridge を有効にしました",
+      appBridgeOffToast: "App Bridge を無効にしました",
+      fsBridgeTitle: "ファイル・フォルダ権限 (File Bridge)",
+      fsBridgeSelectedCount: "許可フォルダ",
+      fsBridgeEnabledLabel: "許可フォルダ内の読み取りと開く操作を許可",
+      fsBridgeEnabledDesc:
+        "下で選択したフォルダ内の一覧表示とテキスト読み取りのみを AI に許可します。",
+      fsBridgeWriteLabel: "作成・編集・リネームを許可",
+      fsBridgeWriteDesc:
+        "「書込」をオンにしたフォルダ内で作成・編集・リネームを許可します。",
+      fsBridgeDeleteLabel: "ゴミ箱への移動を許可",
+      fsBridgeDeleteDesc:
+        "完全削除は行わず、OS のゴミ箱へ移動します（「ゴミ箱」オンのフォルダのみ）。",
+      fsBridgeAddBtn: "+ 許可フォルダを追加",
+      fsBridgeEmpty: "許可フォルダがありません。「+ 許可フォルダを追加」から選択してください。",
+      fsBridgeWebNotice: "フォルダ選択は Tauri デスクトップ版でのみ利用できます。",
+      fsBridgeAllowWriteShort: "書込",
+      fsBridgeAllowDeleteShort: "ゴミ箱",
+      fsBridgeRemoveBtn: "削除",
+      fsBridgeOnToast: "File Bridge を有効にしました",
+      fsBridgeOffToast: "File Bridge を無効にしました",
+      lookupTitle: "コンテンツ検索権限 (Lookup Bridge)",
+      lookupMeta: "lookup-bridge",
+      lookupEnabledLabel: "アニメ / ゲーム / 音楽の情報検索を許可",
+      lookupEnabledDesc:
+        "30 日間のローカルキャッシュで通信を最小化し、選択したソースのみ利用します。",
+      lookupCacheOnlyLabel: "省通信モード（ローカルキャッシュのみ）",
+      lookupCacheOnlyDesc:
+        "オンにすると保存済みキャッシュのみ参照し、インターネット通信を行いません。",
+      lookupAnimeLabel: "アニメ・映画ソース",
+      lookupGameLabel: "ゲームソース",
+      lookupMusicLabel: "音楽ソース",
+      lookupGeneralLabel: "一般ソース",
+      lookupSourceNone: "無効（ブロック）",
+      lookupOnToast: "コンテンツ検索を有効にしました",
+      lookupOffToast: "コンテンツ検索を無効にしました",
+      lookupCustomHeading: "カスタム API プラグイン（独自トピック & API）",
+      lookupCustomCategoryPh: "カテゴリ (例: recipe, anime)",
+      lookupCustomNamePh: "プラグイン名 (例: レシピAPI)",
+      lookupCustomUrlPh: "URL テンプレート (例: https://api/search?q={query})",
+      lookupCustomPathPh: "JSON パス任意 (例: data.0.summary)",
+      lookupCustomAddBtn: "+ API を追加",
+      lookupCustomSaveBtn: "変更を保存",
+      lookupCustomCancelBtn: "キャンセル",
+      lookupCustomEditBtn: "編集",
+      lookupCustomEmpty: "カスタム API はありません。独自カテゴリや個人 API を追加できます。",
+      lookupCustomRemoveBtn: "削除",
     },
     developer: {
       heading: "システムログ & 診断",

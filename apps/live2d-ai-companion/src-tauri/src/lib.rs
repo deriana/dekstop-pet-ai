@@ -1,6 +1,8 @@
 mod ai;
+mod apps;
 mod crypto;
 mod db;
+mod fs_bridge;
 mod models;
 
 use std::{
@@ -1097,7 +1099,9 @@ pub fn run() {
             db::db_backup_export,
             db::db_backup_import,
             ai::ollama_tags,
-            ai::ai_chat
+            ai::ai_chat,
+            apps::scan_installed_apps,
+            fs_bridge::pick_allowed_folder
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ruriru Companion");

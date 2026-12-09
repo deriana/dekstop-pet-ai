@@ -74,6 +74,38 @@ export type AiResponseLanguage = "auto" | "Indonesia" | "English" | "日本語";
 
 export type ModelExpressionMapping = Partial<Record<EmotionTag, string>>;
 
+export interface AllowedAppEntry {
+  id: string;
+  name: string;
+  exec: string;
+  processName: string;
+  allowClose: boolean;
+}
+
+export interface AllowedFolderEntry {
+  id: string;
+  label: string;
+  path: string;
+  allowWrite: boolean;
+  allowDelete: boolean;
+}
+
+export interface LookupSourceSettings {
+  anime: "none" | "jikan" | "anilist";
+  game: "none" | "steam" | "wikipedia";
+  music: "none" | "musicbrainz" | "wikipedia";
+  general: "none" | "wikipedia";
+}
+
+export interface CustomLookupEndpoint {
+  id: string;
+  category: string;
+  name: string;
+  urlTemplate: string;
+  responsePath: string;
+  enabled: boolean;
+}
+
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
@@ -90,6 +122,19 @@ export interface PetOverlaySettings extends CompanionSettings {
   petPosition: { x: number; y: number } | null;
   theme: "dark" | "light";
   reactions: ReactionSettings;
+  mediaDetectEnabled: boolean;
+  mediaControlEnabled: boolean;
+  appBridgeEnabled: boolean;
+  appBridgeAllowClose: boolean;
+  allowedApps: AllowedAppEntry[];
+  fsBridgeEnabled: boolean;
+  fsWriteEnabled: boolean;
+  fsDeleteEnabled: boolean;
+  allowedFolders: AllowedFolderEntry[];
+  lookupEnabled: boolean;
+  lookupCacheOnly: boolean;
+  lookupSources: LookupSourceSettings;
+  customLookupEndpoints: CustomLookupEndpoint[];
 }
 
 export interface PersistedAppState {
@@ -357,6 +402,24 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   petPosition: null,
   theme: "dark",
   reactions: DEFAULT_REACTION_SETTINGS,
+  mediaDetectEnabled: false,
+  mediaControlEnabled: false,
+  appBridgeEnabled: false,
+  appBridgeAllowClose: false,
+  allowedApps: [],
+  fsBridgeEnabled: false,
+  fsWriteEnabled: false,
+  fsDeleteEnabled: false,
+  allowedFolders: [],
+  lookupEnabled: false,
+  lookupCacheOnly: false,
+  lookupSources: {
+    anime: "jikan",
+    game: "steam",
+    music: "musicbrainz",
+    general: "wikipedia",
+  },
+  customLookupEndpoints: [],
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -639,6 +702,94 @@ function sanitizeReactionSettings(raw: unknown): ReactionSettings {
   };
 }
 
+function sanitizeAllowedApps(raw: unknown): AllowedAppEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: AllowedAppEntry[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (!id || !name || seen.has(id)) continue;
+    seen.add(id);
+    result.push({
+      id,
+      name,
+      exec: typeof item.exec === "string" ? item.exec : "",
+      processName: typeof item.processName === "string" ? item.processName : name,
+      allowClose: typeof item.allowClose === "boolean" ? item.allowClose : false,
+    });
+  }
+  return result;
+}
+
+function sanitizeAllowedFolders(raw: unknown): AllowedFolderEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: AllowedFolderEntry[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const label = typeof item.label === "string" ? item.label.trim() : "";
+    const path = typeof item.path === "string" ? item.path.trim() : "";
+    if (!id || !path || seen.has(id)) continue;
+    seen.add(id);
+    result.push({
+      id,
+      label: label || id,
+      path,
+      allowWrite: typeof item.allowWrite === "boolean" ? item.allowWrite : false,
+      allowDelete: typeof item.allowDelete === "boolean" ? item.allowDelete : false,
+    });
+  }
+  return result;
+}
+
+function sanitizeLookupSources(raw: unknown): LookupSourceSettings {
+  const rec = isRecord(raw) ? raw : {};
+  const anime =
+    rec.anime === "jikan" || rec.anime === "anilist" || rec.anime === "none"
+      ? rec.anime
+      : INITIAL_PET_SETTINGS.lookupSources.anime;
+  const game =
+    rec.game === "steam" || rec.game === "wikipedia" || rec.game === "none"
+      ? rec.game
+      : INITIAL_PET_SETTINGS.lookupSources.game;
+  const music =
+    rec.music === "musicbrainz" || rec.music === "wikipedia" || rec.music === "none"
+      ? rec.music
+      : INITIAL_PET_SETTINGS.lookupSources.music;
+  const general =
+    rec.general === "wikipedia" || rec.general === "none"
+      ? rec.general
+      : INITIAL_PET_SETTINGS.lookupSources.general;
+  return { anime, game, music, general };
+}
+
+function sanitizeCustomLookupEndpoints(raw: unknown): CustomLookupEndpoint[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: CustomLookupEndpoint[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const category = typeof item.category === "string" ? item.category.trim().toLowerCase() : "";
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    const urlTemplate = typeof item.urlTemplate === "string" ? item.urlTemplate.trim() : "";
+    if (!id || !category || !name || !urlTemplate || seen.has(id)) continue;
+    seen.add(id);
+    result.push({
+      id,
+      category,
+      name,
+      urlTemplate,
+      responsePath: typeof item.responsePath === "string" ? item.responsePath.trim() : "",
+      enabled: typeof item.enabled === "boolean" ? item.enabled : true,
+    });
+  }
+  return result;
+}
+
 export function sanitizeSettings(raw: unknown): PetOverlaySettings {
   if (!isRecord(raw)) return { ...INITIAL_PET_SETTINGS };
 
@@ -727,6 +878,46 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
         : null,
     theme: raw.theme === "light" ? "light" : "dark",
     reactions: sanitizeReactionSettings(raw.reactions),
+    mediaDetectEnabled:
+      typeof raw.mediaDetectEnabled === "boolean"
+        ? raw.mediaDetectEnabled
+        : INITIAL_PET_SETTINGS.mediaDetectEnabled,
+    mediaControlEnabled:
+      typeof raw.mediaControlEnabled === "boolean"
+        ? raw.mediaControlEnabled
+        : INITIAL_PET_SETTINGS.mediaControlEnabled,
+    appBridgeEnabled:
+      typeof raw.appBridgeEnabled === "boolean"
+        ? raw.appBridgeEnabled
+        : INITIAL_PET_SETTINGS.appBridgeEnabled,
+    appBridgeAllowClose:
+      typeof raw.appBridgeAllowClose === "boolean"
+        ? raw.appBridgeAllowClose
+        : INITIAL_PET_SETTINGS.appBridgeAllowClose,
+    allowedApps: sanitizeAllowedApps(raw.allowedApps),
+    fsBridgeEnabled:
+      typeof raw.fsBridgeEnabled === "boolean"
+        ? raw.fsBridgeEnabled
+        : INITIAL_PET_SETTINGS.fsBridgeEnabled,
+    fsWriteEnabled:
+      typeof raw.fsWriteEnabled === "boolean"
+        ? raw.fsWriteEnabled
+        : INITIAL_PET_SETTINGS.fsWriteEnabled,
+    fsDeleteEnabled:
+      typeof raw.fsDeleteEnabled === "boolean"
+        ? raw.fsDeleteEnabled
+        : INITIAL_PET_SETTINGS.fsDeleteEnabled,
+    allowedFolders: sanitizeAllowedFolders(raw.allowedFolders),
+    lookupEnabled:
+      typeof raw.lookupEnabled === "boolean"
+        ? raw.lookupEnabled
+        : INITIAL_PET_SETTINGS.lookupEnabled,
+    lookupCacheOnly:
+      typeof raw.lookupCacheOnly === "boolean"
+        ? raw.lookupCacheOnly
+        : INITIAL_PET_SETTINGS.lookupCacheOnly,
+    lookupSources: sanitizeLookupSources(raw.lookupSources),
+    customLookupEndpoints: sanitizeCustomLookupEndpoints(raw.customLookupEndpoints),
   };
 }
 
