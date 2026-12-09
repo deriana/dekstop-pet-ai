@@ -142,6 +142,8 @@ export interface PetOverlaySettings extends CompanionSettings {
   timerBridgeAllowModify: boolean;
   clipboardBridgeEnabled: boolean;
   clipboardRedactSecrets: boolean;
+  noteBridgeEnabled: boolean;
+  noteBridgeAllowDelete: boolean;
 }
 
 export interface PersistedAppState {
@@ -441,6 +443,8 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   timerBridgeAllowModify: false,
   clipboardBridgeEnabled: false,
   clipboardRedactSecrets: true,
+  noteBridgeEnabled: false,
+  noteBridgeAllowDelete: false,
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -981,6 +985,14 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.clipboardRedactSecrets === "boolean"
         ? raw.clipboardRedactSecrets
         : INITIAL_PET_SETTINGS.clipboardRedactSecrets,
+    noteBridgeEnabled:
+      typeof raw.noteBridgeEnabled === "boolean"
+        ? raw.noteBridgeEnabled
+        : INITIAL_PET_SETTINGS.noteBridgeEnabled,
+    noteBridgeAllowDelete:
+      typeof raw.noteBridgeAllowDelete === "boolean"
+        ? raw.noteBridgeAllowDelete
+        : INITIAL_PET_SETTINGS.noteBridgeAllowDelete,
   };
 }
 

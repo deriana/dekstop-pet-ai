@@ -245,6 +245,14 @@ export interface UiTranslations {
     clipboardRedactDesc: string;
     clipboardOnToast: string;
     clipboardOffToast: string;
+    noteBridgeTitle: string;
+    noteBridgeMeta: string;
+    noteBridgeEnabledLabel: string;
+    noteBridgeEnabledDesc: string;
+    noteBridgeDeleteLabel: string;
+    noteBridgeDeleteDesc: string;
+    noteBridgeOnToast: string;
+    noteBridgeOffToast: string;
   };
   developer: {
     heading: string;
@@ -620,6 +628,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Menyensor isi clipboard secara lokal jika terdeteksi pola secret, token JWT, atau private key.",
       clipboardOnToast: "Clipboard Bridge diaktifkan",
       clipboardOffToast: "Clipboard Bridge dinonaktifkan",
+      noteBridgeTitle: "Izin Catatan Cepat (Note Bridge)",
+      noteBridgeMeta: "ruriru.db",
+      noteBridgeEnabledLabel: "Izinkan AI Membaca & Menyimpan Catatan",
+      noteBridgeEnabledDesc:
+        "Menyimpan catatan cepat di database internal ruriru.db (tanpa akses file luar).",
+      noteBridgeDeleteLabel: "Izinkan AI Menghapus Catatan",
+      noteBridgeDeleteDesc:
+        "Mengizinkan AI menghapus catatan yang ada di database saat kamu memintanya.",
+      noteBridgeOnToast: "Note Bridge diaktifkan",
+      noteBridgeOffToast: "Note Bridge dinonaktifkan",
     },
     developer: {
       heading: "Aktivitas & Diagnostik Sistem",
@@ -999,6 +1017,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Locally redacts clipboard text if secret keys, JWT/Bearer tokens, or private keys are detected.",
       clipboardOnToast: "Clipboard Bridge enabled",
       clipboardOffToast: "Clipboard Bridge disabled",
+      noteBridgeTitle: "Quick Notes Permissions (Note Bridge)",
+      noteBridgeMeta: "ruriru.db",
+      noteBridgeEnabledLabel: "Allow AI to Read & Save Notes",
+      noteBridgeEnabledDesc:
+        "Stores quick notes in the internal ruriru.db SQLite database (no external files).",
+      noteBridgeDeleteLabel: "Allow AI to Delete Notes",
+      noteBridgeDeleteDesc:
+        "Allows the AI to delete saved notes from the database when you ask.",
+      noteBridgeOnToast: "Note Bridge enabled",
+      noteBridgeOffToast: "Note Bridge disabled",
     },
     developer: {
       heading: "System Activity & Diagnostics",
@@ -1376,6 +1404,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "API キーや JWT、秘密鍵のパターンを検出した場合にローカルで自動マスクします。",
       clipboardOnToast: "Clipboard Bridge を有効にしました",
       clipboardOffToast: "Clipboard Bridge を無効にしました",
+      noteBridgeTitle: "クイックメモ権限 (Note Bridge)",
+      noteBridgeMeta: "ruriru.db",
+      noteBridgeEnabledLabel: "メモの読み取りと保存を許可",
+      noteBridgeEnabledDesc:
+        "外部ファイルに触れず、内蔵の ruriru.db SQLite にメモを保存します。",
+      noteBridgeDeleteLabel: "メモの削除を許可",
+      noteBridgeDeleteDesc:
+        "ユーザーの指示時に保存済みメモをデータベースから削除することを許可します。",
+      noteBridgeOnToast: "Note Bridge を有効にしました",
+      noteBridgeOffToast: "Note Bridge を無効にしました",
     },
     developer: {
       heading: "システムログ & 診断",

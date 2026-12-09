@@ -110,6 +110,17 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
 
         CREATE INDEX IF NOT EXISTS idx_chat_messages_created
             ON chat_messages(created_at);
+
+        CREATE TABLE IF NOT EXISTS notes (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_notes_updated
+            ON notes(updated_at DESC);
         ",
     )
     .map_err(|e| format!("Gagal menginisialisasi skema SQLite: {e}"))?;
@@ -342,6 +353,87 @@ pub fn db_clear_chat_messages(db: State<'_, DatabaseState>) -> Result<(), String
         .map_err(|_| "Database lock terganggu".to_string())?;
     conn.execute("DELETE FROM chat_messages", [])
         .map_err(|e| format!("Gagal menghapus riwayat chat: {e}"))?;
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteEntry {
+    pub id: String,
+    pub title: String,
+    pub content: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[tauri::command]
+pub fn db_notes_list(db: State<'_, DatabaseState>) -> Result<Vec<NoteEntry>, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, title, content, created_at, updated_at
+             FROM notes
+             ORDER BY updated_at DESC
+             LIMIT 100",
+        )
+        .map_err(|e| format!("Gagal membaca daftar catatan: {e}"))?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(NoteEntry {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                content: row.get(2)?,
+                created_at: row.get(3)?,
+                updated_at: row.get(4)?,
+            })
+        })
+        .map_err(|e| format!("Gagal memetakan catatan: {e}"))?;
+    Ok(rows.filter_map(Result::ok).collect())
+}
+
+#[tauri::command]
+pub fn db_notes_add(
+    db: State<'_, DatabaseState>,
+    title: String,
+    content: String,
+) -> Result<NoteEntry, String> {
+    let clean_title = title.trim().chars().take(120).collect::<String>();
+    let clean_content = content.trim().chars().take(4000).collect::<String>();
+    if clean_title.is_empty() && clean_content.is_empty() {
+        return Err("Catatan tidak boleh kosong".to_string());
+    }
+    let now = now_epoch_ms();
+    let id = format!("note_{now}");
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    conn.execute(
+        "INSERT INTO notes (id, title, content, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+        params![id, clean_title, clean_content, now, now],
+    )
+    .map_err(|e| format!("Gagal menyimpan catatan: {e}"))?;
+
+    Ok(NoteEntry {
+        id,
+        title: clean_title,
+        content: clean_content,
+        created_at: now,
+        updated_at: now,
+    })
+}
+
+#[tauri::command]
+pub fn db_notes_delete(db: State<'_, DatabaseState>, id: String) -> Result<(), String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    conn.execute("DELETE FROM notes WHERE id = ?1", [id.trim()])
+        .map_err(|e| format!("Gagal menghapus catatan: {e}"))?;
     Ok(())
 }
 

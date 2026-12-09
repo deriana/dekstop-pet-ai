@@ -1460,6 +1460,59 @@ export function SettingsTab({
         </div>
       </div>
 
+      {/* 3.12 Note Bridge (Internal SQLite Quick Notes) */}
+      <div className="settings-group">
+        <div className="settings-group-head">
+          <h2>{t.noteBridgeTitle}</h2>
+          <span className="settings-group-meta">{t.noteBridgeMeta}</span>
+        </div>
+
+        <div className="settings-panel">
+          <label className="settings-row settings-row-interactive">
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.noteBridgeEnabledLabel}</span>
+              <span className="settings-row-desc">{t.noteBridgeEnabledDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.noteBridgeEnabled}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  onPatchSettings(
+                    enabled
+                      ? { noteBridgeEnabled: true }
+                      : { noteBridgeEnabled: false, noteBridgeAllowDelete: false },
+                  );
+                  onShowToast(enabled ? t.noteBridgeOnToast : t.noteBridgeOffToast);
+                }}
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+
+          <label
+            className={`settings-row ${settings.noteBridgeEnabled ? "settings-row-interactive" : "is-disabled"}`}
+          >
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.noteBridgeDeleteLabel}</span>
+              <span className="settings-row-desc">{t.noteBridgeDeleteDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.noteBridgeEnabled && settings.noteBridgeAllowDelete}
+                disabled={!settings.noteBridgeEnabled}
+                onChange={(e) =>
+                  onPatchSettings({ noteBridgeAllowDelete: e.target.checked })
+                }
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+        </div>
+      </div>
+
       {/* 4. Storage & Backup */}
       <div className="settings-group">
         <div className="settings-group-head">
