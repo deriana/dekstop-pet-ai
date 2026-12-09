@@ -112,9 +112,11 @@ export type ProfilePersonaSource = "none" | "raw" | "builder";
 export interface CharacterTemplateItem {
   id: string;
   name: string;
+  backstory: string;
   enabled: boolean;
   llmModel: string;
   personaSource: ProfilePersonaSource;
+  personaArchetype: string;
   systemPrompt: string;
   personaPayload?: PersonaPayload;
   responseLanguage: AiResponseLanguage;
@@ -429,6 +431,7 @@ export function resolvePersonaSystemPrompt(
     | "personaMode"
     | "characterTemplates"
     | "activeTemplateId"
+    | "customPersonas"
     | "systemPrompt"
     | "personaPayload"
   >,
@@ -448,11 +451,31 @@ export function resolvePersonaSystemPrompt(
       active.personaSource ?? (active.systemPrompt.trim() ? "raw" : "none");
     if (src === "none") return "";
     if (src === "builder") {
-      return compileSystemPromptFromPayload(
-        active.personaPayload ?? settings.personaPayload,
-      );
+      // Combine Character Profile (name + backstory) with Global Persona style
+      const arch = active.personaArchetype?.trim();
+      const customMatch = arch
+        ? settings.customPersonas.find((cp) => cp.id === arch || cp.name === arch)
+        : undefined;
+      const basePayload: PersonaPayload =
+        customMatch?.payload ??
+        (arch && PERSONA_PRESET_PAYLOADS[arch] ? PERSONA_PRESET_PAYLOADS[arch] : undefined) ??
+        active.personaPayload ??
+        settings.personaPayload;
+      const mergedPayload: PersonaPayload = {
+        ...basePayload,
+        identity: {
+          ...basePayload.identity,
+          name: active.name || basePayload.identity.name,
+          ...(active.backstory?.trim() ? { role: active.backstory.trim() } : {}),
+        },
+      };
+      return compileSystemPromptFromPayload(mergedPayload);
     }
-    return active.systemPrompt;
+    const parts = [
+      active.systemPrompt.trim(),
+      active.backstory?.trim() ? `Backstory: ${active.backstory.trim()}` : "",
+    ].filter(Boolean);
+    return parts.join("\n");
   }
   return settings.systemPrompt || compileSystemPromptFromPayload(settings.personaPayload);
 }
@@ -931,9 +954,12 @@ function sanitizeCharacterTemplates(raw: unknown): CharacterTemplateItem[] {
     result.push({
       id,
       name,
+      backstory: typeof item.backstory === "string" ? item.backstory.trim() : "",
       enabled: typeof item.enabled === "boolean" ? item.enabled : true,
       llmModel: typeof item.llmModel === "string" ? item.llmModel.trim() : "",
       personaSource,
+      personaArchetype:
+        typeof item.personaArchetype === "string" ? item.personaArchetype.trim() : "",
       systemPrompt,
       ...(isRecord(item.personaPayload)
         ? { personaPayload: sanitizePersonaPayload(item.personaPayload) }

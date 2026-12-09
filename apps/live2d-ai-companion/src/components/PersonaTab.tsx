@@ -139,10 +139,12 @@ export function PersonaTab({
   // Template editor state
   const [editingTplId, setEditingTplId] = useState<string | null>(null);
   const [tplName, setTplName] = useState("");
+  const [tplBackstory, setTplBackstory] = useState("");
   const [tplModel, setTplModel] = useState("");
   const [tplLang, setTplLang] = useState<AiResponseLanguage>("auto");
   const [tplTtsVoice, setTplTtsVoice] = useState("");
   const [tplPersonaSource, setTplPersonaSource] = useState<ProfilePersonaSource>("raw");
+  const [tplArchetype, setTplArchetype] = useState<string>("Playful");
   const [tplPrompt, setTplPrompt] = useState("");
   const [importJsonDraft, setImportJsonDraft] = useState("");
   const [showImportBox, setShowImportBox] = useState(false);
@@ -168,10 +170,12 @@ export function PersonaTab({
   const resetTemplateForm = () => {
     setEditingTplId(null);
     setTplName("");
+    setTplBackstory("");
     setTplModel("");
     setTplLang("auto");
     setTplTtsVoice("");
     setTplPersonaSource("raw");
+    setTplArchetype("Playful");
     setTplPrompt("");
   };
 
@@ -188,10 +192,12 @@ export function PersonaTab({
           ? {
               ...tpl,
               name,
+              backstory: tplBackstory.trim(),
               llmModel: tplModel.trim(),
               responseLanguage: tplLang,
               ttsVoice: tplTtsVoice.trim(),
               personaSource: tplPersonaSource,
+              personaArchetype: tplPersonaSource === "builder" ? tplArchetype : "",
               systemPrompt: effectivePrompt,
               personaPayload: embeddedPayload,
             }
@@ -212,9 +218,11 @@ export function PersonaTab({
       const created: CharacterTemplateItem = {
         id,
         name,
+        backstory: tplBackstory.trim(),
         enabled: true,
         llmModel: tplModel.trim(),
         personaSource: tplPersonaSource,
+        personaArchetype: tplPersonaSource === "builder" ? tplArchetype : "",
         systemPrompt: effectivePrompt,
         ...(embeddedPayload ? { personaPayload: embeddedPayload } : {}),
         responseLanguage: tplLang,
@@ -235,10 +243,12 @@ export function PersonaTab({
   const handleEditTemplate = (tpl: CharacterTemplateItem) => {
     setEditingTplId(tpl.id);
     setTplName(tpl.name);
+    setTplBackstory(tpl.backstory || "");
     setTplModel(tpl.llmModel);
     setTplLang(tpl.responseLanguage);
     setTplTtsVoice(tpl.ttsVoice);
     setTplPersonaSource(tpl.personaSource ?? (tpl.systemPrompt.trim() ? "raw" : "none"));
+    setTplArchetype(tpl.personaArchetype || "Playful");
     setTplPrompt(tpl.systemPrompt);
   };
 
@@ -321,9 +331,12 @@ export function PersonaTab({
         added.push({
           id,
           name,
+          backstory: typeof raw.backstory === "string" ? raw.backstory.trim() : "",
           enabled: raw.enabled !== false,
           llmModel: typeof raw.llmModel === "string" ? raw.llmModel.trim() : "",
           personaSource: src,
+          personaArchetype:
+            typeof raw.personaArchetype === "string" ? raw.personaArchetype.trim() : "",
           systemPrompt: sysPrompt,
           responseLanguage: lang,
           ttsVoice: typeof raw.ttsVoice === "string" ? raw.ttsVoice.trim() : "",
@@ -516,6 +529,14 @@ export function PersonaTab({
               />
             </div>
 
+            <input
+              type="text"
+              className="dash-input"
+              placeholder="Backstory / Lore singkat karakter ini (opsional, mis. Catgirl tertua di La Soleil)"
+              value={tplBackstory}
+              onChange={(e) => setTplBackstory(e.target.value)}
+            />
+
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <span style={{ fontSize: 12, fontWeight: 600 }}>Sumber Persona untuk Profile Ini</span>
               <div className="settings-seg">
@@ -555,9 +576,28 @@ export function PersonaTab({
             )}
 
             {tplPersonaSource === "builder" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                  <span style={{ fontWeight: 600 }}>Pilih Gaya Global Persona (Reusable)</span>
+                  <select
+                    className="dash-input"
+                    value={tplArchetype}
+                    onChange={(e) => setTplArchetype(e.target.value)}
+                  >
+                    {Object.keys(PERSONA_PROMPTS).map((p) => (
+                      <option key={p} value={p}>
+                        {p} (Global Preset)
+                      </option>
+                    ))}
+                    {settings.customPersonas.map((cp) => (
+                      <option key={cp.id} value={cp.id}>
+                        ★ {cp.name} (Custom Global)
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                  Racik kepribadian di bawah untuk disematkan ke profile ini ({pp.identity.name} • {pp.identity.archetype}).
+                  Nama & Backstory diambil dari Character Profile di atas, sedangkan gaya bicara & sifat diambil dari Global Persona "{tplArchetype}" (atau edit di Builder di bawah).
                 </p>
               </div>
             )}
@@ -647,7 +687,7 @@ export function PersonaTab({
                           {tpl.personaSource === "none"
                             ? "(Tanpa Persona — Default Model)"
                             : tpl.personaSource === "builder"
-                              ? `(Persona Builder: ${tpl.personaPayload?.identity.name || "Custom"})`
+                              ? `(Global Persona: ${tpl.personaArchetype || tpl.personaPayload?.identity.archetype || "Custom"}${tpl.backstory ? ` • ${tpl.backstory}` : ""})`
                               : tpl.systemPrompt || "(Prompt kosong)"}
                         </div>
                       </div>
