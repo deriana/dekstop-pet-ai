@@ -146,6 +146,8 @@ export interface PetOverlaySettings extends CompanionSettings {
   noteBridgeAllowDelete: boolean;
   systemStatsBridgeEnabled: boolean;
   systemStatsLowBatteryWarn: boolean;
+  screenBridgeEnabled: boolean;
+  screenBridgeRespectBlacklist: boolean;
 }
 
 export interface PersistedAppState {
@@ -449,6 +451,8 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   noteBridgeAllowDelete: false,
   systemStatsBridgeEnabled: false,
   systemStatsLowBatteryWarn: false,
+  screenBridgeEnabled: false,
+  screenBridgeRespectBlacklist: true,
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -1005,6 +1009,14 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.systemStatsLowBatteryWarn === "boolean"
         ? raw.systemStatsLowBatteryWarn
         : INITIAL_PET_SETTINGS.systemStatsLowBatteryWarn,
+    screenBridgeEnabled:
+      typeof raw.screenBridgeEnabled === "boolean"
+        ? raw.screenBridgeEnabled
+        : INITIAL_PET_SETTINGS.screenBridgeEnabled,
+    screenBridgeRespectBlacklist:
+      typeof raw.screenBridgeRespectBlacklist === "boolean"
+        ? raw.screenBridgeRespectBlacklist
+        : INITIAL_PET_SETTINGS.screenBridgeRespectBlacklist,
   };
 }
 

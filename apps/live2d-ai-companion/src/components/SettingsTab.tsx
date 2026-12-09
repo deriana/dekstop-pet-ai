@@ -1568,6 +1568,55 @@ export function SettingsTab({
         </div>
       </div>
 
+      {/* 3.14 Screen Bridge (On-Demand Vision + Blacklist) */}
+      <div className="settings-group">
+        <div className="settings-group-head">
+          <h2>{t.screenBridgeTitle}</h2>
+          <span className="settings-group-meta">{t.screenBridgeMeta}</span>
+        </div>
+
+        <div className="settings-panel">
+          <label className="settings-row settings-row-interactive">
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.screenBridgeEnabledLabel}</span>
+              <span className="settings-row-desc">{t.screenBridgeEnabledDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.screenBridgeEnabled}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  onPatchSettings({ screenBridgeEnabled: enabled });
+                  onShowToast(enabled ? t.screenBridgeOnToast : t.screenBridgeOffToast);
+                }}
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+
+          <label
+            className={`settings-row ${settings.screenBridgeEnabled ? "settings-row-interactive" : "is-disabled"}`}
+          >
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.screenBridgeBlacklistLabel}</span>
+              <span className="settings-row-desc">{t.screenBridgeBlacklistDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.screenBridgeRespectBlacklist}
+                disabled={!settings.screenBridgeEnabled}
+                onChange={(e) =>
+                  onPatchSettings({ screenBridgeRespectBlacklist: e.target.checked })
+                }
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+        </div>
+      </div>
+
       {/* 4. Storage & Backup */}
       <div className="settings-group">
         <div className="settings-group-head">

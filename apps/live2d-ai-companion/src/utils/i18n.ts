@@ -261,6 +261,14 @@ export interface UiTranslations {
     systemStatsBatteryWarnDesc: string;
     systemStatsOnToast: string;
     systemStatsOffToast: string;
+    screenBridgeTitle: string;
+    screenBridgeMeta: string;
+    screenBridgeEnabledLabel: string;
+    screenBridgeEnabledDesc: string;
+    screenBridgeBlacklistLabel: string;
+    screenBridgeBlacklistDesc: string;
+    screenBridgeOnToast: string;
+    screenBridgeOffToast: string;
   };
   developer: {
     heading: string;
@@ -656,6 +664,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Mengizinkan Ruriru mengingatkan untuk mencolokkan charger saat baterai laptop hampir habis.",
       systemStatsOnToast: "System Stats Bridge diaktifkan",
       systemStatsOffToast: "System Stats Bridge dinonaktifkan",
+      screenBridgeTitle: "Izin Tangkap Layar (Screen Bridge)",
+      screenBridgeMeta: "on-demand",
+      screenBridgeEnabledLabel: "Izinkan AI Mengambil Screenshot Layar (On-Demand)",
+      screenBridgeEnabledDesc:
+        "Hanya mengambil screenshot saat kamu meminta (untuk Vision LLM) lalu langsung dihapus.",
+      screenBridgeBlacklistLabel: "Patuhi Privacy Blacklist Sebelum Tangkap Layar",
+      screenBridgeBlacklistDesc:
+        "Otomatis membatalkan screenshot jika jendela aktif termasuk password manager / incognito / blacklist.",
+      screenBridgeOnToast: "Screen Bridge diaktifkan",
+      screenBridgeOffToast: "Screen Bridge dinonaktifkan",
     },
     developer: {
       heading: "Aktivitas & Diagnostik Sistem",
@@ -1055,6 +1073,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Allows Ruriru to remind you to plug in your charger when battery gets low.",
       systemStatsOnToast: "System Stats Bridge enabled",
       systemStatsOffToast: "System Stats Bridge disabled",
+      screenBridgeTitle: "Screen Capture Permissions (Screen Bridge)",
+      screenBridgeMeta: "on-demand",
+      screenBridgeEnabledLabel: "Allow AI to Capture Screen (On-Demand)",
+      screenBridgeEnabledDesc:
+        "Captures a single screenshot only when you ask (for Vision LLMs) and deletes it immediately.",
+      screenBridgeBlacklistLabel: "Enforce Privacy Blacklist Before Capture",
+      screenBridgeBlacklistDesc:
+        "Automatically cancels capture if the active window matches password managers / incognito / blacklist.",
+      screenBridgeOnToast: "Screen Bridge enabled",
+      screenBridgeOffToast: "Screen Bridge disabled",
     },
     developer: {
       heading: "System Activity & Diagnostics",
@@ -1452,6 +1480,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "ノート PC のバッテリー残量が少ないときに充電を促す通知を許可します。",
       systemStatsOnToast: "System Stats Bridge を有効にしました",
       systemStatsOffToast: "System Stats Bridge を無効にしました",
+      screenBridgeTitle: "画面キャプチャ権限 (Screen Bridge)",
+      screenBridgeMeta: "on-demand",
+      screenBridgeEnabledLabel: "画面のスクリーンショット取得を許可（オンデマンド）",
+      screenBridgeEnabledDesc:
+        "ユーザーが明示的に頼んだときのみ撮影し（Vision LLM 用）、送信後すぐに削除します。",
+      screenBridgeBlacklistLabel: "撮影前にプライバシーブラックリストを適用",
+      screenBridgeBlacklistDesc:
+        "アクティブウィンドウがパスワード管理・シークレットモード・ブラックリストに一致すると撮影を中止します。",
+      screenBridgeOnToast: "Screen Bridge を有効にしました",
+      screenBridgeOffToast: "Screen Bridge を無効にしました",
     },
     developer: {
       heading: "システムログ & 診断",
