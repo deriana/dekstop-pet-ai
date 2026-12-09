@@ -138,6 +138,8 @@ export interface PetOverlaySettings extends CompanionSettings {
   activityBridgeEnabled: boolean;
   activityIdleTriggerEnabled: boolean;
   activityPrivacyBlacklist: string[];
+  timerBridgeEnabled: boolean;
+  timerBridgeAllowModify: boolean;
 }
 
 export interface PersistedAppState {
@@ -433,6 +435,8 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
     "inprivate",
     "private browsing",
   ],
+  timerBridgeEnabled: false,
+  timerBridgeAllowModify: false,
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -957,6 +961,14 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       raw.activityPrivacyBlacklist,
       INITIAL_PET_SETTINGS.activityPrivacyBlacklist,
     ),
+    timerBridgeEnabled:
+      typeof raw.timerBridgeEnabled === "boolean"
+        ? raw.timerBridgeEnabled
+        : INITIAL_PET_SETTINGS.timerBridgeEnabled,
+    timerBridgeAllowModify:
+      typeof raw.timerBridgeAllowModify === "boolean"
+        ? raw.timerBridgeAllowModify
+        : INITIAL_PET_SETTINGS.timerBridgeAllowModify,
   };
 }
 

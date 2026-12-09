@@ -229,6 +229,14 @@ export interface UiTranslations {
     activityBlacklistHint: string;
     activityOnToast: string;
     activityOffToast: string;
+    timerBridgeTitle: string;
+    timerBridgeActiveCount: string;
+    timerBridgeEnabledLabel: string;
+    timerBridgeEnabledDesc: string;
+    timerBridgeModifyLabel: string;
+    timerBridgeModifyDesc: string;
+    timerBridgeOnToast: string;
+    timerBridgeOffToast: string;
   };
   developer: {
     heading: string;
@@ -584,6 +592,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Password manager, mode Incognito/Private, dan jendela hidden selalu disensor otomatis.",
       activityOnToast: "Activity Bridge diaktifkan",
       activityOffToast: "Activity Bridge dinonaktifkan",
+      timerBridgeTitle: "Izin Timer & Pengingat (Timer Bridge)",
+      timerBridgeActiveCount: "timer aktif",
+      timerBridgeEnabledLabel: "Izinkan AI Melihat Daftar Timer & Pengingat",
+      timerBridgeEnabledDesc:
+        "Mengizinkan AI membaca status pengingat istirahat, minum, dan timer custom yang ada.",
+      timerBridgeModifyLabel: "Izinkan AI Membuat / Mengubah / Menghapus Timer",
+      timerBridgeModifyDesc:
+        "Mengizinkan AI menyetel timer baru atau menyalakan/mematikan pengingat saat diminta.",
+      timerBridgeOnToast: "Timer Bridge diaktifkan",
+      timerBridgeOffToast: "Timer Bridge dinonaktifkan",
     },
     developer: {
       heading: "Aktivitas & Diagnostik Sistem",
@@ -943,6 +961,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "Password managers, Incognito/Private modes, and hidden windows are always redacted.",
       activityOnToast: "Activity Bridge enabled",
       activityOffToast: "Activity Bridge disabled",
+      timerBridgeTitle: "Timer & Reminder Permissions (Timer Bridge)",
+      timerBridgeActiveCount: "active timers",
+      timerBridgeEnabledLabel: "Allow AI to View Timers & Reminders",
+      timerBridgeEnabledDesc:
+        "Allows the AI to read your rest, water, and custom reminder schedules.",
+      timerBridgeModifyLabel: "Allow AI to Create, Toggle & Remove Timers",
+      timerBridgeModifyDesc:
+        "Allows the AI to set new custom timers or toggle reminders when you ask.",
+      timerBridgeOnToast: "Timer Bridge enabled",
+      timerBridgeOffToast: "Timer Bridge disabled",
     },
     developer: {
       heading: "System Activity & Diagnostics",
@@ -1300,6 +1328,16 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         "パスワード管理・シークレットモード・非表示ウィンドウは常に自動マスクされます。",
       activityOnToast: "Activity Bridge を有効にしました",
       activityOffToast: "Activity Bridge を無効にしました",
+      timerBridgeTitle: "タイマー・リマインダー権限 (Timer Bridge)",
+      timerBridgeActiveCount: "件有効",
+      timerBridgeEnabledLabel: "タイマー・リマインダー一覧の読み取りを許可",
+      timerBridgeEnabledDesc:
+        "休憩・水分補給・カスタムリマインダーの設定状況を AI が読み取れるようにします。",
+      timerBridgeModifyLabel: "タイマーの作成・切り替え・削除を許可",
+      timerBridgeModifyDesc:
+        "ユーザーの指示に応じて AI が新しいタイマーを追加したり ON/OFF できるようにします。",
+      timerBridgeOnToast: "Timer Bridge を有効にしました",
+      timerBridgeOffToast: "Timer Bridge を無効にしました",
     },
     developer: {
       heading: "システムログ & 診断",

@@ -1353,6 +1353,64 @@ export function SettingsTab({
         </div>
       </div>
 
+      {/* 3.10 Timer Bridge (Internal Reminder Plugin) */}
+      <div className="settings-group">
+        <div className="settings-group-head">
+          <h2>{t.timerBridgeTitle}</h2>
+          <span className="settings-group-meta">
+            {(settings.reactions.restReminderEnabled ? 1 : 0) +
+              (settings.reactions.waterReminderEnabled ? 1 : 0) +
+              settings.reactions.customReminders.filter((c) => c.enabled).length}{" "}
+            {t.timerBridgeActiveCount}
+          </span>
+        </div>
+
+        <div className="settings-panel">
+          <label className="settings-row settings-row-interactive">
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.timerBridgeEnabledLabel}</span>
+              <span className="settings-row-desc">{t.timerBridgeEnabledDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.timerBridgeEnabled}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  onPatchSettings(
+                    enabled
+                      ? { timerBridgeEnabled: true }
+                      : { timerBridgeEnabled: false, timerBridgeAllowModify: false },
+                  );
+                  onShowToast(enabled ? t.timerBridgeOnToast : t.timerBridgeOffToast);
+                }}
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+
+          <label
+            className={`settings-row ${settings.timerBridgeEnabled ? "settings-row-interactive" : "is-disabled"}`}
+          >
+            <div className="settings-row-copy">
+              <span className="settings-row-title">{t.timerBridgeModifyLabel}</span>
+              <span className="settings-row-desc">{t.timerBridgeModifyDesc}</span>
+            </div>
+            <span className="settings-switch">
+              <input
+                type="checkbox"
+                checked={settings.timerBridgeEnabled && settings.timerBridgeAllowModify}
+                disabled={!settings.timerBridgeEnabled}
+                onChange={(e) =>
+                  onPatchSettings({ timerBridgeAllowModify: e.target.checked })
+                }
+              />
+              <span className="settings-switch-track" aria-hidden="true" />
+            </span>
+          </label>
+        </div>
+      </div>
+
       {/* 4. Storage & Backup */}
       <div className="settings-group">
         <div className="settings-group-head">
