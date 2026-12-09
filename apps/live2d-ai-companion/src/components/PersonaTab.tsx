@@ -5,7 +5,10 @@ import {
   compileSystemPromptFromPayload,
   PERSONA_PRESET_PAYLOADS,
   PERSONA_PROMPTS,
+  type AiResponseLanguage,
+  type CharacterTemplateItem,
   type CustomPersonaItem,
+  type PersonaMode,
   type PersonaPayload,
 } from "../utils/storage";
 
@@ -131,7 +134,184 @@ export function PersonaTab({
   const [newExUser, setNewExUser] = useState("");
   const [newExAssistant, setNewExAssistant] = useState("");
 
+  // Template editor state
+  const [editingTplId, setEditingTplId] = useState<string | null>(null);
+  const [tplName, setTplName] = useState("");
+  const [tplModel, setTplModel] = useState("");
+  const [tplLang, setTplLang] = useState<AiResponseLanguage>("auto");
+  const [tplTtsVoice, setTplTtsVoice] = useState("");
+  const [tplPrompt, setTplPrompt] = useState("");
+  const [importJsonDraft, setImportJsonDraft] = useState("");
+  const [showImportBox, setShowImportBox] = useState(false);
+
   const pp = settings.personaPayload;
+  const activeMode: PersonaMode =
+    settings.personaMode ?? (settings.personaPluginEnabled ? "builder" : "off");
+
+  const setPersonaMode = (mode: PersonaMode) => {
+    patchPetSettings({
+      personaMode: mode,
+      personaPluginEnabled: mode !== "off",
+      historyResetAt: Date.now(),
+    });
+    const labels: Record<PersonaMode, string> = {
+      off: "Mode Default Model aktif (Persona OFF)",
+      template: "Mode Character Template aktif",
+      builder: "Mode Persona Builder aktif",
+    };
+    showToast(labels[mode]);
+  };
+
+  const resetTemplateForm = () => {
+    setEditingTplId(null);
+    setTplName("");
+    setTplModel("");
+    setTplLang("auto");
+    setTplTtsVoice("");
+    setTplPrompt("");
+  };
+
+  const handleSaveTemplate = () => {
+    const name = tplName.trim();
+    if (!name) return;
+    if (editingTplId) {
+      const nextList = settings.characterTemplates.map((tpl) =>
+        tpl.id === editingTplId
+          ? {
+              ...tpl,
+              name,
+              llmModel: tplModel.trim(),
+              responseLanguage: tplLang,
+              ttsVoice: tplTtsVoice.trim(),
+              systemPrompt: tplPrompt,
+            }
+          : tpl,
+      );
+      patchPetSettings({ characterTemplates: nextList });
+      showToast(`Template "${name}" diperbarui`);
+    } else {
+      const slug = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      let id = slug || "tpl";
+      let n = 2;
+      while (settings.characterTemplates.some((t) => t.id === id)) {
+        id = `${slug || "tpl"}-${n++}`;
+      }
+      const created: CharacterTemplateItem = {
+        id,
+        name,
+        enabled: true,
+        llmModel: tplModel.trim(),
+        systemPrompt: tplPrompt,
+        responseLanguage: tplLang,
+        ttsVoice: tplTtsVoice.trim(),
+        live2dModelId: "",
+      };
+      patchPetSettings({
+        characterTemplates: [...settings.characterTemplates, created],
+        activeTemplateId: created.id,
+        personaMode: "template",
+        personaPluginEnabled: true,
+        historyResetAt: Date.now(),
+      });
+      showToast(`Template "${name}" ditambahkan & diaktifkan`);
+    }
+    resetTemplateForm();
+  };
+
+  const handleEditTemplate = (tpl: CharacterTemplateItem) => {
+    setEditingTplId(tpl.id);
+    setTplName(tpl.name);
+    setTplModel(tpl.llmModel);
+    setTplLang(tpl.responseLanguage);
+    setTplTtsVoice(tpl.ttsVoice);
+    setTplPrompt(tpl.systemPrompt);
+  };
+
+  const handleActivateTemplate = (tpl: CharacterTemplateItem) => {
+    if (!tpl.enabled) return;
+    patchPetSettings({
+      personaMode: "template",
+      personaPluginEnabled: true,
+      activeTemplateId: tpl.id,
+      aiResponseLanguage: tpl.responseLanguage,
+      ...(tpl.llmModel ? { model: tpl.llmModel } : {}),
+      historyResetAt: Date.now(),
+    });
+    showToast(`Template "${tpl.name}" aktif (history LLM di-reset)`);
+  };
+
+  const handleToggleTemplateEnabled = (id: string, enabled: boolean) => {
+    const nextList = settings.characterTemplates.map((tpl) =>
+      tpl.id === id ? { ...tpl, enabled } : tpl,
+    );
+    patchPetSettings({
+      characterTemplates: nextList,
+      ...(!enabled && settings.activeTemplateId === id ? { activeTemplateId: null } : {}),
+    });
+  };
+
+  const handleDeleteTemplate = (id: string) => {
+    const nextList = settings.characterTemplates.filter((tpl) => tpl.id !== id);
+    patchPetSettings({
+      characterTemplates: nextList,
+      ...(settings.activeTemplateId === id ? { activeTemplateId: null } : {}),
+    });
+    if (editingTplId === id) resetTemplateForm();
+  };
+
+  const handleImportTemplates = () => {
+    try {
+      const parsed = JSON.parse(importJsonDraft);
+      const arr = Array.isArray(parsed) ? parsed : [parsed];
+      const existingIds = new Set(settings.characterTemplates.map((t) => t.id));
+      const added: CharacterTemplateItem[] = [];
+      for (const raw of arr) {
+        if (!raw || typeof raw !== "object") continue;
+        const name = typeof raw.name === "string" ? raw.name.trim() : "";
+        if (!name) continue;
+        const baseId =
+          typeof raw.id === "string" && raw.id.trim()
+            ? raw.id.trim()
+            : name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "tpl";
+        let id = baseId;
+        let idx = 2;
+        while (existingIds.has(id)) id = `${baseId}-${idx++}`;
+        existingIds.add(id);
+        const lang: AiResponseLanguage =
+          raw.responseLanguage === "Indonesia" ||
+          raw.responseLanguage === "English" ||
+          raw.responseLanguage === "日本語" ||
+          raw.responseLanguage === "auto"
+            ? raw.responseLanguage
+            : "auto";
+        added.push({
+          id,
+          name,
+          enabled: raw.enabled !== false,
+          llmModel: typeof raw.llmModel === "string" ? raw.llmModel.trim() : "",
+          systemPrompt: typeof raw.systemPrompt === "string" ? raw.systemPrompt : "",
+          responseLanguage: lang,
+          ttsVoice: typeof raw.ttsVoice === "string" ? raw.ttsVoice.trim() : "",
+          live2dModelId: typeof raw.live2dModelId === "string" ? raw.live2dModelId.trim() : "",
+        });
+      }
+      if (added.length === 0) {
+        showToast("Tidak ada template valid di JSON");
+        return;
+      }
+      patchPetSettings({
+        characterTemplates: [...settings.characterTemplates, ...added],
+      });
+      setImportJsonDraft("");
+      setShowImportBox(false);
+      showToast(`${added.length} template berhasil di-import`);
+    } catch {
+      showToast("Format JSON tidak valid");
+    }
+  };
 
   const updatePayload = (next: PersonaPayload) => {
     patchPetSettings({
@@ -170,64 +350,272 @@ export function PersonaTab({
     },
   };
 
+  const activeTpl = settings.characterTemplates.find(
+    (tpl) => tpl.id === settings.activeTemplateId && tpl.enabled,
+  );
+
   return (
     <section className="dash-section">
       <div className="dash-section-head">
         <h1>{title}</h1>
         <span className="dash-badge-live">
-          {settings.personaPluginEnabled
-            ? `${pp.identity.name} • ${pp.identity.archetype}`
-            : "Default Model (Persona OFF)"}
+          {activeMode === "off"
+            ? "Default Model (Persona OFF)"
+            : activeMode === "template"
+              ? activeTpl
+                ? `Template: ${activeTpl.name}`
+                : "Template (Belum dipilih)"
+              : `${pp.identity.name} • ${pp.identity.archetype}`}
         </span>
       </div>
 
+      {/* Mode Switcher: OFF / Template / Builder */}
       <div className="dash-card" style={{ marginBottom: 14 }}>
-        <label
+        <div
           style={{
             display: "flex",
+            flexWrap: "wrap",
             alignItems: "center",
             justifyContent: "space-between",
-            gap: 12,
-            cursor: "pointer",
+            gap: 10,
+            marginBottom: 8,
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <strong style={{ fontSize: 13.5 }}>
-              Aktifkan Plugin Persona (Custom System Prompt)
-            </strong>
-            <span className="dash-muted" style={{ fontSize: 12 }}>
-              {settings.personaPluginEnabled
-                ? "Aktif: Ruriru mengirim system prompt persona di bawah ke AI."
-                : "Nonaktif (Default): Tidak memaksakan persona. AI mengikuti karakter/Modelfile bawaan modelnya sendiri (cocok untuk model fine-tuned / multi-persona). Bahasa respons TTS tetap mengikuti pengaturan Bahasa Respons AI."}
-            </span>
+          <strong style={{ fontSize: 13.5 }}>Mode Personifikasi Agent</strong>
+          <div className="settings-seg">
+            {(
+              [
+                ["off", "OFF (Default Model)"],
+                ["template", "Template (Multi-Persona)"],
+                ["builder", "Builder (Form)"],
+              ] as Array<[PersonaMode, string]>
+            ).map(([m, label]) => (
+              <button
+                key={m}
+                type="button"
+                className={`settings-seg-btn ${activeMode === m ? "is-active" : ""}`}
+                onClick={() => setPersonaMode(m)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
-          <span className="settings-switch">
-            <input
-              type="checkbox"
-              checked={settings.personaPluginEnabled}
-              onChange={(e) => {
-                const enabled = e.target.checked;
-                patchPetSettings({ personaPluginEnabled: enabled });
-                showToast(
-                  enabled
-                    ? "Plugin Persona diaktifkan"
-                    : "Plugin Persona dimatikan (menggunakan default model)",
-                );
-              }}
-            />
-            <span className="settings-switch-track" aria-hidden="true" />
-          </span>
-        </label>
+        </div>
+        <p className="dash-muted" style={{ fontSize: 12, margin: 0 }}>
+          {activeMode === "off"
+            ? "Tidak memaksakan persona: model menggunakan kepribadian / Modelfile bawaannya sendiri. Bahasa respons TTS tetap mengikuti pengaturan Bahasa AI."
+            : activeMode === "template"
+              ? "Pakai template siap-pakai (mengikat model LLM, prompt persis, bahasa, & TTS). Ganti template otomatis me-reset history LLM agar karakter tidak bocor."
+              : "Racik kepribadian lengkap lewat form untuk base model umum yang belum di-fine-tune."}
+        </p>
       </div>
 
-      <div
-        style={{
-          opacity: settings.personaPluginEnabled ? 1 : 0.45,
-          pointerEvents: settings.personaPluginEnabled ? "auto" : "none",
-          transition: "opacity 0.15s ease",
-        }}
-        aria-disabled={!settings.personaPluginEnabled}
-      >
+      {activeMode === "template" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 14 }}>
+          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0 }}>
+                {editingTplId ? "Edit Character Template" : "Tambah Character Template"}
+              </h3>
+              <button
+                type="button"
+                className="dash-btn-secondary"
+                onClick={() => setShowImportBox((v) => !v)}
+              >
+                {showImportBox ? "Tutup Import" : "Import JSON Pack"}
+              </button>
+            </div>
+
+            {showImportBox && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <textarea
+                  rows={4}
+                  className="dash-input"
+                  placeholder='[{"name":"Chocola","llmModel":"nekopara-qwen2.5-3b","responseLanguage":"ja","ttsVoice":"gpt-sovits:chocola","systemPrompt":"You are Chocola..."}]'
+                  value={importJsonDraft}
+                  onChange={(e) => setImportJsonDraft(e.target.value)}
+                />
+                <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                  <button
+                    type="button"
+                    className="dash-btn-primary"
+                    onClick={handleImportTemplates}
+                  >
+                    Import Template
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+                gap: 8,
+              }}
+            >
+              <input
+                type="text"
+                className="dash-input"
+                placeholder="Nama (mis. Chocola)"
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+              />
+              <input
+                type="text"
+                className="dash-input"
+                placeholder="Model LLM opsional (kosong = ikut aktif)"
+                value={tplModel}
+                onChange={(e) => setTplModel(e.target.value)}
+              />
+              <select
+                className="dash-input"
+                value={tplLang}
+                onChange={(e) => setTplLang(e.target.value as AiResponseLanguage)}
+              >
+                <option value="auto">Bahasa: Auto (Ikut model/user)</option>
+                <option value="Indonesia">Indonesia</option>
+                <option value="English">English</option>
+                <option value="日本語">日本語</option>
+              </select>
+              <input
+                type="text"
+                className="dash-input"
+                placeholder="TTS Voice opsional (mis. gpt-sovits:chocola)"
+                value={tplTtsVoice}
+                onChange={(e) => setTplTtsVoice(e.target.value)}
+              />
+            </div>
+
+            <textarea
+              rows={3}
+              className="dash-input"
+              placeholder="System prompt persis untuk model ini (kosongkan jika ikut default Modelfile)"
+              value={tplPrompt}
+              onChange={(e) => setTplPrompt(e.target.value)}
+            />
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              {editingTplId && (
+                <button
+                  type="button"
+                  className="dash-btn-secondary"
+                  onClick={resetTemplateForm}
+                >
+                  Batal
+                </button>
+              )}
+              <button
+                type="button"
+                className="dash-btn-primary"
+                disabled={!tplName.trim()}
+                onClick={handleSaveTemplate}
+              >
+                {editingTplId ? "Simpan Perubahan" : "+ Simpan Template"}
+              </button>
+            </div>
+          </div>
+
+          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <h3 style={{ margin: 0 }}>
+              Daftar Template ({settings.characterTemplates.length})
+            </h3>
+            {settings.characterTemplates.length === 0 ? (
+              <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
+                Belum ada template. Tambahkan di atas atau import JSON pack.
+              </p>
+            ) : (
+              settings.characterTemplates.map((tpl) => {
+                const isActive = settings.activeTemplateId === tpl.id && tpl.enabled;
+                return (
+                  <div
+                    key={tpl.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      background: isActive
+                        ? "rgba(99, 179, 237, 0.14)"
+                        : "rgba(255, 255, 255, 0.04)",
+                      opacity: tpl.enabled ? 1 : 0.55,
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        flex: 1,
+                        minWidth: 0,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={tpl.enabled}
+                        onChange={(e) => handleToggleTemplateEnabled(tpl.id, e.target.checked)}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600 }}>
+                          {tpl.name}{" "}
+                          <span style={{ opacity: 0.65, fontWeight: 400, fontSize: 11.5 }}>
+                            [{tpl.responseLanguage}]
+                            {tpl.llmModel ? ` • ${tpl.llmModel}` : ""}
+                            {tpl.ttsVoice ? ` • ${tpl.ttsVoice}` : ""}
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 11,
+                            opacity: 0.7,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                          title={tpl.systemPrompt}
+                        >
+                          {tpl.systemPrompt || "(Default system prompt model)"}
+                        </div>
+                      </div>
+                    </label>
+
+                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className={isActive ? "dash-btn-primary" : "dash-btn-secondary"}
+                        disabled={!tpl.enabled}
+                        onClick={() => handleActivateTemplate(tpl)}
+                      >
+                        {isActive ? "Aktif" : "Pakai"}
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => handleEditTemplate(tpl)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => handleDeleteTemplate(tpl.id)}
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeMode === "builder" && (
+      <div>
       <div className="dash-subtabs">
         {(
           [
@@ -738,6 +1126,7 @@ export function PersonaTab({
         </div>
       )}
       </div>
+      )}
     </section>
   );
 }

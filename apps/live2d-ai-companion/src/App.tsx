@@ -379,7 +379,7 @@ export function App() {
     startupGreetedRef.current = true;
     if (settings.reactions.startupGreetingEnabled && settings.showSpeechBubble) {
       const greetingText =
-        settings.personaPluginEnabled &&
+        settings.personaMode === "builder" &&
         bubbleLang === "Indonesia" &&
         settings.personaPayload.greetingMessage.trim()
           ? settings.personaPayload.greetingMessage.trim()
@@ -394,6 +394,7 @@ export function App() {
     hydrated,
     live2d.loadState,
     localizedReactions,
+    settings.personaMode,
     settings.personaPluginEnabled,
     settings.personaPayload.greetingMessage,
     settings.reactions.startupGreetingEnabled,
@@ -516,7 +517,10 @@ export function App() {
       settings.apiKey,
       settings.model,
       settings.ollamaEndpoint,
+      settings.personaMode,
       settings.personaPluginEnabled,
+      settings.characterTemplates,
+      settings.activeTemplateId,
       settings.personaPayload,
       settings.showSpeechBubble,
       settings.systemPrompt,

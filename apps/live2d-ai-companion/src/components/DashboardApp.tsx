@@ -394,7 +394,14 @@ export function DashboardApp() {
     const now = Date.now();
     const userId = `u-${now}`;
     const petId = `p-${now + 1}`;
-    const historySnapshot = chatMessages.slice(-6);
+    const resetAt = settings.historyResetAt || 0;
+    const filteredHistory = resetAt > 0
+      ? chatMessages.filter((m) => {
+          const ts = Number(m.id.replace(/^[up]-/, ""));
+          return !Number.isFinite(ts) || ts >= resetAt;
+        })
+      : chatMessages;
+    const historySnapshot = filteredHistory.slice(-6);
 
     setChatMessages((prev) => [
       ...prev,
@@ -450,7 +457,11 @@ export function DashboardApp() {
     settings.apiKey,
     settings.model,
     settings.ollamaEndpoint,
+    settings.personaMode,
     settings.personaPluginEnabled,
+    settings.characterTemplates,
+    settings.activeTemplateId,
+    settings.historyResetAt,
     settings.personaPayload,
     settings.systemPrompt,
   ]);

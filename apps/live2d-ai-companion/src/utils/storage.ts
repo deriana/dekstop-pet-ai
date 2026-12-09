@@ -106,6 +106,19 @@ export interface CustomLookupEndpoint {
   enabled: boolean;
 }
 
+export type PersonaMode = "off" | "template" | "builder";
+
+export interface CharacterTemplateItem {
+  id: string;
+  name: string;
+  enabled: boolean;
+  llmModel: string;
+  systemPrompt: string;
+  responseLanguage: AiResponseLanguage;
+  ttsVoice: string;
+  live2dModelId: string;
+}
+
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
@@ -149,6 +162,10 @@ export interface PetOverlaySettings extends CompanionSettings {
   screenBridgeEnabled: boolean;
   screenBridgeRespectBlacklist: boolean;
   personaPluginEnabled: boolean;
+  personaMode: PersonaMode;
+  characterTemplates: CharacterTemplateItem[];
+  activeTemplateId: string | null;
+  historyResetAt: number;
 }
 
 export interface PersistedAppState {
@@ -402,11 +419,25 @@ export function compileSystemPromptFromPayload(p: PersonaPayload): string {
 export function resolvePersonaSystemPrompt(
   settings: Pick<
     PetOverlaySettings,
-    "personaPluginEnabled" | "systemPrompt" | "personaPayload"
+    | "personaPluginEnabled"
+    | "personaMode"
+    | "characterTemplates"
+    | "activeTemplateId"
+    | "systemPrompt"
+    | "personaPayload"
   >,
 ): string {
-  if (settings.personaPluginEnabled !== true) {
+  const mode: PersonaMode =
+    settings.personaMode ?? (settings.personaPluginEnabled ? "builder" : "off");
+
+  if (mode === "off") {
     return "";
+  }
+  if (mode === "template") {
+    const active = settings.characterTemplates.find(
+      (t) => t.id === settings.activeTemplateId && t.enabled,
+    );
+    return active ? active.systemPrompt : "";
   }
   return settings.systemPrompt || compileSystemPromptFromPayload(settings.personaPayload);
 }
@@ -467,6 +498,10 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   screenBridgeEnabled: false,
   screenBridgeRespectBlacklist: true,
   personaPluginEnabled: false,
+  personaMode: "off",
+  characterTemplates: [],
+  activeTemplateId: null,
+  historyResetAt: 0,
 };
 
 export const INITIAL_PERSISTED_STATE: PersistedAppState = {
@@ -851,6 +886,37 @@ function sanitizeStringList(raw: unknown, fallback: string[]): string[] {
   return result;
 }
 
+function sanitizeCharacterTemplates(raw: unknown): CharacterTemplateItem[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const result: CharacterTemplateItem[] = [];
+  for (const item of raw) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === "string" ? item.id.trim() : "";
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (!id || !name || seen.has(id)) continue;
+    seen.add(id);
+    const lang: AiResponseLanguage =
+      item.responseLanguage === "Indonesia" ||
+      item.responseLanguage === "English" ||
+      item.responseLanguage === "日本語" ||
+      item.responseLanguage === "auto"
+        ? item.responseLanguage
+        : "auto";
+    result.push({
+      id,
+      name,
+      enabled: typeof item.enabled === "boolean" ? item.enabled : true,
+      llmModel: typeof item.llmModel === "string" ? item.llmModel.trim() : "",
+      systemPrompt: typeof item.systemPrompt === "string" ? item.systemPrompt : "",
+      responseLanguage: lang,
+      ttsVoice: typeof item.ttsVoice === "string" ? item.ttsVoice.trim() : "",
+      live2dModelId: typeof item.live2dModelId === "string" ? item.live2dModelId.trim() : "",
+    });
+  }
+  return result;
+}
+
 export function sanitizeSettings(raw: unknown): PetOverlaySettings {
   if (!isRecord(raw)) return { ...INITIAL_PET_SETTINGS };
 
@@ -1035,6 +1101,23 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
       typeof raw.personaPluginEnabled === "boolean"
         ? raw.personaPluginEnabled
         : INITIAL_PET_SETTINGS.personaPluginEnabled,
+    personaMode:
+      raw.personaMode === "off" ||
+      raw.personaMode === "template" ||
+      raw.personaMode === "builder"
+        ? raw.personaMode
+        : raw.personaPluginEnabled === true
+          ? "builder"
+          : INITIAL_PET_SETTINGS.personaMode,
+    characterTemplates: sanitizeCharacterTemplates(raw.characterTemplates),
+    activeTemplateId:
+      typeof raw.activeTemplateId === "string" && raw.activeTemplateId.trim()
+        ? raw.activeTemplateId.trim()
+        : null,
+    historyResetAt:
+      typeof raw.historyResetAt === "number" && Number.isFinite(raw.historyResetAt)
+        ? raw.historyResetAt
+        : 0,
   };
 }
 
