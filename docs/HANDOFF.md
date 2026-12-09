@@ -61,6 +61,7 @@ Urutan kira-kira dari paling ringan. Satu fitur = satu commit `feat(...)`.
 - [ ] Auto-hide saat fullscreen game/video.
 - [x] **Autostart OS** (`get_autostart_enabled`, `set_autostart_enabled` di `lib.rs`: Windows `HKCU\...\Run` & Linux `~/.config/autostart/ruriru-companion.desktop`).
 - [ ] Multi-slot karakter bersamaan.
+- [ ] **First-Run Onboarding Wizard (Opsional/Skippable)**: saat pertama kali buka aplikasi, tampilkan wizard singkat untuk memilih mode awal (`Default Model`, `Import/Pilih Template`, atau `Buat Persona`), model LLM, dan bahasa/TTS.
 - [ ] **Migrasi `tools/media-bridge` & `tools/app-bridge` (`.mjs`) ke Rust (`src-tauri/src/`)** sebelum build rilis — lihat catatan lengkap di `tools/MIGRATION-TO-RUST.md` (`scan_installed_apps` sudah di `src-tauri/src/apps.rs`, dan UI izin sudah ada di `SettingsTab.tsx`).
 
 ## 5. Masih Mock (jangan dianggap fungsional)
