@@ -4,7 +4,6 @@
 
 ## 1. Struktur Monorepo
 - `apps/live2d-ai-companion/` — Aplikasi desktop utama (Tauri v2 + Rust + React 18 + TypeScript + PIXI v7).
-- `apps/live2d-prototype/` — Dev tool katalog lokal untuk preview model.
 - `docs/HANDOFF.md` — Status fitur, TODO minor/major, preferensi user, dan catatan teknis.
 
 ---
@@ -23,9 +22,7 @@
 | `components/StartupSplash.tsx` | Layar pembuka Control Center saat hydrate SQLite & sinkronisasi awal model. |
 | `components/Live2DCanvas.tsx` | Stage kanvas Live2D di overlay, pill loader model, dan fallback error terlokalisasi. |
 | `components/Live2DBlueprint.tsx` | Visual preview Live2D interaktif (zoom/pan) di tab Live2D Editor. |
-| `components/ChatInput.tsx`, `FloatingToolbar.tsx`, `SpeechBubble.tsx` | Komponen UI ringan di overlay pet (`data-interactive="true"` untuk hit-test). |
-| `hooks/useLive2D.ts` | Lifecycle `Live2DEngine` (load model, FPS cap, ekspresi, motion, parameter override, `isPointInsideCharacter`). |
-| `hooks/useWindowInteraction.ts` | Interaksi mouse/drag/elus/klik-tahan, `updateHoverPassthrough` (`global-cursor-move` + `pointermove`), reset `draggingRef` di `.finally()`, dan supresi `contextmenu` setelah right-drag. |
+| `services/chat.ts` | Chat controller tunggal untuk overlay pet & Control Center (isolasi history per profile, skip simpan error). |
 | `services/live2d.ts` | `Live2DEngine` (PIXI v7 + `pixi-live2d-display-lipsyncpatch/cubism4`), `ensureCubismCoreCompatibility()` (Cubism 6.x), `gl.readPixels` alpha 3×3 untuk `isPointInsideCharacter()`. |
 | `services/aiConnection.ts` | Tes koneksi provider AI (Ollama lokal, Gemini, OpenRouter, OpenAI-compatible). |
 | `utils/storage.ts` | Single source of truth wrapper ke SQLite (`hydrateFromSQLite`, `savePersistedState`, backup/import) + fallback `localStorage`. |
@@ -42,6 +39,7 @@
 | Path | Peran |
 | --- | --- |
 | `lib.rs` | Setup Tauri v2, System Tray, monitor kursor `16ms` (`global-cursor-move` via `emit_to("main", ...)` + Hyprland IPC socket di Linux), `set_hover_passthrough`, `set_ignore_cursor`, `set_always_on_top`, posisi pet & `snap_pet_to_taskbar`, autostart Windows Registry / `.desktop`. |
+| `ai.rs` | Klien HTTP AI (`reqwest::Client` terkelola), streaming `Channel<ChatEvent>` Ollama/OpenAI, `ai_cancel`, Gemini (`x-goog-api-key` + `systemInstruction`), Anthropic. |
 | `db.rs` | SQLite (`ruriru.db`): migrasi tabel, simpan/muat state, `chat_messages`, custom models, export/import `.db` & `.json`. |
 | `crypto.rs` | Enkripsi AES-256-GCM untuk `apiKey` sebelum disimpan ke SQLite. |
 | `models.rs` | Upload model via native OS picker (`rfd` + `zip`) dan custom URI scheme `ruriru-model://`. |

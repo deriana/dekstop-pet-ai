@@ -10,12 +10,7 @@ Terakhir diperbarui: 2026-11-30 (setelah commit FPS cap `d3f5296`).
 ## 1. Ringkasan Proyek
 
 Desktop pet Live2D (Tauri v2 + Rust + React 18 + TypeScript strict + PIXI.js v7 + `pixi-live2d-display-lipsyncpatch`).
-Monorepo pnpm, dua app:
-
-| App | Fungsi |
-| --- | --- |
-| `apps/live2d-ai-companion` | Aplikasi utama (pet overlay + Control Center) |
-| `apps/live2d-prototype` | Web catalog sederhana untuk melihat model di `D:\Live2d-model` (path Windows di-hardcode di `vite.config.ts`, hanya dev tool) |
+Workspace pnpm berisi `apps/live2d-ai-companion` (aplikasi utama: pet overlay + Control Center).
 
 - Pet overlay: window `main`, URL `/?window=pet`, transparan penuh.
 - Control Center: window `dashboard`, URL `/?window=dashboard`, gaya UI terinspirasi **Miri (Momoi)**.
@@ -55,7 +50,7 @@ Urutan kira-kira dari paling ringan. Satu fitur = satu commit `feat(...)`.
 
 ## 4. TODO — Fitur Major (jadwalkan hari libur, JANGAN dikerjakan di sesi minor)
 
-- [ ] AI chat penuh: Ollama lokal + cloud (OpenAI-compatible/Gemini/OpenRouter), streaming, auto-emosi. (`ollama.ts` dan `useChat.ts` sudah ada tapi **tidak terhubung** ke UI saat ini.)
+- [x] **AI chat streaming multi-provider**: Ollama lokal + cloud (OpenAI-compatible/Gemini/Anthropic/OpenRouter) via `Channel<ChatEvent>`, `ai_cancel`, `chat.ts`, dan parsing tag emosi token pertama (`EmotionTag`).
 - [ ] **Vector database** untuk long-term memory chat (sementara pakai tabel `chat_messages` SQLite).
 - [ ] Voice TTS (VOICEVOX/AivisSpeech/Edge TTS) + lip-sync audio (`LipSyncDriver` interface sudah disiapkan di `types/character.ts`).
 - [ ] Auto-hide saat fullscreen game/video.
@@ -64,9 +59,9 @@ Urutan kira-kira dari paling ringan. Satu fitur = satu commit `feat(...)`.
 - [ ] **First-Run Character Template Wizard (Opsional/Skippable)**: saat pertama kali buka aplikasi, tampilkan wizard singkat untuk membuat / memilih / import **Character Template** (atau langsung pilih `Default Model`), lengkap dengan model LLM, prompt, dan bahasa/TTS.
 - [ ] **Migrasi `tools/media-bridge` & `tools/app-bridge` (`.mjs`) ke Rust (`src-tauri/src/`)** sebelum build rilis — lihat catatan lengkap di `tools/MIGRATION-TO-RUST.md` (`scan_installed_apps` sudah di `src-tauri/src/apps.rs`, dan UI izin sudah ada di `SettingsTab.tsx`).
 
-## 5. Masih Mock (jangan dianggap fungsional)
+## 5. Masih Mock / Belum Aktif
 
-UI ada tapi belum terhubung ke apa pun: tab **Voice & Lip Sync** (engine/speed/pitch), tab **Environment** (auto-hide fullscreen, snap taskbar, wind strength), toggle "Jalankan saat startup", tombol mic, balasan chat (`MOCK_COMPANION_REPLIES` acak), tab Memori (toggle vector), tab Reaksi (tabel statis), tab "Live2D Editor" (hanya metadata).
+Tab **Memori** (toggle vector) masih menunggu implementasi Fase 5 (`memory_facts` & ringkasan bergulir); Voice TTS & Lip-sync nyata menunggu Fase 6.
 
 ---
 

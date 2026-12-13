@@ -15,5 +15,5 @@ Third-Party Components:
 - Live2D Cubism SDK for Web (`live2dcubismcore.min.js`) is proprietary software
   owned by Live2D Inc. and is NOT distributed in this repository. Users must
   download it directly from Live2D under Live2D's official license terms.
-- Live2D character model binaries (`.moc3` and textures) belong to their
+- Live2D character model files (`apps/*/public/models/`) belong to their
   respective original creators and are excluded from this repository.

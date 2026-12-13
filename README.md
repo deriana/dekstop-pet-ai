@@ -22,10 +22,9 @@
 
 **Ruriru Companion** adalah aplikasi *desktop companion* open-source ringan yang menampilkan karakter **Live2D Cubism** secara transparan mengambang di atas desktop kamu, dilengkapi dengan **Control Center (Dashboard)** terpisah, pelacakan mata & kepala (*eye/head tracking*), animasi idle & ekspresi, System Tray, serta arsitektur siap pakai untuk obrolan AI lokal via **Ollama**.
 
-Repositori ini menggunakan struktur **pnpm monorepo** dengan dua aplikasi yang berbagi satu direktori aset publik (`apps/live2d-ai-companion/public/`):
+Repositori ini menggunakan struktur **pnpm workspace** dengan aplikasi utama:
 
 1. **`apps/live2d-ai-companion`** — Aplikasi desktop utama **Ruriru Companion** (Tauri v2 + Rust + React 18 + PIXI.js v7 + Dual-Window Pet Overlay & Control Center).
-2. **`apps/live2d-prototype`** — *Quick Live2D Web Renderer Prototype* (Vite + React 18 + PIXI.js v7) untuk memverifikasi rendering model Live2D, tracking mata, ekspresi, dan parameter langsung di browser.
 
 ---
 
@@ -33,7 +32,7 @@ Repositori ini menggunakan struktur **pnpm monorepo** dengan dua aplikasi yang b
 
 - **Dual-Window Architecture**:
   - **Ruriru Companion — Pet Overlay** (`260×450`, transparan penuh, tanpa border/shadow, always-on-top, *resizable* mengikuti skala karakter).
-  - **Ruriru Companion — Control Center** (`960×640`, panel manajemen karakter, skala, sensitivitas tracking, ekspresi, pengaturan, dan mock UI AI/Voice).
+  - **Ruriru Companion — Control Center** (`960×640`, panel manajemen karakter, skala, sensitivitas tracking, ekspresi, persona, chat AI, pengaturan, dan developer terminal log).
 - **Safe Close & Reopen Protection**:
   - Menutup Pet Overlay atau Control Center tidak akan mematikan aplikasi; window cukup disembunyikan dan dapat dimunculkan kembali kapan saja lewat checkbox **Tampilkan karakter** / tombol **Munculkan Pet** di Dashboard, maupun lewat **System Tray**.
   - Jika window pet terhapus secara tak terduga, backend Rust (`ensure_pet_window`) otomatis membuat ulang window dari konfigurasi Tauri.
@@ -44,8 +43,8 @@ Repositori ini menggunakan struktur **pnpm monorepo** dengan dua aplikasi yang b
 - **Click-Through Aman & Anti-Zoom**:
   - Mode Click-Through penuh dapat diaktifkan dan dibuka kembali kapan saja lewat **System Tray → Toggle Click-Through**.
   - WebView zoom (`Ctrl + Scroll`, `Ctrl + +/-/0`) dinonaktifkan agar layout karakter tidak terganggu.
-- **AI Chat Service Ready (Ollama)**:
-  - Service streaming NDJSON ke `http://localhost:11434/api/chat` (`qwen2.5:3b`) dengan `AbortController`, fallback offline, dan `SpeechMouthSimulator` (`ParamMouthOpenY`) siap diaktifkan.
+- **AI Chat Streaming (Multi-Provider)**:
+  - Mendukung **Ollama lokal**, **OpenAI-compatible**, **Google Gemini**, **Anthropic Claude**, dan **OpenRouter** melalui streaming backend Rust (`tauri::ipc::Channel`) dengan `ai_cancel`, isolasi history per *Character Profile* di SQLite, serta parsing tag emosi `[TAG]` dari token pertama.
 
 ---
 
@@ -61,7 +60,6 @@ dekstop-pet-ai/
 ├── package.json                                  # Root workspace scripts
 ├── pnpm-workspace.yaml                           # pnpm workspace config (apps/*)
 └── apps/
-    ├── live2d-prototype/                         # Quick web renderer prototype
     └── live2d-ai-companion/                      # Aplikasi utama Ruriru Companion (Tauri v2)
         ├── public/
         │   ├── cubism/
@@ -69,13 +67,11 @@ dekstop-pet-ai/
         │   │   └── live2dcubismcore.min.js       # (Manual — Live2D Official SDK, di-ignore Git)
         │   ├── icons/
         │   │   └── ruriru-icon.png
-        │   └── models/
-        │       ├── huohuo/                       # Manifest model aktif (binari .moc3/.8192 di-ignore Git)
-        │       └── character/                    # Manifest model cadangan
+        │   └── models/                           # Asset model Live2D lokal (di-ignore Git)
         ├── src/
-        │   ├── components/                       # Live2DCanvas, DashboardApp, SpeechBubble, dll.
-        │   ├── hooks/                            # useLive2D, useWindowInteraction, useChat
-        │   ├── services/                         # live2d.ts (PIXI v7 + Cubism adapter), ollama.ts
+        │   ├── components/                       # Live2DCanvas, DashboardApp, PersonaTab, SettingsTab, dll.
+        │   ├── hooks/                            # useLive2D, useWindowInteraction
+        │   ├── services/                         # live2d.ts, chat.ts, ollama.ts, aiConnection.ts
         │   ├── types/
         │   ├── utils/
         │   ├── App.tsx
