@@ -238,3 +238,163 @@ export async function speakWithTtsBridge(params: {
     return false;
   }
 }
+
+export interface StreamingTtsSession {
+  pushAccumulated: (accumulated: string) => void;
+  finish: (finalText: string) => Promise<void>;
+  cancel: () => void;
+}
+
+const SENTENCE_BOUNDARY_RE = /([.!?。！？\n]+(?:\s+|$))/g;
+
+/**
+ * Streams sentences to TTS as soon as each sentence completes during LLM token streaming,
+ * prefetching HTTP audio synthesis in parallel so playback starts on the first sentence.
+ */
+export function createStreamingTtsSession(params: {
+  tts: TtsSettings;
+  characterVoice?: string;
+  responseLanguage?: AiResponseLanguage;
+  onStart?: () => void;
+  onEnd?: () => void;
+}): StreamingTtsSession {
+  const {
+    tts,
+    characterVoice = "",
+    responseLanguage = "auto",
+    onStart,
+    onEnd,
+  } = params;
+
+  stopTtsPlayback();
+  const effectiveVoice = characterVoice.trim() || tts.voice.trim();
+  let spokenOffset = 0;
+  let cancelled = false;
+  let startedOnce = false;
+  const tasks: Array<() => Promise<void>> = [];
+  let draining: Promise<void> | null = null;
+
+  const drainQueue = async () => {
+    while (tasks.length > 0 && !cancelled) {
+      const next = tasks.shift();
+      if (next) {
+        await next();
+      }
+    }
+    draining = null;
+  };
+
+  const enqueueSentence = (sentence: string) => {
+    const clean = sentence.trim();
+    if (!clean || cancelled || !tts.enabled) return;
+
+    if (tts.provider === "webspeech") {
+      tasks.push(async () => {
+        if (cancelled) return;
+        await speakWithTtsBridge({
+          text: clean,
+          tts,
+          characterVoice: effectiveVoice,
+          responseLanguage,
+          onStart: () => {
+            if (!startedOnce) {
+              startedOnce = true;
+              onStart?.();
+            }
+          },
+        });
+      });
+    } else if (isTauriRuntime()) {
+      // Prefetch synthesis immediately in parallel while earlier sentences play
+      const synthPromise = invoke<TtsAudioResult>("tts_synthesize", {
+        provider: tts.provider,
+        endpoint: tts.endpoint,
+        text: clean,
+        voice: effectiveVoice,
+        speed: tts.speed,
+        lang: responseLanguage,
+      }).catch((err) => {
+        pushDevLog("system", "warn", `TTS prefetch gagal: ${String(err)}`);
+        return null;
+      });
+
+      tasks.push(async () => {
+        if (cancelled) return;
+        const audioRes = await synthPromise;
+        if (!audioRes || cancelled) return;
+        await new Promise<void>((resolve) => {
+          const audio = new Audio(
+            `data:${audioRes.mimeType};base64,${audioRes.audioBase64}`,
+          );
+          audio.volume = tts.volume;
+          activeAudio = audio;
+          audio.onplay = () => {
+            if (!startedOnce) {
+              startedOnce = true;
+              onStart?.();
+            }
+          };
+          audio.onended = () => {
+            if (activeAudio === audio) activeAudio = null;
+            resolve();
+          };
+          audio.onerror = () => {
+            if (activeAudio === audio) activeAudio = null;
+            resolve();
+          };
+          void audio.play().catch(() => {
+            if (activeAudio === audio) activeAudio = null;
+            resolve();
+          });
+        });
+      });
+    }
+
+    if (!draining) {
+      draining = drainQueue();
+    }
+  };
+
+  return {
+    pushAccumulated(accumulated: string) {
+      if (cancelled || !tts.enabled) return;
+      const pending = accumulated.slice(spokenOffset);
+      if (pending.length < 6) return;
+
+      SENTENCE_BOUNDARY_RE.lastIndex = 0;
+      let lastEnd = 0;
+      let match: RegExpExecArray | null;
+      while ((match = SENTENCE_BOUNDARY_RE.exec(pending)) !== null) {
+        const endIdx = match.index + match[0].length;
+        const chunk = pending.slice(lastEnd, endIdx).trim();
+        if (chunk.length >= 4) {
+          enqueueSentence(chunk);
+          lastEnd = endIdx;
+        }
+      }
+      if (lastEnd > 0) {
+        spokenOffset += lastEnd;
+      }
+    },
+    async finish(finalText: string) {
+      if (cancelled) return;
+      const tail = finalText.slice(spokenOffset).trim();
+      if (tail) {
+        spokenOffset = finalText.length;
+        enqueueSentence(tail);
+      }
+      if (draining) {
+        await draining;
+      }
+      if (!cancelled) {
+        onEnd?.();
+      }
+    },
+    cancel() {
+      cancelled = true;
+      tasks.length = 0;
+      stopTtsPlayback();
+      onEnd?.();
+    },
+  };
+}

@@ -14,7 +14,7 @@ import {
   sendCompanionChat,
   type InteractionReactionKind,
 } from "./services/chat";
-import { speakWithTtsBridge } from "./services/tts";
+import { createStreamingTtsSession, speakWithTtsBridge } from "./services/tts";
 import type { CharacterModelProfile } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
@@ -461,6 +461,30 @@ export function App() {
         setActiveEmotion("CURIOUS");
       }
 
+      const activeTpl =
+        settings.personaMode === "template" && settings.activeTemplateId
+          ? settings.characterTemplates.find(
+              (tpl) => tpl.id === settings.activeTemplateId && tpl.enabled,
+            )
+          : undefined;
+      const streamingTts =
+        settings.tts.enabled && settings.tts.autoSpeakReplies
+          ? createStreamingTtsSession({
+              tts: settings.tts,
+              characterVoice: activeTpl?.ttsVoice,
+              responseLanguage:
+                activeTpl && activeTpl.responseLanguage !== "auto"
+                  ? activeTpl.responseLanguage
+                  : settings.aiResponseLanguage,
+              onStart: () => {
+                if (settings.tts.syncLipSync) setIsSpeaking(true);
+              },
+              onEnd: () => {
+                setIsSpeaking(false);
+              },
+            })
+          : null;
+
       try {
         const result = await sendCompanionChat({
           settings,
@@ -473,14 +497,35 @@ export function App() {
             if (settings.showSpeechBubble) {
               setBubbleText(accumulated);
             }
+            streamingTts?.pushAccumulated(accumulated);
           },
         });
 
         const reply = result.content;
-        if (settings.showSpeechBubble) {
-          speakMock(reply, result.emotionTag);
-        } else {
+        if (streamingTts && !result.isFallback && result.errorReason !== "aborted") {
+          if (settings.showSpeechBubble) {
+            clearTimers();
+            setBubbleText(reply);
+            setBubbleKind("chat");
+            setBubbleReminderLabel(null);
+            setBubbleVisible(true);
+          }
           setActiveEmotion(result.emotionTag);
+          void streamingTts.finish(reply).then(() => {
+            if (settings.showSpeechBubble) {
+              hideTimerRef.current = window.setTimeout(() => {
+                setBubbleVisible(false);
+                setActiveEmotion("NEUTRAL");
+              }, 7500);
+            }
+          });
+        } else {
+          streamingTts?.cancel();
+          if (settings.showSpeechBubble) {
+            speakMock(reply, result.emotionTag);
+          } else {
+            setActiveEmotion(result.emotionTag);
+          }
         }
 
         if (inTauri && !result.isFallback && result.errorReason !== "aborted") {
