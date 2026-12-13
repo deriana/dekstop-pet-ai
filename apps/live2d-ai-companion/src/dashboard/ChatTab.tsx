@@ -1,6 +1,12 @@
+import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { emit } from "@tauri-apps/api/event";
 import type { PetOverlaySettings } from "../App";
 import { CustomSelect } from "../components/CustomSelect";
+import type {
+  ConversationSummaryItem,
+  MemoryFactItem,
+} from "../services/chat";
 import {
   getProviderPreset,
   isKnownDefaultEndpoint,
@@ -91,6 +97,37 @@ export function ChatTab({
   onOpenPersonaTab,
   showToast,
 }: ChatTabProps) {
+  const activeTemplateId =
+    settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
+  const [memoryFacts, setMemoryFacts] = useState<MemoryFactItem[]>([]);
+  const [memorySummary, setMemorySummary] = useState<ConversationSummaryItem | null>(
+    null,
+  );
+  const [newFactDraft, setNewFactDraft] = useState("");
+
+  const refreshMemory = useCallback(async () => {
+    if (!inTauri) return;
+    try {
+      const [facts, summary] = await Promise.all([
+        invoke<MemoryFactItem[]>("memory_list_facts", {
+          templateId: activeTemplateId,
+        }),
+        invoke<ConversationSummaryItem | null>("memory_get_summary", {
+          templateId: activeTemplateId,
+        }),
+      ]);
+      setMemoryFacts(facts);
+      setMemorySummary(summary);
+    } catch {
+      // Ignore outside Tauri
+    }
+  }, [activeTemplateId, inTauri]);
+
+  useEffect(() => {
+    if (chatSubTab === "memory") {
+      void refreshMemory();
+    }
+  }, [chatSubTab, refreshMemory]);
   return (
     <section className="dash-section">
       <div className="dash-section-head">
@@ -436,28 +473,116 @@ export function ChatTab({
       })()}
 
       {chatSubTab === "memory" && (
-        <div className="dash-card">
-          <h3>Memori Percakapan</h3>
-          <p className="dash-muted">
-            Riwayat chat saat ini disimpan di tabel{" "}
-            <code>chat_messages</code> SQLite ({chatMessages.length} pesan aktif). Long-Term
-            Memory disiapkan pada Fase 5.
-          </p>
-          <div className="dash-toggle-list">
-            <label className="dash-switch-row">
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="dash-card">
+            <div className="dash-card-head-row" style={{ marginBottom: 8 }}>
               <div>
-                <strong>SQLite Chat History (Aktif)</strong>
-                <small>Menyimpan riwayat percakapan di ruriru.db</small>
+                <h3 style={{ margin: 0 }}>Ringkasan Percakapan Bergulir</h3>
+                <p className="dash-muted" style={{ margin: "4px 0 0" }}>
+                  Ringkasan otomatis per karakter dari percakapan terakhir ({chatMessages.length} pesan sesi ini).
+                </p>
               </div>
-              <input type="checkbox" checked readOnly />
-            </label>
-            <label className="dash-switch-row">
-              <div>
-                <strong>Long-Term Memory Facts (Fase 5)</strong>
-                <small>Ekstraksi fakta &amp; ringkasan percakapan</small>
+              {memorySummary && (
+                <button
+                  type="button"
+                  className="dash-btn-secondary"
+                  onClick={async () => {
+                    if (!inTauri) return;
+                    await invoke("memory_clear_summary", {
+                      templateId: activeTemplateId,
+                    });
+                    setMemorySummary(null);
+                    showToast("Ringkasan percakapan dihapus");
+                  }}
+                >
+                  Hapus Ringkasan
+                </button>
+              )}
+            </div>
+            {memorySummary?.summary ? (
+              <pre
+                style={{
+                  margin: 0,
+                  whiteSpace: "pre-wrap",
+                  fontSize: 12,
+                  padding: "10px 12px",
+                  borderRadius: 8,
+                  background: "rgba(0,0,0,0.18)",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                }}
+              >
+                {memorySummary.summary}
+              </pre>
+            ) : (
+              <p className="dash-muted" style={{ margin: 0, fontSize: 12.5 }}>
+                Belum ada ringkasan bergulir untuk karakter ini. Mulai chat agar terbentuk otomatis.
+              </p>
+            )}
+          </div>
+
+          <div className="dash-card">
+            <h3>Fakta Memori Karakter ({memoryFacts.length})</h3>
+            <p className="dash-muted" style={{ marginBottom: 10 }}>
+              Fakta diekstrak otomatis secara asinkron dari obrolan (nama, kesukaan, latar belakang)
+              atau bisa ditambah/hapus manual.
+            </p>
+            <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+              <input
+                type="text"
+                value={newFactDraft}
+                onChange={(e) => setNewFactDraft(e.target.value)}
+                placeholder="Tambah fakta manual (mis. User suka teh hijau hangat)..."
+                style={{ flex: 1 }}
+              />
+              <button
+                type="button"
+                className="dash-btn-primary"
+                disabled={!newFactDraft.trim() || !inTauri}
+                onClick={async () => {
+                  const text = newFactDraft.trim();
+                  if (!text || !inTauri) return;
+                  const created = await invoke<MemoryFactItem>("memory_add_fact", {
+                    templateId: activeTemplateId,
+                    fact: text,
+                    category: "manual",
+                  });
+                  setMemoryFacts((prev) => [created, ...prev]);
+                  setNewFactDraft("");
+                  showToast("Fakta memori ditambahkan");
+                }}
+              >
+                + Tambah
+              </button>
+            </div>
+
+            {memoryFacts.length === 0 ? (
+              <p className="dash-muted" style={{ margin: 0, fontSize: 12.5 }}>
+                Belum ada fakta tersimpan untuk karakter ini.
+              </p>
+            ) : (
+              <div className="dash-toggle-list">
+                {memoryFacts.map((item) => (
+                  <div key={item.id} className="dash-switch-row" style={{ gap: 10 }}>
+                    <div style={{ flex: 1 }}>
+                      <strong>{item.fact}</strong>
+                      <small>{item.category}</small>
+                    </div>
+                    <button
+                      type="button"
+                      className="dash-btn-danger"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={async () => {
+                        if (!inTauri) return;
+                        await invoke("memory_delete_fact", { id: item.id });
+                        setMemoryFacts((prev) => prev.filter((f) => f.id !== item.id));
+                      }}
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                ))}
               </div>
-              <input type="checkbox" disabled />
-            </label>
+            )}
           </div>
         </div>
       )}

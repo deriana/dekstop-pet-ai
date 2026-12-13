@@ -5,7 +5,6 @@ import {
   appendChatMessageSQLite,
   normalizeChatMessages,
   resolvePersonaSystemPrompt,
-  type DatabaseSnapshot,
   type StoredChatMessage,
 } from "../utils/storage";
 import type { EmotionTag } from "../utils/emotions";
@@ -90,17 +89,61 @@ export function filterCharacterHistory<T extends ChatHistoryEntry>(
     .slice(-limit);
 }
 
+export interface MemoryFactItem {
+  id: string;
+  templateId: string;
+  fact: string;
+  category: string;
+  createdAt: number;
+}
+
+export interface ConversationSummaryItem {
+  templateId: string;
+  summary: string;
+  messageCount: number;
+  updatedAt: number;
+}
+
 async function loadCharacterHistoryFromSQLite(
   settings: PetOverlaySettings,
   limit = 6,
 ): Promise<StoredChatMessage[]> {
   if (!isTauriRuntime()) return [];
   try {
-    const snap = await invoke<DatabaseSnapshot>("db_load_state");
-    const normalized = normalizeChatMessages(snap.chatMessages);
-    return filterCharacterHistory(normalized, settings, limit);
+    const { activeTemplateId } = resolveCharacterChatContext(settings);
+    const rows = await invoke<StoredChatMessage[]>("db_load_character_history", {
+      templateId: activeTemplateId,
+      limit: Math.max(limit * 2, 12),
+    });
+    return filterCharacterHistory(normalizeChatMessages(rows), settings, limit);
   } catch {
     return [];
+  }
+}
+
+async function loadCharacterMemoryPrompt(templateId: string): Promise<string> {
+  if (!isTauriRuntime()) return "";
+  try {
+    const [facts, summary] = await Promise.all([
+      invoke<MemoryFactItem[]>("memory_list_facts", { templateId }).catch(() => []),
+      invoke<ConversationSummaryItem | null>("memory_get_summary", {
+        templateId,
+      }).catch(() => null),
+    ]);
+    const parts: string[] = [];
+    if (summary?.summary?.trim()) {
+      parts.push(`Ringkasan percakapan terakhir:\n${summary.summary.trim()}`);
+    }
+    if (facts.length > 0) {
+      const factLines = facts
+        .slice(0, 12)
+        .map((f) => `- ${f.fact}`)
+        .join("\n");
+      parts.push(`Fakta tentang user:\n${factLines}`);
+    }
+    return parts.length > 0 ? `[Memori Karakter]\n${parts.join("\n\n")}` : "";
+  } catch {
+    return "";
   }
 }
 
@@ -141,16 +184,23 @@ export async function sendCompanionChat({
   const petId = `p-${now + 1}`;
   const ctx = resolveCharacterChatContext(settings);
 
-  const historySnapshot = history
-    ? filterCharacterHistory(history, settings, 6)
-    : await loadCharacterHistoryFromSQLite(settings, 6);
+  const [historySnapshot, memoryPrompt] = await Promise.all([
+    history
+      ? Promise.resolve(filterCharacterHistory(history, settings, 6))
+      : loadCharacterHistoryFromSQLite(settings, 6),
+    loadCharacterMemoryPrompt(ctx.activeTemplateId),
+  ]);
+
+  const effectiveSystemPrompt = [ctx.systemPrompt, memoryPrompt]
+    .filter(Boolean)
+    .join("\n\n");
 
   const result = await sendBasicOllamaChat({
     endpoint: settings.ollamaEndpoint,
     model: ctx.effectiveModel,
     provider: settings.aiProvider,
     apiKey: settings.apiKey,
-    systemPrompt: ctx.systemPrompt,
+    systemPrompt: effectiveSystemPrompt,
     personaMode: settings.personaMode,
     responseLanguage: ctx.effectiveLanguage,
     userText,
@@ -182,6 +232,11 @@ export async function sendCompanionChat({
       result.content,
       ctx.activeTemplateId,
     );
+    void invoke("memory_process_turn", {
+      templateId: ctx.activeTemplateId,
+      userText,
+      assistantText: result.content,
+    }).catch(() => {});
   }
 
   return {
