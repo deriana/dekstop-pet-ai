@@ -336,12 +336,53 @@ export function PersonaTab({
     setTplPrompt("");
   };
 
+  const resolveArchetypePayload = (
+    arch: string,
+    fallback: PersonaPayload,
+  ): PersonaPayload => {
+    const customMatch = settings.customPersonas.find(
+      (cp) => cp.id === arch || cp.name === arch,
+    );
+    return customMatch?.payload ?? PERSONA_PRESET_PAYLOADS[arch] ?? fallback;
+  };
+
+  const syncBuilderToArchetype = (
+    arch: string,
+    nameOverride?: string,
+    roleOverride?: string,
+    existingPayload?: PersonaPayload,
+  ) => {
+    const base = existingPayload ?? resolveArchetypePayload(arch, pp);
+    const merged: PersonaPayload = {
+      ...base,
+      identity: {
+        ...base.identity,
+        ...(nameOverride?.trim() ? { name: nameOverride.trim() } : {}),
+        ...(roleOverride?.trim() ? { role: roleOverride.trim() } : {}),
+      },
+    };
+    patchPetSettings({
+      personaPreset: arch,
+      personaPayload: merged,
+      systemPrompt: compileSystemPromptFromPayload(merged),
+    });
+  };
+
   const handleSaveTemplate = () => {
     const name = tplName.trim();
     if (!name) return;
     const effectivePrompt = tplPersonaSource === "raw" ? tplPrompt : "";
-    const embeddedPayload =
-      tplPersonaSource === "builder" ? settings.personaPayload : undefined;
+    const embeddedPayload: PersonaPayload | undefined =
+      tplPersonaSource === "builder"
+        ? {
+            ...settings.personaPayload,
+            identity: {
+              ...settings.personaPayload.identity,
+              name,
+              ...(tplBackstory.trim() ? { role: tplBackstory.trim() } : {}),
+            },
+          }
+        : undefined;
 
     if (editingTplId) {
       const nextList = settings.characterTemplates.map((tpl) =>
@@ -398,15 +439,20 @@ export function PersonaTab({
   };
 
   const handleEditTemplate = (tpl: CharacterTemplateItem) => {
+    const nextSrc = tpl.personaSource ?? (tpl.systemPrompt.trim() ? "raw" : "none");
+    const nextArch = tpl.personaArchetype || "Playful";
     setEditingTplId(tpl.id);
     setTplName(tpl.name);
     setTplBackstory(tpl.backstory || "");
     setTplModel(tpl.llmModel);
     setTplLang(tpl.responseLanguage);
     setTplTtsVoice(tpl.ttsVoice);
-    setTplPersonaSource(tpl.personaSource ?? (tpl.systemPrompt.trim() ? "raw" : "none"));
-    setTplArchetype(tpl.personaArchetype || "Playful");
+    setTplPersonaSource(nextSrc);
+    setTplArchetype(nextArch);
     setTplPrompt(tpl.systemPrompt);
+    if (nextSrc === "builder") {
+      syncBuilderToArchetype(nextArch, tpl.name, tpl.backstory, tpl.personaPayload);
+    }
   };
 
   const handleActivateTemplate = (tpl: CharacterTemplateItem) => {
@@ -519,15 +565,6 @@ export function PersonaTab({
     patchPetSettings({
       personaPayload: next,
       systemPrompt: compileSystemPromptFromPayload(next),
-    });
-  };
-
-  const applyPreset = (name: string) => {
-    const presetPayload = PERSONA_PRESET_PAYLOADS[name] ?? pp;
-    patchPetSettings({
-      personaPreset: name,
-      personaPayload: presetPayload,
-      systemPrompt: PERSONA_PROMPTS[name] ?? compileSystemPromptFromPayload(presetPayload),
     });
   };
 
@@ -752,7 +789,11 @@ export function PersonaTab({
                   <select
                     className="dash-input"
                     value={tplArchetype}
-                    onChange={(e) => setTplArchetype(e.target.value)}
+                    onChange={(e) => {
+                      const nextArch = e.target.value;
+                      setTplArchetype(nextArch);
+                      syncBuilderToArchetype(nextArch, tplName, tplBackstory);
+                    }}
                   >
                     {Object.keys(PERSONA_PROMPTS).map((p) => (
                       <option key={p} value={p}>
@@ -928,58 +969,24 @@ export function PersonaTab({
       {subTab === "identity" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div className="dash-card">
-            <h3>Preset Persona (Tersimpan di SQLite)</h3>
-            <div className="dash-chip-grid" style={{ marginBottom: 14 }}>
-              {Object.keys(PERSONA_PROMPTS).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  className={`dash-chip-btn ${settings.personaPreset === p ? "is-active" : ""}`}
-                  onClick={() => applyPreset(p)}
-                >
-                  {p}
-                </button>
-              ))}
-              {settings.customPersonas.map((cp) => (
-                <button
-                  key={cp.id}
-                  type="button"
-                  className={`dash-chip-btn ${
-                    settings.personaPreset === cp.name ? "is-active" : ""
-                  }`}
-                  onClick={() => applyCustomPreset(cp)}
-                >
-                  ★ {cp.name}
-                </button>
-              ))}
-            </div>
+            <h3 style={{ marginBottom: 4 }}>
+              {language === "English"
+                ? `Personality Details — ${tplName.trim() || activeTpl?.name || "Character"} (${tplArchetype})`
+                : language === "日本語"
+                  ? `性格詳細 — ${tplName.trim() || activeTpl?.name || "キャラクター"} (${tplArchetype})`
+                  : `Detail Kepribadian — ${tplName.trim() || activeTpl?.name || "Karakter"} (${tplArchetype})`}
+            </h3>
+            <p className="dash-muted" style={{ fontSize: 12, marginTop: 0, marginBottom: 12 }}>
+              {language === "English"
+                ? "Changes here apply directly to the character profile above (no duplicate name/preset needed)."
+                : language === "日本語"
+                  ? "ここでの変更は上のキャラクタープロフィールに直接反映されます。"
+                  : "Perubahan di bawah ini langsung dipakai oleh Character Profile di atas (nama & preset mengikuti pilihan di atas)."}
+            </p>
 
             <div className="dash-grid-2">
               <label className="dash-field">
-                <span>Persona ID</span>
-                <input
-                  type="text"
-                  value={pp.persona_id}
-                  onChange={(e) => updatePayload({ ...pp, persona_id: e.target.value })}
-                  placeholder="tsundere_assistant_01"
-                />
-              </label>
-              <label className="dash-field">
-                <span>Nama Karakter (identity.name)</span>
-                <input
-                  type="text"
-                  value={pp.identity.name}
-                  onChange={(e) =>
-                    updatePayload({
-                      ...pp,
-                      identity: { ...pp.identity, name: e.target.value },
-                    })
-                  }
-                  placeholder="Aira / Ruriru"
-                />
-              </label>
-              <label className="dash-field">
-                <span>Peran (identity.role)</span>
+                <span>{language === "English" ? "Role" : "Peran (Role)"}</span>
                 <input
                   type="text"
                   value={pp.identity.role}

@@ -528,9 +528,9 @@ export function resolvePersonaSystemPrompt(
         ? settings.customPersonas.find((cp) => cp.id === arch || cp.name === arch)
         : undefined;
       const basePayload: PersonaPayload =
+        active.personaPayload ??
         customMatch?.payload ??
         (arch && PERSONA_PRESET_PAYLOADS[arch] ? PERSONA_PRESET_PAYLOADS[arch] : undefined) ??
-        active.personaPayload ??
         settings.personaPayload;
       const mergedPayload: PersonaPayload = {
         ...basePayload,
