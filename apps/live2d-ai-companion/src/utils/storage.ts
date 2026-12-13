@@ -1261,6 +1261,11 @@ export function loadPersistedState(): PersistedAppState {
 }
 
 let pendingDbSaveTimer: number | null = null;
+let inMemoryState: PersistedAppState | null = null;
+
+export function syncInMemoryPersistedState(state: PersistedAppState): void {
+  inMemoryState = state;
+}
 
 function mirrorToLocalCache(state: PersistedAppState): void {
   if (typeof window === "undefined") return;
@@ -1289,7 +1294,7 @@ function mirrorToLocalCache(state: PersistedAppState): void {
  */
 export function savePersistedState(patch: Partial<PersistedAppState>): void {
   if (typeof window === "undefined") return;
-  const current = loadPersistedState();
+  const current = inMemoryState ?? loadPersistedState();
   const next: PersistedAppState = {
     settings: patch.settings
       ? sanitizeSettings({ ...current.settings, ...patch.settings })
@@ -1315,6 +1320,7 @@ export function savePersistedState(patch: Partial<PersistedAppState>): void {
         : current.language,
   };
 
+  inMemoryState = next;
   mirrorToLocalCache(next);
 
   if (isTauriEnv()) {
@@ -1323,7 +1329,7 @@ export function savePersistedState(patch: Partial<PersistedAppState>): void {
     }
     pendingDbSaveTimer = window.setTimeout(() => {
       pendingDbSaveTimer = null;
-      const latest = loadPersistedState();
+      const latest = inMemoryState ?? next;
       void invoke("db_save_state", {
         payload: {
           stateJson: {
@@ -1364,6 +1370,7 @@ export async function hydrateFromSQLite(): Promise<{
     };
 
     if (!snap.hasSavedState) {
+      inMemoryState = cached;
       // First SQLite boot: migrate any existing localStorage data cleanly into ruriru.db
       await invoke("db_save_state", {
         payload: {
@@ -1385,6 +1392,7 @@ export async function hydrateFromSQLite(): Promise<{
     }
 
     const restored = sanitizePersistedState(snap.stateJson, snap.customModels);
+    inMemoryState = restored;
     mirrorToLocalCache(restored);
     return {
       state: restored,
@@ -1437,6 +1445,7 @@ export async function clearTemplateChatMessagesSQLite(templateId: string): Promi
 }
 
 export function clearPersistedState(): void {
+  inMemoryState = null;
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(STORAGE_KEY);
