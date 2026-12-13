@@ -71,7 +71,6 @@ type SidebarTab =
   | "animation"
   | "persona"
   | "chat"
-  | "voice"
   | "environment"
   | "settings"
   | "editor"
@@ -187,11 +186,6 @@ export function DashboardApp() {
     el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [chatMessages, activeTab, chatSubTab]);
 
-  const [mockTtsEngine, setMockTtsEngine] = useState<string>("VOICEVOX (Mock)");
-  const [mockTtsSpeed, setMockTtsSpeed] = useState<number>(1.0);
-  const [mockTtsPitch, setMockTtsPitch] = useState<number>(0.0);
-  const [mockAutoHideFullscreen, setMockAutoHideFullscreen] = useState<boolean>(true);
-  const [mockWindStrength, setMockWindStrength] = useState<number>(0.35);
   const [liveFps, setLiveFps] = useState<number | null>(null);
   const [dbHydrated, setDbHydrated] = useState<boolean>(!inTauri);
   const [bootVisible, setBootVisible] = useState<boolean>(true);
@@ -692,7 +686,6 @@ export function DashboardApp() {
     { id: "chat", label: t.nav.chat },
     { id: "animation", label: t.nav.animation },
     { id: "persona", label: t.nav.persona },
-    { id: "voice", label: t.nav.voice, badge: "Preview" },
     { id: "environment", label: t.nav.environment },
     { id: "editor", label: t.nav.editor },
     { id: "settings", label: t.nav.settings },
@@ -1844,94 +1837,6 @@ export function DashboardApp() {
             </section>
           )}
 
-          {/* TAB 4: VOICE & LIP SYNC */}
-          {activeTab === "voice" && (
-            <section className="dash-section">
-              <div className="dash-section-head">
-                <h1>{t.sections.voice}</h1>
-                <span className="dash-badge-live">{t.common.active}</span>
-              </div>
-
-              <div className="dash-card">
-                <div className="dash-form-stack">
-                  <div className="dash-field">
-                    <span>{t.tabs.voice.ttsEngine}</span>
-                    <CustomSelect
-                      ariaLabel={t.tabs.voice.ttsEngine}
-                      value={mockTtsEngine}
-                      onChange={(val) => {
-                        setMockTtsEngine(val);
-                        pushDevLog(
-                          "tts",
-                          "info",
-                          logText(
-                            `Engine TTS diubah ke ${val}`,
-                            `TTS engine changed to ${val}`,
-                            `TTS エンジンを変更: ${val}`,
-                          ),
-                        );
-                      }}
-                      options={[
-                        { value: "VOICEVOX (Mock)", label: "VOICEVOX (Mock)" },
-                        { value: "AivisSpeech (Mock)", label: "AivisSpeech (Mock)" },
-                        { value: "Edge TTS (Mock)", label: "Edge TTS (Mock)" },
-                        { value: "Off (Lip-Sync Simulation Only)", label: "Off (Lip-Sync Simulation Only)" },
-                      ]}
-                    />
-                  </div>
-
-                  <div className="dash-control-group">
-                    <div className="dash-range-head">
-                      <span>{t.tabs.voice.speechSpeed}</span>
-                      <strong>{mockTtsSpeed.toFixed(2)}x</strong>
-                    </div>
-                    <input
-                      type="range"
-                      min="0.6"
-                      max="1.5"
-                      step="0.05"
-                      value={mockTtsSpeed}
-                      onChange={(e) => setMockTtsSpeed(Number(e.target.value))}
-                    />
-                  </div>
-
-                  <div className="dash-control-group">
-                    <div className="dash-range-head">
-                      <span>{t.tabs.voice.speechPitch}</span>
-                      <strong>{mockTtsPitch.toFixed(2)}</strong>
-                    </div>
-                    <input
-                      type="range"
-                      min="-0.5"
-                      max="0.5"
-                      step="0.05"
-                      value={mockTtsPitch}
-                      onChange={(e) => setMockTtsPitch(Number(e.target.value))}
-                    />
-                  </div>
-                </div>
-
-                <div style={{ marginTop: 14 }}>
-                  <button
-                    type="button"
-                    className="dash-btn-primary"
-                    onClick={() => {
-                      if (inTauri) {
-                        void emit(PET_EVENTS.MOCK_USER_SEND, {
-                          text: "Tes lip sync",
-                          reply: "Tes satu dua tiga~ Mulut aku gerak ngikutin simulasi lip-sync nih!",
-                        }).catch(() => {});
-                      }
-                      showToast("Lip-sync simulation sent to character");
-                    }}
-                  >
-                    {t.tabs.voice.testLipSync}
-                  </button>
-                </div>
-              </div>
-            </section>
-          )}
-
           {/* TAB 5: ENVIRONMENT */}
           {activeTab === "environment" && (
             <section className="dash-section">
@@ -1942,17 +1847,6 @@ export function DashboardApp() {
 
               <div className="dash-card">
                 <div className="dash-toggle-list">
-                  <label className="dash-switch-row">
-                    <div>
-                      <strong>{t.tabs.environment.autoHideTitle}</strong>
-                      <small>{t.tabs.environment.autoHideDesc}</small>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={mockAutoHideFullscreen}
-                      onChange={(e) => setMockAutoHideFullscreen(e.target.checked)}
-                    />
-                  </label>
                   <label className="dash-switch-row">
                     <div>
                       <strong>{t.tabs.environment.snapTaskbarTitle}</strong>
@@ -2011,21 +1905,6 @@ export function DashboardApp() {
                       </button>
                     </div>
                   </div>
-                </div>
-
-                <div className="dash-control-group" style={{ marginTop: 12 }}>
-                  <div className="dash-range-head">
-                    <span>Physics Wind Strength (Mock)</span>
-                    <strong>{Math.round(mockWindStrength * 100)}%</strong>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.05"
-                    value={mockWindStrength}
-                    onChange={(e) => setMockWindStrength(Number(e.target.value))}
-                  />
                 </div>
               </div>
             </section>

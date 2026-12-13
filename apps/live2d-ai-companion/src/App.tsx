@@ -766,20 +766,8 @@ export function App() {
                   }
                 }}
                 placeholder={t.petOverlay.inputPlaceholder}
-                aria-label="Tulis pesan mock ke karakter"
+                aria-label="Tulis pesan ke karakter"
               />
-              <button
-                type="button"
-                className="miri-bar-icon is-muted"
-                disabled
-                title="Voice input (Mock UI)"
-              >
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="9" y="3" width="6" height="11" rx="3" />
-                  <path d="M5 11a7 7 0 0 0 14 0" />
-                  <line x1="12" y1="18" x2="12" y2="21" />
-                </svg>
-              </button>
               <button
                 type="button"
                 className="miri-bar-icon"
