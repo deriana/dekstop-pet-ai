@@ -73,9 +73,9 @@ Daftar tugas lengkap hasil audit (Fase 0 – Fase 6 untuk aplikasi desktop `deks
 
 ## Fase 5 — Memori (`dekstop-pet-ai`)
 
-- [ ] **5.1** Isolasi window riwayat chat per karakter + indeks di SQLite (`src-tauri/src/db.rs`) (`F-047`)
-- [ ] **5.2** Tambah tabel `memory_facts` + ekstraksi fakta asinkron + UI daftar/hapus (`src-tauri/src/memory.rs`) (`F-047`)
-- [ ] **5.3** Tambah ringkasan percakapan bergulir (`src-tauri/src/memory.rs`) (`F-047`)
+- [x] **5.1** Isolasi window riwayat chat per karakter + indeks di SQLite (`src-tauri/src/db.rs`) (`F-047`)
+- [x] **5.2** Tambah tabel `memory_facts` + ekstraksi fakta asinkron + UI daftar/hapus (`src-tauri/src/memory.rs`) (`F-047`)
+- [x] **5.3** Tambah ringkasan percakapan bergulir (`src-tauri/src/memory.rs`) (`F-047`)
 
 ---
 
