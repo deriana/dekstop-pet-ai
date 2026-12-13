@@ -88,14 +88,14 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   background: transparent !important;
 }
 
-/* Compact speech bubble anchored just above character's hat, growing upward */
+/* Compact speech bubble anchored just above character's head, growing upward within viewport */
 .miri-speech-anchor {
   position: absolute;
-  bottom: 83%;
+  bottom: 77%;
   left: 50%;
   transform: translateX(-50%);
   z-index: 10;
-  width: min(248px, calc(100% - 16px));
+  width: min(292px, calc(100% - 14px));
   pointer-events: none;
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
@@ -115,13 +115,17 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   background: rgba(24, 27, 34, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 12px;
-  padding: 7px 11px;
+  padding: 8px 12px;
   font-size: 12px;
-  line-height: 1.38;
+  line-height: 1.4;
   color: #f1f5f9;
   text-align: center;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
   word-break: break-word;
+  max-height: calc(23vh - 10px);
+  overflow-y: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
 }
 
 .miri-speech-bubble::after {
