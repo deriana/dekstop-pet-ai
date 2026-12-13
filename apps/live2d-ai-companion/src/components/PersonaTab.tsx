@@ -8,6 +8,7 @@ import {
   PERSONA_PROMPTS,
   type AiResponseLanguage,
   type CharacterTemplateItem,
+  type CustomPersonaItem,
   type PersonaMode,
   type PersonaPayload,
   type ProfilePersonaSource,
@@ -335,6 +336,8 @@ export function PersonaTab({
   );
   const [importJsonDraft, setImportJsonDraft] = useState("");
   const [showImportBox, setShowImportBox] = useState(false);
+  const [showSaveStyle, setShowSaveStyle] = useState(false);
+  const [newStyleName, setNewStyleName] = useState("");
 
   const activeMode: PersonaMode =
     settings.personaMode ?? (settings.personaPluginEnabled ? "builder" : "off");
@@ -924,45 +927,150 @@ export function PersonaTab({
               />
             )}
 
-            {tplPersonaSource === "builder" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>{c.builderLabel}</span>
-                  <select
-                    className="dash-input"
-                    value={tplArchetype}
-                    onChange={(e) => {
-                      const nextArch = e.target.value;
-                      setTplArchetype(nextArch);
-                      setTplPayload(
-                        resolveArchetypePayload(nextArch, createBlankPersonaPayload()),
-                      );
-                    }}
-                  >
-                    <option value="Custom">
-                      {language === "English"
-                        ? "Custom (Blank — Full Manual Control)"
-                        : "Custom (Kosong — Atur Sendiri)"}
-                    </option>
-                    {Object.keys(PERSONA_PROMPTS).map((p) => (
-                      <option key={p} value={p}>
-                        {p}
-                      </option>
-                    ))}
-                    {settings.customPersonas.map((cp) => (
-                      <option key={cp.id} value={cp.id}>
-                        ★ {cp.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                  {language === "English"
-                    ? `Editing traits, speech & live preview for "${tplName.trim() || "this character"}" (${tplArchetype}).`
-                    : `Mengatur traits, gaya bicara & preview untuk "${tplName.trim() || "karakter ini"}" (${tplArchetype}).`}
-                </p>
-              </div>
-            )}
+            {tplPersonaSource === "builder" && (() => {
+              const selectedCustomStyle = settings.customPersonas.find(
+                (cp) => cp.id === tplArchetype,
+              );
+              const handleSaveGlobalStyle = () => {
+                const styleName = newStyleName.trim();
+                if (!styleName) return;
+                const stylePayload: PersonaPayload = {
+                  ...pp,
+                  persona_id: "",
+                  identity: { name: "", role: "", archetype: styleName },
+                };
+                const item: CustomPersonaItem = {
+                  id: `style-${Date.now()}`,
+                  name: styleName,
+                  prompt: compileSystemPromptFromPayload(stylePayload, tplLang),
+                  payload: stylePayload,
+                };
+                patchPetSettings({
+                  customPersonas: [...settings.customPersonas, item],
+                });
+                setTplArchetype(item.id);
+                setNewStyleName("");
+                setShowSaveStyle(false);
+                showToast(
+                  language === "English"
+                    ? `Global style "${styleName}" saved`
+                    : `Style "${styleName}" disimpan`,
+                );
+              };
+              const handleDeleteGlobalStyle = () => {
+                if (!selectedCustomStyle) return;
+                patchPetSettings({
+                  customPersonas: settings.customPersonas.filter(
+                    (cp) => cp.id !== selectedCustomStyle.id,
+                  ),
+                });
+                setTplArchetype("Custom");
+                showToast(
+                  language === "English"
+                    ? `Global style "${selectedCustomStyle.name}" deleted`
+                    : `Style "${selectedCustomStyle.name}" dihapus`,
+                );
+              };
+
+              return (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                    <span style={{ fontWeight: 600 }}>{c.builderLabel}</span>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <select
+                        className="dash-input"
+                        style={{ flex: 1, minWidth: 180 }}
+                        value={tplArchetype}
+                        onChange={(e) => {
+                          const nextArch = e.target.value;
+                          setTplArchetype(nextArch);
+                          setTplPayload(
+                            resolveArchetypePayload(nextArch, createBlankPersonaPayload()),
+                          );
+                        }}
+                      >
+                        <option value="Custom">
+                          {language === "English"
+                            ? "Custom (Blank — Full Manual Control)"
+                            : "Custom (Kosong — Atur Sendiri)"}
+                        </option>
+                        {Object.keys(PERSONA_PROMPTS).map((p) => (
+                          <option key={p} value={p}>
+                            {p}
+                          </option>
+                        ))}
+                        {settings.customPersonas.map((cp) => (
+                          <option key={cp.id} value={cp.id}>
+                            ★ {cp.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => setShowSaveStyle((v) => !v)}
+                      >
+                        {language === "English"
+                          ? "+ Save as Style"
+                          : language === "日本語"
+                            ? "+ スタイル保存"
+                            : "+ Simpan Style"}
+                      </button>
+                      {selectedCustomStyle && (
+                        <button
+                          type="button"
+                          className="dash-btn-danger"
+                          onClick={handleDeleteGlobalStyle}
+                        >
+                          {language === "English" ? "Delete Style" : "Hapus Style"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {showSaveStyle && (
+                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                      <input
+                        type="text"
+                        className="dash-input"
+                        style={{ flex: 1, minWidth: 180 }}
+                        value={newStyleName}
+                        onChange={(e) => setNewStyleName(e.target.value)}
+                        placeholder={
+                          language === "English"
+                            ? "Style name (e.g. Kuudere, Sarcastic)..."
+                            : "Nama style baru (mis. Kuudere, Santai)..."
+                        }
+                      />
+                      <button
+                        type="button"
+                        className="dash-btn-primary"
+                        disabled={!newStyleName.trim()}
+                        onClick={handleSaveGlobalStyle}
+                      >
+                        {language === "English" ? "Save" : "Simpan"}
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => {
+                          setShowSaveStyle(false);
+                          setNewStyleName("");
+                        }}
+                      >
+                        {c.cancel}
+                      </button>
+                    </div>
+                  )}
+
+                  <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
+                    {language === "English"
+                      ? `Editing traits, speech & live preview for "${tplName.trim() || "this character"}" (${selectedCustomStyle?.name ?? tplArchetype}).`
+                      : `Mengatur traits, gaya bicara & preview untuk "${tplName.trim() || "karakter ini"}" (${selectedCustomStyle?.name ?? tplArchetype}).`}
+                  </p>
+                </div>
+              );
+            })()}
 
             {tplPersonaSource === "builder" && (
       <div style={{ marginTop: 6 }}>
