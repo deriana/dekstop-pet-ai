@@ -4,6 +4,7 @@ mod crypto;
 mod db;
 mod fs_bridge;
 mod models;
+mod secrets;
 
 use std::{
     sync::{
@@ -1097,6 +1098,7 @@ pub fn run() {
             models::delete_custom_model,
             db::db_load_state,
             db::db_save_state,
+            db::db_patch_settings,
             db::db_append_chat_message,
             db::db_clear_chat_messages,
             db::db_clear_chat_messages_for_template,
@@ -1109,6 +1111,10 @@ pub fn run() {
             ai::ollama_tags,
             ai::ai_chat,
             ai::ai_cancel,
+            ai::ai_test_connection,
+            secrets::secrets_set_api_key,
+            secrets::secrets_has_api_key,
+            secrets::secrets_clear_api_key,
             apps::scan_installed_apps,
             fs_bridge::pick_allowed_folder
         ])

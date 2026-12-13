@@ -1,3 +1,5 @@
+import { invoke } from "@tauri-apps/api/core";
+import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import { checkOllamaConnection } from "./ollama";
 import { logText, pushDevLog } from "../utils/devLog";
 
@@ -213,6 +215,27 @@ export async function testAiConnection({
   const preset = getProviderPreset(provider);
   const trimmedKey = apiKey.trim();
   const targetEndpoint = normalizeHttpBase(endpoint, preset.defaultEndpoint);
+
+  if (isTauriRuntime()) {
+    try {
+      const res = await invoke<AiConnectionTestResult>("ai_test_connection", {
+        provider: toStableProviderId(provider),
+        endpoint: targetEndpoint,
+        apiKey: trimmedKey,
+      });
+      pushDevLog(
+        "api",
+        res.ok ? "info" : "warn",
+        res.message,
+        targetEndpoint,
+      );
+      return res;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      pushDevLog("api", "error", `Tes koneksi gagal: ${msg}`, targetEndpoint);
+      return { ok: false, models: [], message: msg };
+    }
+  }
 
   pushDevLog(
     "api",

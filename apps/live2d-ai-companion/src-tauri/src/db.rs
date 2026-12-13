@@ -80,62 +80,86 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
         "
         PRAGMA journal_mode = WAL;
         PRAGMA foreign_keys = ON;
-
-        CREATE TABLE IF NOT EXISTS schema_meta (
-            key TEXT PRIMARY KEY,
-            value TEXT NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS app_settings (
-            key TEXT PRIMARY KEY,
-            value_json TEXT NOT NULL,
-            updated_at INTEGER NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS custom_models (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            subtitle TEXT NOT NULL,
-            model_url TEXT NOT NULL,
-            format TEXT NOT NULL,
-            source TEXT NOT NULL DEFAULT 'custom',
-            created_at INTEGER NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS chat_messages (
-            id TEXT PRIMARY KEY,
-            model_id TEXT NOT NULL,
-            template_id TEXT NOT NULL DEFAULT '',
-            sender TEXT NOT NULL,
-            text TEXT NOT NULL,
-            created_at INTEGER NOT NULL
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_chat_messages_created
-            ON chat_messages(created_at);
-
-        CREATE TABLE IF NOT EXISTS notes (
-            id TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            content TEXT NOT NULL,
-            created_at INTEGER NOT NULL,
-            updated_at INTEGER NOT NULL
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_notes_updated
-            ON notes(updated_at DESC);
         ",
     )
-    .map_err(|e| format!("Gagal menginisialisasi skema SQLite: {e}"))?;
+    .map_err(|e| format!("Gagal mengatur PRAGMA SQLite: {e}"))?;
 
-    // Backfill migration for existing ruriru.db files created before template_id
-    let _ = conn.execute(
-        "ALTER TABLE chat_messages ADD COLUMN template_id TEXT NOT NULL DEFAULT ''",
-        [],
-    );
+    let user_version: i64 = conn
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap_or(0);
+
+    if user_version < 1 {
+        conn.execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS schema_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value_json TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS custom_models (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                subtitle TEXT NOT NULL,
+                model_url TEXT NOT NULL,
+                format TEXT NOT NULL,
+                source TEXT NOT NULL DEFAULT 'custom',
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id TEXT PRIMARY KEY,
+                model_id TEXT NOT NULL,
+                template_id TEXT NOT NULL DEFAULT '',
+                sender TEXT NOT NULL,
+                text TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_chat_messages_created
+                ON chat_messages(created_at);
+
+            CREATE TABLE IF NOT EXISTS notes (
+                id TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                content TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_notes_updated
+                ON notes(updated_at DESC);
+            ",
+        )
+        .map_err(|e| format!("Gagal menginisialisasi skema SQLite v1: {e}"))?;
+
+        let _ = conn.execute(
+            "ALTER TABLE chat_messages ADD COLUMN template_id TEXT NOT NULL DEFAULT ''",
+            [],
+        );
+
+        conn.execute_batch("PRAGMA user_version = 1;")
+            .map_err(|e| format!("Gagal menulis user_version = 1: {e}"))?;
+    }
+
+    if user_version < 2 {
+        conn.execute_batch(
+            "
+            CREATE INDEX IF NOT EXISTS idx_chat_messages_template_created
+                ON chat_messages(template_id, created_at);
+            PRAGMA user_version = 2;
+            ",
+        )
+        .map_err(|e| format!("Gagal migrasi skema SQLite v2: {e}"))?;
+    }
 
     conn.execute(
-        "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', '1')",
+        "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', '2')",
         [],
     )
     .map_err(|e| format!("Gagal menulis schema_meta: {e}"))?;
@@ -206,6 +230,15 @@ fn read_snapshot_locked(
         .and_then(|s| serde_json::from_str::<Value>(s).ok());
     if let (Some(ref mut val), Some(key)) = (&mut state_json, decrypt_key) {
         let _ = transform_api_key_in_state(val, key, false);
+        // Migrate any legacy DB-stored apiKey into OS keyring and keep it out of frontend snapshots
+        if let Some(api_key_val) = val.pointer_mut("/settings/apiKey") {
+            if let Some(raw_key) = api_key_val.as_str() {
+                if !raw_key.trim().is_empty() && crate::secrets::get_api_key_internal().is_none() {
+                    let _ = crate::secrets::store_api_key_internal(raw_key);
+                }
+            }
+            *api_key_val = Value::String(String::new());
+        }
     }
     let has_saved_state = state_json.is_some();
 
@@ -301,10 +334,19 @@ pub fn db_load_state(db: State<'_, DatabaseState>) -> Result<DatabaseSnapshot, S
 
 #[tauri::command]
 pub fn db_save_state(
+    app: AppHandle,
     db: State<'_, DatabaseState>,
     payload: SaveStateInput,
 ) -> Result<(), String> {
     let mut state_to_store = payload.state_json;
+    if let Some(api_key_val) = state_to_store.pointer_mut("/settings/apiKey") {
+        if let Some(raw_key) = api_key_val.as_str() {
+            if !raw_key.trim().is_empty() {
+                let _ = crate::secrets::store_api_key_internal(raw_key);
+            }
+        }
+        *api_key_val = Value::String(String::new());
+    }
     transform_api_key_in_state(&mut state_to_store, &db.cipher_key, true)?;
 
     let mut conn = db
@@ -349,7 +391,79 @@ pub fn db_save_state(
 
     tx.commit()
         .map_err(|e| format!("Gagal commit transaksi SQLite: {e}"))?;
+
+    if let Ok(snapshot) = read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key), Some(200)) {
+        let _ = app.emit("state-changed", &snapshot);
+    }
     Ok(())
+}
+
+fn merge_json_object(target: &mut Value, patch: &Value) {
+    if let (Some(t_map), Some(p_map)) = (target.as_object_mut(), patch.as_object()) {
+        for (k, v) in p_map {
+            if v.is_object() {
+                if let Some(existing) = t_map.get_mut(k) {
+                    if existing.is_object() {
+                        merge_json_object(existing, v);
+                        continue;
+                    }
+                }
+            }
+            t_map.insert(k.clone(), v.clone());
+        }
+    }
+}
+
+#[tauri::command]
+pub fn db_patch_settings(
+    app: AppHandle,
+    db: State<'_, DatabaseState>,
+    patch: Value,
+) -> Result<DatabaseSnapshot, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+
+    let existing_raw: Option<String> = conn
+        .query_row(
+            "SELECT value_json FROM app_settings WHERE key = 'app_state'",
+            [],
+            |row| row.get(0),
+        )
+        .ok();
+
+    let mut current_state = existing_raw
+        .as_deref()
+        .and_then(|s| serde_json::from_str::<Value>(s).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+
+    if let Some(api_key) = patch.pointer("/settings/apiKey").and_then(Value::as_str) {
+        if !api_key.trim().is_empty() {
+            crate::secrets::store_api_key_internal(api_key)?;
+        }
+    }
+
+    let mut clean_patch = patch;
+    if let Some(api_key_val) = clean_patch.pointer_mut("/settings/apiKey") {
+        *api_key_val = Value::String(String::new());
+    }
+
+    merge_json_object(&mut current_state, &clean_patch);
+    let serialized = serde_json::to_string(&current_state)
+        .map_err(|e| format!("Gagal serialisasi state patch: {e}"))?;
+    let ts = now_epoch_ms();
+
+    conn.execute(
+        "INSERT OR REPLACE INTO app_settings (key, value_json, updated_at)
+         VALUES ('app_state', ?1, ?2)",
+        params![serialized, ts],
+    )
+    .map_err(|e| format!("Gagal menyimpan patch app_settings: {e}"))?;
+
+    let snapshot = read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key), Some(200))?;
+    let _ = app.emit("state-changed", &snapshot);
+    Ok(snapshot)
 }
 
 #[tauri::command]
@@ -508,57 +622,58 @@ pub fn db_reset_settings(db: State<'_, DatabaseState>) -> Result<(), String> {
 /// as either a portable SQLite `.db` file or human-readable `.json` file.
 #[tauri::command]
 pub async fn db_backup_export(app: AppHandle) -> Result<Option<String>, String> {
-    let snapshot = {
-        let db = app.state::<DatabaseState>();
-        let conn = db
-            .conn
-            .lock()
-            .map_err(|_| "Database lock terganggu".to_string())?;
-        // Flush WAL into main ruriru.db so a direct file copy is 100% consistent
-        let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
-        let snap = read_snapshot_locked(&conn, &db.db_path, None, None)?;
-        (snap, db.db_path.clone())
-    };
-
-    tauri::async_runtime::spawn_blocking(move || {
-        let (snap, db_path) = snapshot;
-        let Some(save_path) = rfd::FileDialog::new()
+    let picked = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
             .set_title("Simpan Backup Database Ruriru")
             .set_file_name("ruriru-backup.db")
             .add_filter("SQLite Database Backup", &["db"])
             .add_filter("Portable JSON Backup", &["json"])
             .save_file()
-        else {
-            return Ok(None);
-        };
-
-        let is_json = save_path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.eq_ignore_ascii_case("json"))
-            .unwrap_or(false);
-
-        if is_json {
-            let envelope = JsonBackupEnvelope {
-                schema_version: 1,
-                exported_at: now_epoch_ms(),
-                state_json: snap.state_json,
-                custom_models: snap.custom_models,
-                chat_messages: snap.chat_messages,
-            };
-            let pretty = serde_json::to_string_pretty(&envelope)
-                .map_err(|e| format!("Gagal menyusun JSON backup: {e}"))?;
-            fs::write(&save_path, pretty)
-                .map_err(|e| format!("Gagal menulis file backup JSON: {e}"))?;
-        } else {
-            fs::copy(&db_path, &save_path)
-                .map_err(|e| format!("Gagal menyalin file SQLite backup: {e}"))?;
-        }
-
-        Ok(Some(save_path.to_string_lossy().to_string()))
     })
     .await
-    .map_err(|e| format!("Task backup terhenti: {e}"))?
+    .map_err(|e| format!("Task backup terhenti: {e}"))?;
+
+    let Some(save_path) = picked else {
+        return Ok(None);
+    };
+
+    let is_json = save_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("json"))
+        .unwrap_or(false);
+
+    let db = app.state::<DatabaseState>();
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+
+    if is_json {
+        let snap = read_snapshot_locked(&conn, &db.db_path, None, None)?;
+        let envelope = JsonBackupEnvelope {
+            schema_version: 2,
+            exported_at: now_epoch_ms(),
+            state_json: snap.state_json,
+            custom_models: snap.custom_models,
+            chat_messages: snap.chat_messages,
+        };
+        let pretty = serde_json::to_string_pretty(&envelope)
+            .map_err(|e| format!("Gagal menyusun JSON backup: {e}"))?;
+        fs::write(&save_path, pretty)
+            .map_err(|e| format!("Gagal menulis file backup JSON: {e}"))?;
+    } else {
+        if save_path.exists() {
+            let _ = fs::remove_file(&save_path);
+        }
+        let target_str = save_path
+            .to_str()
+            .ok_or_else(|| "Path tujuan backup bukan UTF-8 valid".to_string())?;
+        conn.execute("VACUUM INTO ?1", params![target_str])
+            .map_err(|e| format!("Gagal mengekspor SQLite backup (VACUUM INTO): {e}"))?;
+    }
+
+    Ok(Some(save_path.to_string_lossy().to_string()))
 }
 
 /// Imports and restores a `.db` (SQLite) or `.json` backup into the active database
@@ -650,10 +765,23 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
 
         read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key), Some(200))?
     } else {
-        // Validate imported SQLite file before overwriting active ruriru.db
+        // Validate & stage imported SQLite file into a temp file before atomic swap
+        let staged_path = db.db_path.with_extension("db.restore.tmp");
+        fs::copy(&import_path, &staged_path)
+            .map_err(|e| format!("Gagal menyalin file backup ke staging: {e}"))?;
+
         {
-            let probe = Connection::open(&import_path)
-                .map_err(|e| format!("File bukan database SQLite valid: {e}"))?;
+            let probe = Connection::open(&staged_path).map_err(|e| {
+                let _ = fs::remove_file(&staged_path);
+                format!("File bukan database SQLite valid: {e}")
+            })?;
+            let integrity: String = probe
+                .query_row("PRAGMA integrity_check", [], |r| r.get(0))
+                .unwrap_or_default();
+            if integrity.to_lowercase() != "ok" {
+                let _ = fs::remove_file(&staged_path);
+                return Err(format!("Integritas SQLite gagal: {integrity}"));
+            }
             let has_table: i64 = probe
                 .query_row(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='app_settings'",
@@ -662,6 +790,7 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
                 )
                 .unwrap_or(0);
             if has_table == 0 {
+                let _ = fs::remove_file(&staged_path);
                 return Err(
                     "File SQLite ini tidak memiliki tabel Ruriru (app_settings).".to_string(),
                 );
@@ -679,14 +808,14 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
         let old_conn = std::mem::replace(&mut *conn_guard, temp_mem);
         drop(old_conn);
 
-        // Remove stale WAL/SHM sidecar files before replacing main .db
+        // Remove stale WAL/SHM sidecar files before atomic rename
         let wal_path = db.db_path.with_extension("db-wal");
         let shm_path = db.db_path.with_extension("db-shm");
         let _ = fs::remove_file(&wal_path);
         let _ = fs::remove_file(&shm_path);
 
-        fs::copy(&import_path, &db.db_path)
-            .map_err(|e| format!("Gagal mengganti file database aktif: {e}"))?;
+        fs::rename(&staged_path, &db.db_path)
+            .map_err(|e| format!("Gagal mengganti file database aktif secara atomik: {e}"))?;
 
         let reopened = Connection::open(&db.db_path)
             .map_err(|e| format!("Gagal membuka ulang database hasil restore: {e}"))?;
@@ -697,6 +826,7 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
     };
 
     let _ = app.emit("db-state-restored", &snapshot);
+    let _ = app.emit("state-changed", &snapshot);
     Ok(Some(snapshot))
 }
 

@@ -348,6 +348,162 @@ pub async fn ollama_tags(
         .collect())
 }
 
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiConnectionTestResult {
+    pub ok: bool,
+    pub models: Vec<String>,
+    pub message: String,
+}
+
+#[tauri::command]
+pub async fn ai_test_connection(
+    state: State<'_, AiState>,
+    provider: String,
+    endpoint: String,
+    api_key: String,
+) -> Result<AiConnectionTestResult, String> {
+    let kind = Provider::from_id_or_label(&provider);
+    let base = normalize_endpoint(&endpoint, kind.default_endpoint());
+    let key_input = api_key.trim().to_string();
+    let effective_key = if key_input.is_empty() {
+        crate::secrets::get_api_key_internal().unwrap_or_default()
+    } else {
+        key_input
+    };
+    let trimmed_key = effective_key.trim();
+
+    let (ok, models, message) = match kind {
+        Provider::Ollama => {
+            match state
+                .client
+                .get(format!("{base}/api/tags"))
+                .timeout(Duration::from_secs(5))
+                .send()
+                .await
+            {
+                Ok(resp) if resp.status().is_success() => {
+                    let data = resp.json::<OllamaTagsResponse>().await.ok();
+                    let list: Vec<String> = data
+                        .and_then(|d| d.models)
+                        .unwrap_or_default()
+                        .into_iter()
+                        .filter_map(|m| m.name)
+                        .collect();
+                    (
+                        true,
+                        list.clone(),
+                        format!("Terhubung ke Ollama ({} model)", list.len()),
+                    )
+                }
+                Ok(resp) => (false, vec![], format!("Ollama HTTP {}", resp.status().as_u16())),
+                Err(e) => (false, vec![], map_request_error(e)),
+            }
+        }
+        Provider::Gemini => {
+            if trimmed_key.is_empty() {
+                (false, vec![], "API Key Gemini belum diisi".to_string())
+            } else {
+                let gemini_base = base.trim_end_matches("/v1beta");
+                let req = state
+                    .client
+                    .get(format!("{gemini_base}/v1beta/models"))
+                    .header("x-goog-api-key", trimmed_key)
+                    .timeout(Duration::from_secs(8));
+                match req.send().await {
+                    Ok(resp) if resp.status().is_success() => {
+                        let json = resp.json::<Value>().await.unwrap_or(Value::Null);
+                        let list: Vec<String> = json
+                            .get("models")
+                            .and_then(Value::as_array)
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|m| m.get("name").and_then(Value::as_str))
+                                    .map(|n| n.trim_start_matches("models/").to_string())
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        (true, list.clone(), format!("Gemini terhubung ({} model)", list.len()))
+                    }
+                    Ok(resp) => {
+                        let status = resp.status();
+                        let body = resp.text().await.unwrap_or_default();
+                        (false, vec![], map_http_error(status, &body))
+                    }
+                    Err(e) => (false, vec![], map_request_error(e)),
+                }
+            }
+        }
+        Provider::Anthropic => {
+            if trimmed_key.is_empty() {
+                (false, vec![], "API Key Anthropic belum diisi".to_string())
+            } else {
+                let req = state
+                    .client
+                    .get(format!("{base}/v1/models"))
+                    .header("x-api-key", trimmed_key)
+                    .header("anthropic-version", "2023-06-01")
+                    .timeout(Duration::from_secs(8));
+                match req.send().await {
+                    Ok(resp) if resp.status().is_success() => {
+                        let json = resp.json::<Value>().await.unwrap_or(Value::Null);
+                        let list: Vec<String> = json
+                            .get("data")
+                            .and_then(Value::as_array)
+                            .map(|arr| {
+                                arr.iter()
+                                    .filter_map(|m| m.get("id").and_then(Value::as_str))
+                                    .map(|s| s.to_string())
+                                    .collect()
+                            })
+                            .unwrap_or_default();
+                        (true, list.clone(), format!("Anthropic terhubung ({} model)", list.len()))
+                    }
+                    Ok(resp) => {
+                        let status = resp.status();
+                        let body = resp.text().await.unwrap_or_default();
+                        (false, vec![], map_http_error(status, &body))
+                    }
+                    Err(e) => (false, vec![], map_request_error(e)),
+                }
+            }
+        }
+        Provider::OpenaiCompatible | Provider::Openrouter => {
+            let mut req = state
+                .client
+                .get(format!("{base}/models"))
+                .timeout(Duration::from_secs(8));
+            if !trimmed_key.is_empty() {
+                req = req.bearer_auth(trimmed_key);
+            }
+            match req.send().await {
+                Ok(resp) if resp.status().is_success() => {
+                    let json = resp.json::<Value>().await.unwrap_or(Value::Null);
+                    let list: Vec<String> = json
+                        .get("data")
+                        .and_then(Value::as_array)
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|m| m.get("id").and_then(Value::as_str))
+                                .map(|s| s.to_string())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    (true, list.clone(), format!("Provider terhubung ({} model)", list.len()))
+                }
+                Ok(resp) => {
+                    let status = resp.status();
+                    let body = resp.text().await.unwrap_or_default();
+                    (false, vec![], map_http_error(status, &body))
+                }
+                Err(e) => (false, vec![], map_request_error(e)),
+            }
+        }
+    };
+
+    Ok(AiConnectionTestResult { ok, models, message })
+}
+
 #[tauri::command]
 pub fn ai_cancel(state: State<'_, AiState>, request_id: String) -> bool {
     state.cancel_request(&request_id)
@@ -372,7 +528,13 @@ pub async fn ai_chat(
     } else {
         model.trim().to_string()
     };
-    let trimmed_key = api_key.trim();
+    let trimmed_key_input = api_key.trim().to_string();
+    let effective_key = if trimmed_key_input.is_empty() {
+        crate::secrets::get_api_key_internal().unwrap_or_default()
+    } else {
+        trimmed_key_input
+    };
+    let trimmed_key = effective_key.trim();
     let opts = options.unwrap_or_default();
     let temperature = opts.temperature.unwrap_or(0.75).clamp(0.0, 2.0);
     let max_tokens = opts.max_tokens.unwrap_or(300).clamp(16, 8192);
