@@ -710,6 +710,29 @@ export function ChatTab({
               <div className="dash-toggle-list">
                 <label className="dash-switch-row">
                   <div>
+                    <strong>
+                      {pick(
+                        "Reaksi Interaksi Pakai AI (Tap, Drag, Hold, Elus)",
+                        "AI-Generated Interaction Reactions (Tap, Drag, Hold, Headpat)",
+                        "インタラクション反応をAIで生成（タップ・ドラッグ・なでなで）",
+                      )}
+                    </strong>
+                    <small>
+                      {pick(
+                        "Aktifkan agar dialog saat disentuh/diangkat/dielus di-generate AI sesuai persona aktif (ada cooldown 4.5 detik). Nonaktif = pakai dialog preset ringan.",
+                        "When enabled, tap/drag/hold/headpat replies are generated dynamically using the active persona (4.5s cooldown). Off = lightweight local preset.",
+                        "ONにすると、タッチやなでなでの返答を現在のペルソナでAI生成します（4.5秒クールダウン）。OFF＝軽量ローカル定型文。",
+                      )}
+                    </small>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={rx.aiInteractionEnabled}
+                    onChange={(e) => patchReactions({ aiInteractionEnabled: e.target.checked })}
+                  />
+                </label>
+                <label className="dash-switch-row">
+                  <div>
                     <strong>Reaksi saat diangkat / drag (Atas, Bawah, Kiri, Kanan)</strong>
                     <small>Ekspresi kaget + dialog sesuai arah gerakan saat pet dipindahkan</small>
                   </div>

@@ -288,3 +288,75 @@ export async function generateDynamicStartupGreeting(
     return null;
   }
 }
+
+export type InteractionReactionKind =
+  | "tap_head"
+  | "tap_body"
+  | "tap_default"
+  | "drag"
+  | "hold"
+  | "headpat";
+
+/**
+ * Generates a short dynamic reaction from the active AI agent for pet interactions
+ * (tap, drag/move, hold, headpat). Returns null if AI is unreachable/unconfigured.
+ */
+export async function generateInteractionReaction(
+  settings: PetOverlaySettings,
+  kind: InteractionReactionKind,
+  direction?: string,
+): Promise<string | null> {
+  const ctx = resolveCharacterChatContext(settings);
+  const lang = ctx.effectiveLanguage;
+
+  const promptsEn: Record<InteractionReactionKind, string> = {
+    tap_head: "The user just tapped your head. React naturally in character (1 short sentence).",
+    tap_body: "The user just poked/tapped you. React naturally in character (1 short sentence).",
+    tap_default: "The user just tapped you to get your attention. React naturally in character (1 short sentence).",
+    drag: `The user is dragging/moving you across the desktop${direction ? ` (${direction})` : ""}. React naturally in character (1 short sentence).`,
+    hold: "The user is holding/lifting you up on the desktop. React naturally in character (1 short sentence).",
+    headpat: "The user is gently patting/stroking your head. React naturally in character (1 short sentence).",
+  };
+  const promptsJp: Record<InteractionReactionKind, string> = {
+    tap_head: "ユーザーがあなたの頭を軽くタップしました。今のキャラクターらしく短く自然に反応してください（1文）。",
+    tap_body: "ユーザーがあなたをつつきました。今のキャラクターらしく短く自然に反応してください（1文）。",
+    tap_default: "ユーザーがあなたをタップしました。今のキャラクターらしく短く自然に反応してください（1文）。",
+    drag: `ユーザーがあなたをデスクトップ上で持ち上げて動かしています${direction ? `（${direction}方向）` : ""}。今のキャラクターらしく短く自然に反応してください（1文）。`,
+    hold: "ユーザーがあなたを持ち上げたままにしています。今のキャラクターらしく短く自然に反応してください（1文）。",
+    headpat: "ユーザーがあなたの頭を優しくなでています。今のキャラクターらしく短く自然に反応してください（1文）。",
+  };
+  const promptsId: Record<InteractionReactionKind, string> = {
+    tap_head: "User baru saja menyentuh kepalamu. Bereaksilah secara natural sesuai karaktermu (1 kalimat singkat).",
+    tap_body: "User baru saja mencolekmu. Bereaksilah secara natural sesuai karaktermu (1 kalimat singkat).",
+    tap_default: "User baru saja mengetukmu untuk memanggil. Bereaksilah secara natural sesuai karaktermu (1 kalimat singkat).",
+    drag: `User sedang mengangkat dan memindahkan posisimu di desktop${direction ? ` (arah ${direction})` : ""}. Bereaksilah secara natural sesuai karaktermu (1 kalimat singkat).`,
+    hold: "User sedang memegang/mengangkatmu di desktop. Bereaksilah secara natural sesuai karaktermu (1 kalimat singkat).",
+    headpat: "User sedang mengelus kepalamu dengan lembut. Bereaksilah secara natural sesuai karaktermu (1 kalimat singkat).",
+  };
+
+  const triggerPrompt =
+    lang === "English" ? promptsEn[kind] : lang === "日本語" ? promptsJp[kind] : promptsId[kind];
+
+  try {
+    const res = await sendBasicOllamaChat({
+      endpoint: settings.ollamaEndpoint,
+      model: ctx.effectiveModel,
+      provider: settings.aiProvider,
+      apiKey: settings.apiKey,
+      systemPrompt: ctx.systemPrompt,
+      personaMode: settings.personaMode,
+      responseLanguage: ctx.effectiveLanguage,
+      userText: triggerPrompt,
+      history: [],
+      temperature: ctx.temperature,
+      maxTokens: Math.min(ctx.maxTokens, 96),
+      numCtx: 2048,
+      keepAlive: "5m",
+      think: false,
+    });
+    if (res.isFallback || !res.content.trim()) return null;
+    return res.content.trim();
+  } catch {
+    return null;
+  }
+}

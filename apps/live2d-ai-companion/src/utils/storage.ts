@@ -18,6 +18,7 @@ export interface CustomReminderItem {
 }
 
 export interface ReactionSettings {
+  aiInteractionEnabled: boolean;
   dragReactionEnabled: boolean;
   petHoldReactionEnabled: boolean;
   startupGreetingEnabled: boolean;
@@ -227,6 +228,7 @@ export const PERSONA_PROMPTS: Record<string, string> = {
 };
 
 export const DEFAULT_REACTION_SETTINGS: ReactionSettings = {
+  aiInteractionEnabled: false,
   dragReactionEnabled: true,
   petHoldReactionEnabled: true,
   startupGreetingEnabled: true,
@@ -1035,6 +1037,10 @@ function sanitizeReactionSettings(raw: unknown): ReactionSettings {
     return { ...DEFAULT_REACTION_SETTINGS, customReminders: [] };
   }
   return {
+    aiInteractionEnabled:
+      typeof raw.aiInteractionEnabled === "boolean"
+        ? raw.aiInteractionEnabled
+        : DEFAULT_REACTION_SETTINGS.aiInteractionEnabled,
     dragReactionEnabled:
       typeof raw.dragReactionEnabled === "boolean"
         ? raw.dragReactionEnabled

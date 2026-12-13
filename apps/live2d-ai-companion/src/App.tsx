@@ -8,7 +8,12 @@ import {
   useWindowInteraction,
   type DragDirection,
 } from "./hooks/useWindowInteraction";
-import { generateDynamicStartupGreeting, sendCompanionChat } from "./services/chat";
+import {
+  generateDynamicStartupGreeting,
+  generateInteractionReaction,
+  sendCompanionChat,
+  type InteractionReactionKind,
+} from "./services/chat";
 import type { CharacterModelProfile } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
@@ -75,6 +80,7 @@ export function App() {
   const startupGreetedRef = useRef<boolean>(false);
   const initialPosAppliedRef = useRef<boolean>(false);
   const lastDragReactionAtRef = useRef<number>(0);
+  const lastAiInteractionAtRef = useRef<number>(0);
   const inTauri = isTauriRuntime();
 
   const clearTimers = useCallback(() => {
@@ -163,19 +169,46 @@ export function App() {
     }
   }, [live2d, activeExpression]);
 
+  const triggerInteractionReaction = useCallback(
+    (
+      kind: InteractionReactionKind,
+      fallbackText: string,
+      emotion: EmotionTag,
+      direction?: string,
+    ) => {
+      if (!settings.showSpeechBubble) {
+        setActiveEmotion(emotion);
+        return;
+      }
+      if (!settings.reactions.aiInteractionEnabled) {
+        speakMock(fallbackText, emotion);
+        return;
+      }
+      const now = Date.now();
+      if (now - lastAiInteractionAtRef.current < 4500) {
+        setActiveEmotion(emotion);
+        return;
+      }
+      lastAiInteractionAtRef.current = now;
+      setActiveEmotion(emotion);
+      void generateInteractionReaction(settings, kind, direction).then((aiReply) => {
+        speakMock(aiReply || fallbackText, emotion);
+      });
+    },
+    [settings, speakMock],
+  );
+
   const handleCharacterClick = useCallback(
     (localX: number, localY: number) => {
       const ev = live2d.triggerTap(localX, localY);
       if (!ev) return;
       const area = ev.hitArea === "head" ? "head" : ev.hitArea === "body" ? "body" : "default";
       const tapEmotion: EmotionTag = area === "head" ? "SHY" : "HAPPY";
-      if (settings.showSpeechBubble) {
-        speakMock(pickRandom(localizedReactions.tap[area]), tapEmotion);
-      } else {
-        setActiveEmotion(tapEmotion);
-      }
+      const kind: InteractionReactionKind =
+        area === "head" ? "tap_head" : area === "body" ? "tap_body" : "tap_default";
+      triggerInteractionReaction(kind, pickRandom(localizedReactions.tap[area]), tapEmotion);
     },
-    [live2d, localizedReactions, settings.showSpeechBubble, speakMock],
+    [live2d, localizedReactions, triggerInteractionReaction],
   );
 
   const handleClickThroughSync = useCallback((enabled: boolean) => {
@@ -207,11 +240,12 @@ export function App() {
       const now = Date.now();
       if (now - lastDragReactionAtRef.current < 3200) return;
       lastDragReactionAtRef.current = now;
-      if (settings.showSpeechBubble) {
-        speakMock(pickRandom(localizedReactions.drag[direction]), "SURPRISED");
-      } else {
-        setActiveEmotion("SURPRISED");
-      }
+      triggerInteractionReaction(
+        "drag",
+        pickRandom(localizedReactions.drag[direction]),
+        "SURPRISED",
+        direction,
+      );
       pushDevLog(
         "system",
         "info",
@@ -226,19 +260,14 @@ export function App() {
       inTauri,
       localizedReactions,
       settings.reactions.dragReactionEnabled,
-      settings.showSpeechBubble,
       settings.snapToTaskbar,
-      speakMock,
+      triggerInteractionReaction,
     ],
   );
 
   const handleCharacterHold = useCallback(() => {
     if (!settings.reactions.petHoldReactionEnabled) return;
-    if (settings.showSpeechBubble) {
-      speakMock(pickRandom(localizedReactions.hold), "CURIOUS");
-    } else {
-      setActiveEmotion("CURIOUS");
-    }
+    triggerInteractionReaction("hold", pickRandom(localizedReactions.hold), "CURIOUS");
     pushDevLog(
       "system",
       "info",
@@ -247,17 +276,12 @@ export function App() {
   }, [
     localizedReactions,
     settings.reactions.petHoldReactionEnabled,
-    settings.showSpeechBubble,
-    speakMock,
+    triggerInteractionReaction,
   ]);
 
   const handleCharacterPet = useCallback(() => {
     if (!settings.reactions.petHoldReactionEnabled) return;
-    if (settings.showSpeechBubble) {
-      speakMock(pickRandom(localizedReactions.petHead), "SHY");
-    } else {
-      setActiveEmotion("SHY");
-    }
+    triggerInteractionReaction("headpat", pickRandom(localizedReactions.petHead), "SHY");
     pushDevLog(
       "system",
       "info",
@@ -266,8 +290,7 @@ export function App() {
   }, [
     localizedReactions,
     settings.reactions.petHoldReactionEnabled,
-    settings.showSpeechBubble,
-    speakMock,
+    triggerInteractionReaction,
   ]);
 
   const windowInteraction = useWindowInteraction({
