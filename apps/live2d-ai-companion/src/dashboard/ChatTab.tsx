@@ -1,0 +1,751 @@
+import { emit } from "@tauri-apps/api/event";
+import type { PetOverlaySettings } from "../App";
+import { CustomSelect } from "../components/CustomSelect";
+import {
+  getProviderPreset,
+  isKnownDefaultEndpoint,
+  isKnownDefaultModel,
+  testAiConnection,
+  type AiConnectionTestResult,
+} from "../services/aiConnection";
+import type { CharacterModelProfile } from "../types/character";
+import { PET_EVENTS } from "../utils/constants";
+import type { UiTranslations } from "../utils/i18n";
+import type {
+  AiResponseLanguage,
+  CustomReminderItem,
+  ReactionSettings,
+} from "../utils/storage";
+
+export type ChatSubTab =
+  | "chat"
+  | "display"
+  | "apikey"
+  | "memory"
+  | "persona"
+  | "reactions";
+
+export interface DashboardChatMsg {
+  id: string;
+  sender: "user" | "pet";
+  text: string;
+  templateId?: string;
+}
+
+export interface ChatTabProps {
+  t: UiTranslations;
+  inTauri: boolean;
+  activeModel: CharacterModelProfile;
+  settings: PetOverlaySettings;
+  hasApiKey: boolean;
+  chatSubTab: ChatSubTab;
+  setChatSubTab: (tab: ChatSubTab) => void;
+  chatMessages: DashboardChatMsg[];
+  chatDraft: string;
+  setChatDraft: (val: string) => void;
+  isSendingChat: boolean;
+  chatLogRef: React.RefObject<HTMLDivElement>;
+  isTestingConnection: boolean;
+  setIsTestingConnection: (val: boolean) => void;
+  connectionTestResult: AiConnectionTestResult | null;
+  setConnectionTestResult: (res: AiConnectionTestResult | null) => void;
+  newReminderLabel: string;
+  setNewReminderLabel: (val: string) => void;
+  newReminderMinutes: number;
+  setNewReminderMinutes: (val: number) => void;
+  newReminderMsg: string;
+  setNewReminderMsg: (val: string) => void;
+  patchPetSettings: (patch: Partial<PetOverlaySettings>) => void;
+  sendMockChat: () => Promise<void>;
+  handleClearChat: () => void;
+  onOpenPersonaTab: () => void;
+  showToast: (msg: string) => void;
+}
+
+export function ChatTab({
+  t,
+  inTauri,
+  activeModel,
+  settings,
+  hasApiKey,
+  chatSubTab,
+  setChatSubTab,
+  chatMessages,
+  chatDraft,
+  setChatDraft,
+  isSendingChat,
+  chatLogRef,
+  isTestingConnection,
+  setIsTestingConnection,
+  connectionTestResult,
+  setConnectionTestResult,
+  newReminderLabel,
+  setNewReminderLabel,
+  newReminderMinutes,
+  setNewReminderMinutes,
+  newReminderMsg,
+  setNewReminderMsg,
+  patchPetSettings,
+  sendMockChat,
+  handleClearChat,
+  onOpenPersonaTab,
+  showToast,
+}: ChatTabProps) {
+  return (
+    <section className="dash-section">
+      <div className="dash-section-head">
+        <h1>Chat</h1>
+        <span className="dash-badge-live">{t.common.localChatReactions}</span>
+      </div>
+
+      <div className="dash-subtabs">
+        {(
+          [
+            ["chat", t.chatSubtabs.chat],
+            ["display", t.chatSubtabs.display],
+            ["apikey", t.chatSubtabs.apikey],
+            ["memory", t.chatSubtabs.memory],
+            ["persona", t.chatSubtabs.persona],
+            ["reactions", t.chatSubtabs.reactions],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            className={`dash-subtab ${chatSubTab === id ? "is-active" : ""}`}
+            onClick={() => setChatSubTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {chatSubTab === "chat" && (
+        <>
+          <div className="dash-card dash-chat-card">
+            <div className="dash-chat-header">
+              <span>
+                {t.tabs.chat.talkWith}{" "}
+                {settings.personaPayload.identity.name.trim() || activeModel.name}
+              </span>
+              <button
+                type="button"
+                className="dash-btn-secondary"
+                onClick={handleClearChat}
+              >
+                {t.tabs.chat.newChat}
+              </button>
+            </div>
+
+            <div className="dash-chat-log" ref={chatLogRef}>
+              {chatMessages.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`dash-chat-row ${msg.sender === "user" ? "is-user" : "is-pet"}`}
+                >
+                  <div className="dash-chat-bubble">
+                    <span className="dash-chat-author">
+                      {msg.sender === "user"
+                        ? "You"
+                        : settings.personaPayload.identity.name.trim() || activeModel.name}
+                    </span>
+                    <p>{msg.text}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="dash-chat-composer">
+              <input
+                type="text"
+                value={chatDraft}
+                onChange={(e) => setChatDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void sendMockChat();
+                  }
+                }}
+                placeholder={t.tabs.chat.inputPlaceholder}
+              />
+              <button
+                type="button"
+                className="dash-btn-primary"
+                onClick={() => void sendMockChat()}
+                disabled={!chatDraft.trim() || isSendingChat}
+              >
+                {isSendingChat ? "..." : t.tabs.chat.send}
+              </button>
+            </div>
+          </div>
+
+          <div className="dash-card">
+            <h3>{t.tabs.chat.mockMethodTitle}</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="dash-inline-field">
+                <span>Bahasa Balasan AI</span>
+                <CustomSelect
+                  ariaLabel="Bahasa Balasan AI"
+                  value={settings.aiResponseLanguage}
+                  onChange={(val) =>
+                    patchPetSettings({
+                      aiResponseLanguage: val as AiResponseLanguage,
+                    })
+                  }
+                  options={[
+                    { value: "auto", label: "Otomatis (Ikuti bahasa user)" },
+                    { value: "Indonesia", label: "Indonesia" },
+                    { value: "English", label: "English" },
+                    { value: "日本語", label: "日本語 (Jepang)" },
+                  ]}
+                />
+              </div>
+              <small className="dash-muted">
+                Misal kamu chat pakai bahasa Indonesia tapi pilih <strong>日本語</strong>{" "}
+                atau <strong>English</strong>, AI akan membalas dalam bahasa yang dipilih.
+              </small>
+            </div>
+          </div>
+        </>
+      )}
+
+      {chatSubTab === "display" && (
+        <div className="dash-card">
+          <h3>Tampilan Overlay Chat di Karakter</h3>
+          <div className="dash-toggle-list">
+            <label className="dash-switch-row">
+              <div>
+                <strong>Tampilkan Bar Input di Bawah Karakter</strong>
+                <small>Menampilkan bar cepat &quot;Tulis pesan ke karakter...&quot;</small>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.showChatBar}
+                onChange={(e) => patchPetSettings({ showChatBar: e.target.checked })}
+              />
+            </label>
+            <label className="dash-switch-row">
+              <div>
+                <strong>Tampilkan Speech Bubble di Desktop</strong>
+                <small>Muncul saat karakter diklik atau membalas pesan</small>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.showSpeechBubble}
+                onChange={(e) =>
+                  patchPetSettings({ showSpeechBubble: e.target.checked })
+                }
+              />
+            </label>
+          </div>
+          <div className="dash-control-group" style={{ marginTop: 12 }}>
+            <div className="dash-range-head">
+              <span>Opasitas Floating Bar &amp; Speech Bubble</span>
+              <strong>{Math.round(settings.uiOpacity * 100)}%</strong>
+            </div>
+            <input
+              type="range"
+              min="0.15"
+              max="1"
+              step="0.05"
+              value={settings.uiOpacity}
+              onChange={(e) => patchPetSettings({ uiOpacity: Number(e.target.value) })}
+            />
+          </div>
+        </div>
+      )}
+
+      {chatSubTab === "apikey" && (() => {
+        const providerPreset = getProviderPreset(settings.aiProvider);
+        return (
+          <div className="dash-card">
+            <h3>Provider &amp; API Key (OS Keyring + SQLite)</h3>
+            <p className="dash-muted">
+              Konfigurasi endpoint &amp; model tersimpan otomatis di SQLite lokal (
+              <code>ruriru.db</code>), sedangkan API key disimpan aman di{" "}
+              <strong>OS Keyring</strong> (tidak pernah dikirim balik ke UI).
+            </p>
+            <div className="dash-form-stack">
+              <div className="dash-field">
+                <span>LLM Provider</span>
+                <CustomSelect
+                  ariaLabel="LLM Provider"
+                  value={settings.aiProvider}
+                  onChange={(nextProvider) => {
+                    const nextPreset = getProviderPreset(nextProvider);
+                    const patch: Partial<PetOverlaySettings> = {
+                      aiProvider: nextProvider,
+                    };
+                    if (isKnownDefaultEndpoint(settings.ollamaEndpoint)) {
+                      patch.ollamaEndpoint = nextPreset.defaultEndpoint;
+                    }
+                    if (isKnownDefaultModel(settings.model)) {
+                      patch.model = nextPreset.defaultModel;
+                    }
+                    patchPetSettings(patch);
+                    setConnectionTestResult(null);
+                  }}
+                  options={[
+                    { value: "Ollama (Lokal)", label: "Ollama (Lokal)" },
+                    { value: "OpenAI Compatible", label: "OpenAI Compatible" },
+                    { value: "Google Gemini", label: "Google Gemini" },
+                    { value: "Anthropic Claude", label: "Anthropic Claude" },
+                    { value: "OpenRouter", label: "OpenRouter" },
+                  ]}
+                />
+              </div>
+              <label className="dash-field">
+                <span>Endpoint URL</span>
+                <input
+                  type="text"
+                  value={settings.ollamaEndpoint}
+                  placeholder={providerPreset.endpointPlaceholder}
+                  onChange={(e) => {
+                    patchPetSettings({ ollamaEndpoint: e.target.value });
+                    setConnectionTestResult(null);
+                  }}
+                />
+              </label>
+              <label className="dash-field">
+                <span>Model ({providerPreset.id})</span>
+                <input
+                  type="text"
+                  value={settings.model}
+                  placeholder={providerPreset.modelPlaceholder}
+                  onChange={(e) => patchPetSettings({ model: e.target.value })}
+                />
+              </label>
+              <div className="dash-chip-grid">
+                {providerPreset.suggestedModels.map((presetModel) => (
+                  <button
+                    key={presetModel}
+                    type="button"
+                    className={`dash-chip-btn ${
+                      settings.model === presetModel ? "is-active" : ""
+                    }`}
+                    onClick={() => patchPetSettings({ model: presetModel })}
+                  >
+                    {presetModel}
+                  </button>
+                ))}
+              </div>
+              <label className="dash-field">
+                <span>
+                  API Key{" "}
+                  {providerPreset.requiresApiKey
+                    ? "(Wajib untuk Cloud)"
+                    : "(Opsional untuk Lokal / Custom)"}
+                </span>
+                <input
+                  type="password"
+                  value={settings.apiKey}
+                  onChange={(e) => {
+                    patchPetSettings({ apiKey: e.target.value });
+                    setConnectionTestResult(null);
+                  }}
+                  placeholder={
+                    hasApiKey
+                      ? "•••••••• (Tersimpan aman di OS Keyring — ketik untuk ganti)"
+                      : providerPreset.id === "Google Gemini"
+                        ? "AIza••••••••••••••••"
+                        : "sk-••••••••••••••••"
+                  }
+                />
+              </label>
+
+              <div className="dash-row-actions">
+                <button
+                  type="button"
+                  className="dash-btn-primary"
+                  disabled={isTestingConnection}
+                  onClick={async () => {
+                    setIsTestingConnection(true);
+                    setConnectionTestResult(null);
+                    try {
+                      const result = await testAiConnection({
+                        provider: settings.aiProvider,
+                        endpoint: settings.ollamaEndpoint,
+                        apiKey: settings.apiKey,
+                      });
+                      setConnectionTestResult(result);
+                    } finally {
+                      setIsTestingConnection(false);
+                    }
+                  }}
+                >
+                  {isTestingConnection
+                    ? "Menguji koneksi..."
+                    : `Tes Koneksi ${providerPreset.id}`}
+                </button>
+              </div>
+
+              {connectionTestResult && (
+                <div
+                  style={{
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    border: `1px solid ${
+                      connectionTestResult.ok
+                        ? "rgba(34, 197, 94, 0.35)"
+                        : "rgba(239, 68, 68, 0.35)"
+                    }`,
+                    background: connectionTestResult.ok
+                      ? "rgba(34, 197, 94, 0.1)"
+                      : "rgba(239, 68, 68, 0.1)",
+                    fontSize: 12.5,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontWeight: 600,
+                      marginBottom: connectionTestResult.models.length > 0 ? 8 : 0,
+                    }}
+                  >
+                    {connectionTestResult.ok ? "✅ " : "❌ "}
+                    {connectionTestResult.message}
+                  </div>
+                  {connectionTestResult.models.length > 0 && (
+                    <div>
+                      <div className="dash-muted" style={{ marginBottom: 6 }}>
+                        Klik model untuk langsung memilih:
+                      </div>
+                      <div className="dash-chip-grid">
+                        {connectionTestResult.models.slice(0, 15).map((modelName) => (
+                          <button
+                            key={modelName}
+                            type="button"
+                            className={`dash-chip-btn ${
+                              settings.model === modelName ? "is-active" : ""
+                            }`}
+                            onClick={() => {
+                              patchPetSettings({ model: modelName });
+                              showToast(`Model dipilih: ${modelName}`);
+                            }}
+                          >
+                            {modelName}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {chatSubTab === "memory" && (
+        <div className="dash-card">
+          <h3>Memori Percakapan</h3>
+          <p className="dash-muted">
+            Riwayat chat saat ini disimpan di tabel{" "}
+            <code>chat_messages</code> SQLite ({chatMessages.length} pesan aktif). Long-Term
+            Memory disiapkan pada Fase 5.
+          </p>
+          <div className="dash-toggle-list">
+            <label className="dash-switch-row">
+              <div>
+                <strong>SQLite Chat History (Aktif)</strong>
+                <small>Menyimpan riwayat percakapan di ruriru.db</small>
+              </div>
+              <input type="checkbox" checked readOnly />
+            </label>
+            <label className="dash-switch-row">
+              <div>
+                <strong>Long-Term Memory Facts (Fase 5)</strong>
+                <small>Ekstraksi fakta &amp; ringkasan percakapan</small>
+              </div>
+              <input type="checkbox" disabled />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {chatSubTab === "persona" && (
+        <div className="dash-card">
+          <div className="dash-card-head-row">
+            <div>
+              <h3 style={{ margin: 0 }}>
+                Persona Aktif: {settings.personaPayload.identity.name} ({settings.personaPayload.identity.archetype})
+              </h3>
+              <p className="dash-muted" style={{ margin: "4px 0 0" }}>
+                {settings.personaPayload.identity.role} • {settings.personaPayload.personality.core_traits.join(", ")}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="dash-btn-primary"
+              onClick={onOpenPersonaTab}
+            >
+              Buka Tab Persona &amp; Sifat
+            </button>
+          </div>
+          <p className="dash-muted" style={{ margin: 0 }}>
+            Pengaturan lengkap Character Profile, sifat, gaya bicara, contoh dialog, dan JSON
+            payload tersedia di tab khusus <strong>Persona &amp; Sifat</strong> di sidebar kiri.
+          </p>
+        </div>
+      )}
+
+      {chatSubTab === "reactions" && (() => {
+        const rx = settings.reactions;
+        const patchReactions = (patch: Partial<ReactionSettings>) => {
+          patchPetSettings({ reactions: { ...rx, ...patch } });
+        };
+        const testReminderBubble = (label: string, message: string) => {
+          if (inTauri) {
+            void emit(PET_EVENTS.TEST_REMINDER, { label, message }).catch(() => {});
+          }
+          showToast(`Mengirim bubble pengingat "${label}" ke pet`);
+        };
+
+        return (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <div className="dash-card">
+              <h3>Auto Reaksi Karakter (Tersimpan di SQLite)</h3>
+              <div className="dash-toggle-list">
+                <label className="dash-switch-row">
+                  <div>
+                    <strong>Reaksi saat diangkat / drag (Atas, Bawah, Kiri, Kanan)</strong>
+                    <small>Ekspresi kaget + dialog sesuai arah gerakan saat pet dipindahkan</small>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={rx.dragReactionEnabled}
+                    onChange={(e) => patchReactions({ dragReactionEnabled: e.target.checked })}
+                  />
+                </label>
+                <label className="dash-switch-row">
+                  <div>
+                    <strong>Reaksi saat dielus kepala / dipegang tahan</strong>
+                    <small>Gosok area kepala untuk elus, atau tahan klik &gt; 0.5 detik untuk pegang</small>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={rx.petHoldReactionEnabled}
+                    onChange={(e) => patchReactions({ petHoldReactionEnabled: e.target.checked })}
+                  />
+                </label>
+                <label className="dash-switch-row">
+                  <div>
+                    <strong>Sapaan otomatis saat aplikasi dibuka</strong>
+                    <small>Menyapa dengan ekspresi ramah begitu karakter selesai dimuat</small>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={rx.startupGreetingEnabled}
+                    onChange={(e) => patchReactions({ startupGreetingEnabled: e.target.checked })}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="dash-card">
+              <h3>Timer Pengingat (Bubble Khusus Pengingat)</h3>
+              <p className="dash-muted" style={{ marginBottom: 12 }}>
+                Saat timer aktif berbunyi, karakter menampilkan bubble khusus berwarna kuning-amber
+                agar mudah dibedakan dari obrolan biasa.
+              </p>
+
+              <div className="dash-toggle-list" style={{ marginBottom: 14 }}>
+                <div className="dash-switch-row" style={{ flexWrap: "wrap", gap: 10 }}>
+                  <div style={{ flex: 1, minWidth: 180 }}>
+                    <strong>Pengingat Istirahat &amp; Peregangan</strong>
+                    <small>Setiap {rx.restIntervalMinutes} menit</small>
+                  </div>
+                  <div className="dash-row-actions">
+                    <input
+                      type="number"
+                      min={5}
+                      max={240}
+                      value={rx.restIntervalMinutes}
+                      onChange={(e) =>
+                        patchReactions({
+                          restIntervalMinutes: Math.max(5, Math.min(240, Number(e.target.value) || 45)),
+                        })
+                      }
+                      style={{ width: 64, padding: "4px 8px", borderRadius: 6 }}
+                      aria-label="Interval istirahat (menit)"
+                    />
+                    <span className="dash-muted" style={{ fontSize: 12 }}>mnt</span>
+                    <button
+                      type="button"
+                      className="dash-btn-secondary"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={() =>
+                        testReminderBubble(
+                          "Istirahat & Peregangan",
+                          `Sudah ${rx.restIntervalMinutes} menit nih~ Yuk istirahat sebentar, lemaskan bahu dan mata kamu!`,
+                        )
+                      }
+                    >
+                      Tes
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={rx.restReminderEnabled}
+                      onChange={(e) => patchReactions({ restReminderEnabled: e.target.checked })}
+                    />
+                  </div>
+                </div>
+
+                <div className="dash-switch-row" style={{ flexWrap: "wrap", gap: 10 }}>
+                  <div style={{ flex: 1, minWidth: 180 }}>
+                    <strong>Pengingat Minum Air</strong>
+                    <small>Setiap {rx.waterIntervalMinutes} menit</small>
+                  </div>
+                  <div className="dash-row-actions">
+                    <input
+                      type="number"
+                      min={5}
+                      max={240}
+                      value={rx.waterIntervalMinutes}
+                      onChange={(e) =>
+                        patchReactions({
+                          waterIntervalMinutes: Math.max(5, Math.min(240, Number(e.target.value) || 30)),
+                        })
+                      }
+                      style={{ width: 64, padding: "4px 8px", borderRadius: 6 }}
+                      aria-label="Interval minum air (menit)"
+                    />
+                    <span className="dash-muted" style={{ fontSize: 12 }}>mnt</span>
+                    <button
+                      type="button"
+                      className="dash-btn-secondary"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={() =>
+                        testReminderBubble(
+                          "Minum Air",
+                          "Waktunya minum air putih dulu ya~ Biar tetap fokus dan nggak dehidrasi!",
+                        )
+                      }
+                    >
+                      Tes
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={rx.waterReminderEnabled}
+                      onChange={(e) => patchReactions({ waterReminderEnabled: e.target.checked })}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <h3 style={{ marginTop: 8 }}>Pengingat Custom (Atur Sendiri)</h3>
+              <div className="dash-form-stack" style={{ marginBottom: 12 }}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <input
+                    type="text"
+                    value={newReminderLabel}
+                    onChange={(e) => setNewReminderLabel(e.target.value)}
+                    placeholder="Judul (misal: Istirahat Mata)"
+                    style={{ flex: 1, minWidth: 150 }}
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    max={240}
+                    value={newReminderMinutes}
+                    onChange={(e) =>
+                      setNewReminderMinutes(Math.max(1, Math.min(240, Number(e.target.value) || 30)))
+                    }
+                    style={{ width: 84 }}
+                    aria-label="Interval custom (menit)"
+                  />
+                  <span className="dash-muted" style={{ alignSelf: "center", fontSize: 12 }}>
+                    menit
+                  </span>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <input
+                    type="text"
+                    value={newReminderMsg}
+                    onChange={(e) => setNewReminderMsg(e.target.value)}
+                    placeholder="Pesan pengingat yang diucapkan karakter..."
+                    style={{ flex: 1, minWidth: 200 }}
+                  />
+                  <button
+                    type="button"
+                    className="dash-btn-primary"
+                    disabled={!newReminderLabel.trim() || !newReminderMsg.trim()}
+                    onClick={() => {
+                      const item: CustomReminderItem = {
+                        id: `rem-${Date.now()}`,
+                        label: newReminderLabel.trim(),
+                        message: newReminderMsg.trim(),
+                        intervalMinutes: newReminderMinutes,
+                        enabled: true,
+                      };
+                      patchReactions({
+                        customReminders: [...rx.customReminders, item],
+                      });
+                      setNewReminderLabel("");
+                      setNewReminderMsg("");
+                      showToast(`Pengingat "${item.label}" ditambahkan`);
+                    }}
+                  >
+                    + Tambah
+                  </button>
+                </div>
+              </div>
+
+              {rx.customReminders.length === 0 ? (
+                <p className="dash-muted" style={{ fontSize: 12 }}>
+                  Belum ada pengingat custom. Tambahkan di atas sesuai kebutuhanmu.
+                </p>
+              ) : (
+                <div className="dash-toggle-list">
+                  {rx.customReminders.map((item) => (
+                    <div key={item.id} className="dash-switch-row" style={{ flexWrap: "wrap", gap: 8 }}>
+                      <div style={{ flex: 1, minWidth: 180 }}>
+                        <strong>
+                          {item.label} ({item.intervalMinutes} mnt)
+                        </strong>
+                        <small>{item.message}</small>
+                      </div>
+                      <div className="dash-row-actions">
+                        <button
+                          type="button"
+                          className="dash-btn-secondary"
+                          style={{ padding: "4px 10px", fontSize: 12 }}
+                          onClick={() => testReminderBubble(item.label, item.message)}
+                        >
+                          Tes
+                        </button>
+                        <input
+                          type="checkbox"
+                          checked={item.enabled}
+                          onChange={(e) =>
+                            patchReactions({
+                              customReminders: rx.customReminders.map((r) =>
+                                r.id === item.id ? { ...r, enabled: e.target.checked } : r,
+                              ),
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="dash-btn-danger"
+                          style={{ padding: "4px 10px", fontSize: 12 }}
+                          onClick={() =>
+                            patchReactions({
+                              customReminders: rx.customReminders.filter((r) => r.id !== item.id),
+                            })
+                          }
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+    </section>
+  );
+}
+export default ChatTab;
