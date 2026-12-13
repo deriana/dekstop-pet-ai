@@ -1343,9 +1343,10 @@ export function PluginsTab({
                     <strong>Pengingat Istirahat &amp; Peregangan</strong>
                     <small>Setiap {rx.restIntervalMinutes} menit</small>
                   </div>
-                  <div className="dash-row-actions">
+                  <div className="dash-row-actions" style={{ alignItems: "center" }}>
                     <input
                       type="number"
+                      className="dash-input"
                       min={5}
                       max={240}
                       value={rx.restIntervalMinutes}
@@ -1354,14 +1355,14 @@ export function PluginsTab({
                           restIntervalMinutes: Math.max(5, Math.min(240, Number(e.target.value) || 45)),
                         })
                       }
-                      style={{ width: 64, padding: "4px 8px", borderRadius: 6 }}
+                      style={{ width: 68, padding: "5px 8px", textAlign: "center" }}
                       aria-label="Interval istirahat (menit)"
                     />
                     <span className="dash-muted" style={{ fontSize: 12 }}>mnt</span>
                     <button
                       type="button"
                       className="dash-btn-secondary"
-                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      style={{ padding: "5px 12px", fontSize: 12 }}
                       onClick={() =>
                         testReminder(
                           "Istirahat & Peregangan",
@@ -1371,11 +1372,14 @@ export function PluginsTab({
                     >
                       Tes
                     </button>
-                    <input
-                      type="checkbox"
-                      checked={rx.restReminderEnabled}
-                      onChange={(e) => patchReactions({ restReminderEnabled: e.target.checked })}
-                    />
+                    <label className="settings-switch">
+                      <input
+                        type="checkbox"
+                        checked={rx.restReminderEnabled}
+                        onChange={(e) => patchReactions({ restReminderEnabled: e.target.checked })}
+                      />
+                      <span className="settings-switch-track" aria-hidden="true" />
+                    </label>
                   </div>
                 </div>
 
@@ -1384,9 +1388,10 @@ export function PluginsTab({
                     <strong>Pengingat Minum Air</strong>
                     <small>Setiap {rx.waterIntervalMinutes} menit</small>
                   </div>
-                  <div className="dash-row-actions">
+                  <div className="dash-row-actions" style={{ alignItems: "center" }}>
                     <input
                       type="number"
+                      className="dash-input"
                       min={5}
                       max={240}
                       value={rx.waterIntervalMinutes}
@@ -1395,14 +1400,14 @@ export function PluginsTab({
                           waterIntervalMinutes: Math.max(5, Math.min(240, Number(e.target.value) || 30)),
                         })
                       }
-                      style={{ width: 64, padding: "4px 8px", borderRadius: 6 }}
+                      style={{ width: 68, padding: "5px 8px", textAlign: "center" }}
                       aria-label="Interval minum air (menit)"
                     />
                     <span className="dash-muted" style={{ fontSize: 12 }}>mnt</span>
                     <button
                       type="button"
                       className="dash-btn-secondary"
-                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      style={{ padding: "5px 12px", fontSize: 12 }}
                       onClick={() =>
                         testReminder(
                           "Minum Air",
@@ -1412,11 +1417,14 @@ export function PluginsTab({
                     >
                       Tes
                     </button>
-                    <input
-                      type="checkbox"
-                      checked={rx.waterReminderEnabled}
-                      onChange={(e) => patchReactions({ waterReminderEnabled: e.target.checked })}
-                    />
+                    <label className="settings-switch">
+                      <input
+                        type="checkbox"
+                        checked={rx.waterReminderEnabled}
+                        onChange={(e) => patchReactions({ waterReminderEnabled: e.target.checked })}
+                      />
+                      <span className="settings-switch-track" aria-hidden="true" />
+                    </label>
                   </div>
                 </div>
 
@@ -1484,26 +1492,29 @@ export function PluginsTab({
                             </strong>
                             <small>{item.message}</small>
                           </div>
-                          <div className="dash-row-actions">
+                          <div className="dash-row-actions" style={{ alignItems: "center" }}>
                             <button
                               type="button"
                               className="dash-btn-secondary"
-                              style={{ padding: "4px 10px", fontSize: 12 }}
+                              style={{ padding: "5px 12px", fontSize: 12 }}
                               onClick={() => testReminder(item.label, item.message)}
                             >
                               Tes
                             </button>
-                            <input
-                              type="checkbox"
-                              checked={item.enabled}
-                              onChange={(e) =>
-                                patchReactions({
-                                  customReminders: rx.customReminders.map((r) =>
-                                    r.id === item.id ? { ...r, enabled: e.target.checked } : r,
-                                  ),
-                                })
-                              }
-                            />
+                            <label className="settings-switch">
+                              <input
+                                type="checkbox"
+                                checked={item.enabled}
+                                onChange={(e) =>
+                                  patchReactions({
+                                    customReminders: rx.customReminders.map((r) =>
+                                      r.id === item.id ? { ...r, enabled: e.target.checked } : r,
+                                    ),
+                                  })
+                                }
+                              />
+                              <span className="settings-switch-track" aria-hidden="true" />
+                            </label>
                             <button
                               type="button"
                               className="dash-btn-danger"
