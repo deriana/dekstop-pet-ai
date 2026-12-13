@@ -319,7 +319,11 @@ export function PersonaTab({
   showToast,
 }: PersonaTabProps) {
   const c = getPersonaCopy(language);
+  const [mainTab, setMainTab] = useState<"profiles" | "styles">("profiles");
   const [subTab, setSubTab] = useState<PersonaSubTab>("traits");
+  const [styleDraft, setStyleDraft] = useState<PersonaPayload>(() =>
+    createBlankPersonaPayload(),
+  );
 
   // Unified character profile editor state
   const [editingTplId, setEditingTplId] = useState<string | null>(null);
@@ -632,6 +636,33 @@ export function PersonaTab({
         </span>
       </div>
 
+      <div className="dash-subtabs" style={{ marginBottom: 14 }}>
+        <button
+          type="button"
+          className={`dash-subtab ${mainTab === "profiles" ? "is-active" : ""}`}
+          onClick={() => setMainTab("profiles")}
+        >
+          {language === "English"
+            ? "Character Profiles"
+            : language === "日本語"
+              ? "キャラクター"
+              : "Character Profiles"}
+        </button>
+        <button
+          type="button"
+          className={`dash-subtab ${mainTab === "styles" ? "is-active" : ""}`}
+          onClick={() => setMainTab("styles")}
+        >
+          {language === "English"
+            ? "Global Persona Styles"
+            : language === "日本語"
+              ? "グローバルスタイル"
+              : "Global Persona Styles"}
+        </button>
+      </div>
+
+      {mainTab === "profiles" && (
+        <>
       {/* Mode Switcher: OFF / Character Profile */}
       <div className="dash-card" style={{ marginBottom: 14 }}>
         <div
@@ -1188,41 +1219,160 @@ export function PersonaTab({
               </button>
             </div>
           </div>
+        </div>
+      )}
+        </>
+      )}
 
-          {/* Dedicated Global Persona Styles Menu */}
-          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {mainTab === "styles" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div>
               <h3 style={{ margin: "0 0 4px" }}>
                 {language === "English"
-                  ? "Global Persona Styles (Reusable Library)"
+                  ? "Create Global Persona Style"
                   : language === "日本語"
-                    ? "グローバルスタイル管理"
-                    : "Global Persona Styles (Preset Reusable)"}
+                    ? "グローバルスタイル作成"
+                    : "Buat Global Persona Style"}
               </h3>
               <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
                 {language === "English"
-                  ? "Save your current Traits & Tone as a reusable style for any character profile, or remove custom styles here."
+                  ? "Tip: Write traits, tone, and rules in your target Response Language (or neutral English for cross-language styles) so LLM context stays clean."
                   : language === "日本語"
-                    ? "現在の性格・口調設定をどのキャラクターにも使えるスタイルとして保存・管理できます。"
-                    : "Simpan racikan Traits & Tone saat ini sebagai style reusable untuk dipakai ke karakter mana saja, atau kelola style custom di sini."}
+                    ? "ヒント：文脈の混在を防ぐため、性格や口調はResponse Languageと同じ言語（または英語）で記述するのがおすすめです。"
+                    : "Tips Konteks AI: Tulis traits, tone, dan rules sesuai Response Language (atau gunakan English netral kalau style dipakai lintas bahasa) agar konteks model tidak campur."}
               </p>
             </div>
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <label className="dash-field">
+              <span>
+                {language === "English"
+                  ? "Style Name"
+                  : language === "日本語"
+                    ? "スタイル名"
+                    : "Nama Style"}
+              </span>
               <input
                 type="text"
-                className="dash-input"
-                style={{ flex: 1, minWidth: 200 }}
                 value={newStyleName}
                 onChange={(e) => setNewStyleName(e.target.value)}
                 placeholder={
                   language === "English"
-                    ? "New style name (e.g. Kuudere, Sarcastic)..."
+                    ? "e.g. Kuudere, Sarcastic, Big Sister..."
                     : language === "日本語"
-                      ? "新しいスタイル名（例：クーデレ）..."
-                      : "Nama style baru (mis. Kuudere, Santai)..."
+                      ? "例：クーデレ、お姉さん..."
+                      : "Mis. Kuudere, Santai, Kakak Perhatian..."
                 }
               />
+            </label>
+
+            <TagListEditor
+              label={language === "English" ? "Core Traits" : language === "日本語" ? "主な性格" : "Sifat Inti (Core Traits)"}
+              items={styleDraft.personality.core_traits}
+              placeholder={language === "English" ? "Add a trait..." : language === "日本語" ? "性格を追加..." : "Tambah sifat inti..."}
+              addLabel={language === "English" ? "+ Add" : language === "日本語" ? "+ 追加" : "+ Tambah"}
+              emptyLabel={language === "English" ? "No items yet." : language === "日本語" ? "まだ項目がありません。" : "Belum ada item."}
+              onChange={(next) =>
+                setStyleDraft({
+                  ...styleDraft,
+                  personality: { ...styleDraft.personality, core_traits: next },
+                })
+              }
+            />
+
+            <div className="dash-grid-2">
+              <label className="dash-field" style={{ gridColumn: "1 / -1" }}>
+                <span>{language === "English" ? "Speaking Tone" : language === "日本語" ? "口調" : "Nada Bicara (Tone)"}</span>
+                <input
+                  type="text"
+                  value={styleDraft.speech_style.tone}
+                  onChange={(e) =>
+                    setStyleDraft({
+                      ...styleDraft,
+                      speech_style: { ...styleDraft.speech_style, tone: e.target.value },
+                    })
+                  }
+                  placeholder={language === "English" ? "cool, concise, quietly caring" : "kalem, singkat, diam-diam perhatian"}
+                />
+              </label>
+              <label className="dash-field">
+                <span>{language === "English" ? "Self Pronoun" : language === "日本語" ? "一人称" : "Kata Ganti Diri"}</span>
+                <input
+                  type="text"
+                  value={styleDraft.speech_style.pronouns.self}
+                  onChange={(e) =>
+                    setStyleDraft({
+                      ...styleDraft,
+                      speech_style: {
+                        ...styleDraft.speech_style,
+                        pronouns: { ...styleDraft.speech_style.pronouns, self: e.target.value },
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label className="dash-field">
+                <span>{language === "English" ? "User Pronoun" : language === "日本語" ? "相手の呼び方" : "Kata Ganti User"}</span>
+                <input
+                  type="text"
+                  value={styleDraft.speech_style.pronouns.user}
+                  onChange={(e) =>
+                    setStyleDraft({
+                      ...styleDraft,
+                      speech_style: {
+                        ...styleDraft.speech_style,
+                        pronouns: { ...styleDraft.speech_style.pronouns, user: e.target.value },
+                      },
+                    })
+                  }
+                />
+              </label>
+              <label className="dash-field">
+                <span>Temperature ({styleDraft.temperature.toFixed(2)})</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="1.5"
+                  step="0.05"
+                  value={styleDraft.temperature}
+                  onChange={(e) =>
+                    setStyleDraft({ ...styleDraft, temperature: Number(e.target.value) })
+                  }
+                />
+              </label>
+              <label className="dash-field">
+                <span>Max Tokens</span>
+                <input
+                  type="number"
+                  min={64}
+                  max={2048}
+                  step={32}
+                  value={styleDraft.maxTokens}
+                  onChange={(e) =>
+                    setStyleDraft({
+                      ...styleDraft,
+                      maxTokens: Math.max(64, Math.min(2048, Number(e.target.value) || 256)),
+                    })
+                  }
+                />
+              </label>
+            </div>
+
+            <TagListEditor
+              label={language === "English" ? "Boundaries / Rules (Optional)" : language === "日本語" ? "ルール・制約（任意）" : "Batasan / Aturan (Opsional)"}
+              items={styleDraft.speech_style.constraints}
+              placeholder={language === "English" ? "e.g. Keep replies concise (1-3 sentences)" : language === "日本語" ? "例：返答は1〜3文で簡潔にする" : "Misal: Jaga balasan tetap ringkas (1-3 kalimat)"}
+              addLabel={language === "English" ? "+ Add" : language === "日本語" ? "+ 追加" : "+ Tambah"}
+              emptyLabel={language === "English" ? "No items yet." : language === "日本語" ? "まだ項目がありません。" : "Belum ada item."}
+              onChange={(next) =>
+                setStyleDraft({
+                  ...styleDraft,
+                  speech_style: { ...styleDraft.speech_style, constraints: next },
+                })
+              }
+            />
+
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
               <button
                 type="button"
                 className="dash-btn-primary"
@@ -1231,7 +1381,7 @@ export function PersonaTab({
                   const styleName = newStyleName.trim();
                   if (!styleName) return;
                   const stylePayload: PersonaPayload = {
-                    ...pp,
+                    ...styleDraft,
                     persona_id: "",
                     identity: { name: "", role: "", archetype: styleName },
                   };
@@ -1245,6 +1395,7 @@ export function PersonaTab({
                     customPersonas: [...settings.customPersonas, item],
                   });
                   setNewStyleName("");
+                  setStyleDraft(createBlankPersonaPayload());
                   showToast(
                     language === "English"
                       ? `Global style "${styleName}" saved`
@@ -1253,14 +1404,31 @@ export function PersonaTab({
                 }}
               >
                 {language === "English"
-                  ? "+ Save as Style"
+                  ? "+ Save Global Style"
                   : language === "日本語"
                     ? "+ スタイル保存"
-                    : "+ Simpan Style"}
+                    : "+ Simpan Global Style"}
               </button>
             </div>
+          </div>
 
-            {settings.customPersonas.length > 0 && (
+          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <h3 style={{ margin: 0 }}>
+              {language === "English"
+                ? `Saved Global Styles (${settings.customPersonas.length})`
+                : language === "日本語"
+                  ? `保存済みスタイル (${settings.customPersonas.length})`
+                  : `Daftar Global Style (${settings.customPersonas.length})`}
+            </h3>
+            {settings.customPersonas.length === 0 ? (
+              <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
+                {language === "English"
+                  ? "No custom global styles saved yet. Create one above."
+                  : language === "日本語"
+                    ? "保存済みのスタイルはまだありません。"
+                    : "Belum ada Global Style custom. Buat di form atas."}
+              </p>
+            ) : (
               <div className="dash-toggle-list">
                 {settings.customPersonas.map((cp) => (
                   <div key={cp.id} className="dash-switch-row" style={{ gap: 8 }}>
@@ -1279,11 +1447,10 @@ export function PersonaTab({
                         className="dash-btn-secondary"
                         style={{ padding: "4px 10px", fontSize: 12 }}
                         onClick={() => {
+                          setMainTab("profiles");
                           setTplPersonaSource("builder");
                           setTplArchetype(cp.id);
-                          setTplPayload(
-                            cp.payload ?? createBlankPersonaPayload(),
-                          );
+                          setTplPayload(cp.payload ?? createBlankPersonaPayload());
                         }}
                       >
                         {c.use}
