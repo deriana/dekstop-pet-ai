@@ -57,6 +57,14 @@ export function NavIcon({ id }: { id: string }): ReactNode {
           <line x1="12" y1="16" x2="12" y2="20" />
         </svg>
       );
+    case "plugins":
+      return (
+        <svg {...ICON_PROPS}>
+          <path d="M12 2v4M8 4v2M16 4v2" />
+          <rect x="6" y="6" width="12" height="8" rx="3" />
+          <path d="M12 14v8M8 22h8" />
+        </svg>
+      );
     case "editor":
       return (
         <svg {...ICON_PROPS}>

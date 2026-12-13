@@ -15,6 +15,7 @@ export interface UiTranslations {
     persona: string;
     chat: string;
     environment: string;
+    plugins: string;
     settings: string;
     editor: string;
     developer: string;
@@ -30,6 +31,7 @@ export interface UiTranslations {
     persona: string;
     chat: string;
     environment: string;
+    plugins: string;
     settings: string;
     editor: string;
     developer: string;
@@ -353,6 +355,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       persona: "Persona & Sifat",
       chat: "Chat",
       environment: "Environment",
+      plugins: "Plugins & Bridges",
       settings: "Settings",
       editor: "Live2D Editor",
       developer: "Developer",
@@ -368,6 +371,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       persona: "Persona & Sifat Karakter",
       chat: "Chat & AI Companion",
       environment: "Environment & Integrasi Desktop",
+      plugins: "Plugins & Bridges",
       settings: "Pengaturan & Backup SQLite",
       editor: "Live2D Editor & Blueprint",
       developer: "Developer Terminal Log",
@@ -751,6 +755,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       persona: "Persona & Traits",
       chat: "Chat",
       environment: "Environment",
+      plugins: "Plugins & Bridges",
       settings: "Settings",
       editor: "Live2D Editor",
       developer: "Developer",
@@ -766,6 +771,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       persona: "Persona & Traits",
       chat: "Chat & AI Companion",
       environment: "Environment & Desktop Integration",
+      plugins: "Plugins & Bridges",
       settings: "Settings & SQLite Backup",
       editor: "Live2D Editor & Blueprint",
       developer: "Developer Terminal Log",
@@ -1149,6 +1155,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       persona: "ペルソナ設定",
       chat: "チャット",
       environment: "デスクトップ環境",
+      plugins: "プラグイン & 連携",
       settings: "設定 & バックアップ",
       editor: "Live2D エディタ",
       developer: "開発者ログ",
@@ -1164,6 +1171,7 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       persona: "ペルソナ & 性格設定",
       chat: "チャット & AI 設定",
       environment: "デスクトップ連携",
+      plugins: "プラグイン & 連携",
       settings: "設定 & SQLite バックアップ",
       editor: "Live2D エディタ & プレビュー",
       developer: "開発者ターミナルログ",

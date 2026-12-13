@@ -54,6 +54,7 @@ const LibraryTab = lazy(() => import("../dashboard/LibraryTab"));
 const AnimationTab = lazy(() => import("../dashboard/AnimationTab"));
 const ChatTab = lazy(() => import("../dashboard/ChatTab"));
 const EnvironmentTab = lazy(() => import("../dashboard/EnvironmentTab"));
+const PluginsTab = lazy(() => import("../dashboard/PluginsTab"));
 const EditorTab = lazy(() => import("../dashboard/EditorTab"));
 
 type SidebarTab =
@@ -63,6 +64,7 @@ type SidebarTab =
   | "persona"
   | "chat"
   | "environment"
+  | "plugins"
   | "settings"
   | "editor"
   | "developer";
@@ -612,6 +614,7 @@ export function DashboardApp() {
     { id: "animation", label: t.nav.animation },
     { id: "persona", label: t.nav.persona },
     { id: "environment", label: t.nav.environment },
+    { id: "plugins", label: t.nav.plugins },
     { id: "editor", label: t.nav.editor },
     { id: "settings", label: t.nav.settings },
     { id: "developer", label: t.nav.developer },
@@ -874,6 +877,19 @@ export function DashboardApp() {
                 settings={settings}
                 patchPetSettings={patchPetSettings}
                 showToast={showToast}
+              />
+            </Suspense>
+          )}
+
+          {activeTab === "plugins" && (
+            <Suspense fallback={<div className="dash-card">Memuat...</div>}>
+              <PluginsTab
+                title={t.sections.plugins}
+                t={t.settingsPage}
+                settings={settings}
+                inTauri={inTauri}
+                onPatchSettings={patchPetSettings}
+                onShowToast={showToast}
               />
             </Suspense>
           )}
