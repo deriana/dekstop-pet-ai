@@ -11,6 +11,7 @@ import {
   isKnownDefaultEndpoint,
   isKnownDefaultModel,
   testAiConnection,
+  toStableProviderId,
   type AiConnectionTestResult,
 } from "../services/aiConnection";
 import type { CharacterModelProfile } from "../types/character";
@@ -112,6 +113,37 @@ export function ChatTab({
   );
   const [newFactDraft, setNewFactDraft] = useState("");
   const [apiKeyDraft, setApiKeyDraft] = useState("");
+  const [keyStatuses, setKeyStatuses] = useState<
+    Array<{
+      provider: string;
+      hasKey: boolean;
+      maskedPreview: string;
+      isLegacyFallback: boolean;
+    }>
+  >([]);
+
+  const refreshKeyStatuses = useCallback(async () => {
+    if (!inTauri) return;
+    try {
+      const list = await invoke<
+        Array<{
+          provider: string;
+          hasKey: boolean;
+          maskedPreview: string;
+          isLegacyFallback: boolean;
+        }>
+      >("secrets_list_api_key_statuses");
+      setKeyStatuses(list);
+    } catch {
+      // Ignore outside Tauri
+    }
+  }, [inTauri]);
+
+  useEffect(() => {
+    if (chatSubTab === "apikey") {
+      void refreshKeyStatuses();
+    }
+  }, [chatSubTab, settings.aiProvider, refreshKeyStatuses]);
 
   const refreshMemory = useCallback(async () => {
     if (!inTauri) return;
@@ -404,16 +436,23 @@ export function ChatTab({
                     type="button"
                     className="dash-btn-primary"
                     disabled={!apiKeyDraft.trim()}
-                    onClick={() => {
+                    onClick={async () => {
                       const trimmed = apiKeyDraft.trim();
                       if (!trimmed) return;
+                      if (inTauri) {
+                        await invoke("secrets_set_provider_api_key", {
+                          provider: toStableProviderId(settings.aiProvider),
+                          apiKey: trimmed,
+                        }).catch(() => {});
+                        await refreshKeyStatuses();
+                      }
                       patchPetSettings({ apiKey: trimmed });
                       setApiKeyDraft("");
                       showToast(
                         pick(
-                          "API Key disimpan ke OS Keyring",
-                          "API Key saved to OS Keyring",
-                          "API キーを OS キーリングに保存しました",
+                          `API Key ${providerPreset.id} disimpan ke OS Keyring`,
+                          `${providerPreset.id} API Key saved to OS Keyring`,
+                          `${providerPreset.id} の API キーを OS キーリングに保存しました`,
                         ),
                       );
                     }}
@@ -425,14 +464,20 @@ export function ChatTab({
                       type="button"
                       className="dash-btn-danger"
                       onClick={async () => {
+                        if (inTauri) {
+                          await invoke("secrets_clear_provider_api_key", {
+                            provider: toStableProviderId(settings.aiProvider),
+                          }).catch(() => {});
+                        }
                         await clearStoredApiKey();
+                        await refreshKeyStatuses();
                         setApiKeyDraft("");
                         setConnectionTestResult(null);
                         showToast(
                           pick(
-                            "API Key dihapus dari OS Keyring",
-                            "API Key cleared from OS Keyring",
-                            "API キーを削除しました",
+                            `API Key ${providerPreset.id} dihapus dari OS Keyring`,
+                            `${providerPreset.id} API Key cleared from OS Keyring`,
+                            `${providerPreset.id} の API キーを削除しました`,
                           ),
                         );
                       }}
@@ -521,6 +566,101 @@ export function ChatTab({
                 </div>
               )}
             </div>
+
+            {inTauri && keyStatuses.length > 0 && (
+              <div className="dash-card">
+                <h3 style={{ marginBottom: 4 }}>
+                  {pick(
+                    "Manajemen API Key per Provider (OS Keyring)",
+                    "API Key Management per Provider (OS Keyring)",
+                    "プロバイダー別 API キー管理（OS キーリング）",
+                  )}
+                </h3>
+                <p className="dash-muted" style={{ marginTop: 0, marginBottom: 12, fontSize: 12 }}>
+                  {pick(
+                    "Menampilkan provider mana saja yang sudah terhubung ke API key (hanya preview ter-mask, key asli tetap aman di OS Keyring).",
+                    "Shows which provider each stored API key is wired to (masked preview only; raw keys stay inside OS Keyring).",
+                    "保存済み API キーがどのプロバイダーに紐づいているかを表示します（マスク表示のみ）。",
+                  )}
+                </p>
+                <div className="dash-toggle-list">
+                  {keyStatuses.map((ks) => {
+                    const labelMap: Record<string, string> = {
+                      gemini: "Google Gemini",
+                      openai_compatible: "OpenAI-Compatible",
+                      openrouter: "OpenRouter",
+                      anthropic: "Anthropic Claude",
+                    };
+                    const presetId = labelMap[ks.provider] ?? "OpenAI-Compatible";
+                    const isCurrent = toStableProviderId(settings.aiProvider) === ks.provider;
+                    return (
+                      <div key={ks.provider} className="dash-switch-row" style={{ gap: 10, flexWrap: "wrap" }}>
+                        <div style={{ flex: 1, minWidth: 180 }}>
+                          <strong>
+                            {presetId}{" "}
+                            {isCurrent && (
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  padding: "2px 6px",
+                                  borderRadius: 999,
+                                  background: "rgba(217, 78, 130, 0.2)",
+                                  color: "#f472b6",
+                                  marginLeft: 6,
+                                }}
+                              >
+                                {pick("Aktif", "Active", "使用中")}
+                              </span>
+                            )}
+                          </strong>
+                          <small>
+                            {ks.hasKey
+                              ? `${ks.maskedPreview}${ks.isLegacyFallback ? " (Legacy / Shared)" : ""}`
+                              : pick("Belum diisi", "Not set", "未設定")}
+                          </small>
+                        </div>
+                        <div className="dash-row-actions" style={{ alignItems: "center" }}>
+                          {!isCurrent && (
+                            <button
+                              type="button"
+                              className="dash-btn-secondary"
+                              style={{ padding: "4px 10px", fontSize: 12 }}
+                              onClick={() => {
+                                const nextPreset = getProviderPreset(presetId);
+                                patchPetSettings({
+                                  aiProvider: presetId,
+                                  ollamaEndpoint: nextPreset.defaultEndpoint,
+                                  model: nextPreset.defaultModel,
+                                });
+                                setConnectionTestResult(null);
+                              }}
+                            >
+                              {pick("Pakai", "Use", "切替")}
+                            </button>
+                          )}
+                          {ks.hasKey && !ks.isLegacyFallback && (
+                            <button
+                              type="button"
+                              className="dash-btn-danger"
+                              style={{ padding: "4px 10px", fontSize: 12 }}
+                              onClick={async () => {
+                                await invoke("secrets_clear_provider_api_key", {
+                                  provider: ks.provider,
+                                }).catch(() => {});
+                                await refreshKeyStatuses();
+                                showToast(`${presetId} API Key cleared`);
+                              }}
+                            >
+                              {pick("Hapus", "Clear", "削除")}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         );
       })()}

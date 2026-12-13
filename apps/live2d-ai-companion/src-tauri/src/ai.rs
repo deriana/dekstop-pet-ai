@@ -367,7 +367,7 @@ pub async fn ai_test_connection(
     let base = normalize_endpoint(&endpoint, kind.default_endpoint());
     let key_input = api_key.trim().to_string();
     let effective_key = if key_input.is_empty() {
-        crate::secrets::get_api_key_internal().unwrap_or_default()
+        crate::secrets::get_provider_api_key_internal(&provider).unwrap_or_default()
     } else {
         key_input
     };
@@ -530,7 +530,7 @@ pub async fn ai_chat(
     };
     let trimmed_key_input = api_key.trim().to_string();
     let effective_key = if trimmed_key_input.is_empty() {
-        crate::secrets::get_api_key_internal().unwrap_or_default()
+        crate::secrets::get_provider_api_key_internal(&provider).unwrap_or_default()
     } else {
         trimmed_key_input
     };
