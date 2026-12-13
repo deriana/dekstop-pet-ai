@@ -36,12 +36,12 @@ Daftar tugas lengkap hasil audit (Fase 0 – Fase 6 untuk aplikasi desktop `deks
 
 ## Fase 2 — Emosi & Prompt (`dekstop-pet-ai`)
 
-- [ ] **2.1** Satukan kosakata emosi; hapus `CompanionMood`, alias emosi, cue vokal, dan tuning TTS spekulatif (`src/utils/emotions.ts`, `src/types/character.ts`, `src/utils/constants.ts`) (`F-018`, `F-067`)
-- [ ] **2.2** Minta tag emosi di awal balasan dan parse dari token pertama (`src/utils/emotions.ts`, `src-tauri/src/ai.rs`) (`F-025`)
-- [ ] **2.3** Tambah `emotionDefaults` per model (`src/utils/models.ts`) (`F-018`)
-- [ ] **2.4** Buat template persona per bahasa + few-shot; hapus regex pembersih bahasa (`src/utils/storage.ts`, `src/services/ollama.ts`) (`F-025`)
-- [ ] **2.5** Hapus ekspresi idle acak atau batasi ke daftar aman per model (`src/services/live2d.ts:707-719`) (`F-054`)
-- [ ] **2.6** Kembalikan ekspresi yang dikunci user setelah speech bubble hilang (`src/App.tsx:149-153`)
+- [x] **2.1** Satukan kosakata emosi; hapus `CompanionMood`, alias emosi, cue vokal, dan tuning TTS spekulatif (`src/utils/emotions.ts`, `src/types/character.ts`, `src/utils/constants.ts`) (`F-018`, `F-067`)
+- [x] **2.2** Minta tag emosi di awal balasan dan parse dari token pertama (`src/utils/emotions.ts`, `src-tauri/src/ai.rs`) (`F-025`)
+- [x] **2.3** Tambah `emotionDefaults` per model (`src/utils/models.ts`) (`F-018`)
+- [x] **2.4** Buat template persona per bahasa + few-shot; hapus regex pembersih bahasa (`src/utils/storage.ts`, `src/services/ollama.ts`) (`F-025`)
+- [x] **2.5** Hapus ekspresi idle acak atau batasi ke daftar aman per model (`src/services/live2d.ts:707-719`) (`F-054`)
+- [x] **2.6** Kembalikan ekspresi yang dikunci user setelah speech bubble hilang (`src/App.tsx:149-153`)
 
 ---
 
