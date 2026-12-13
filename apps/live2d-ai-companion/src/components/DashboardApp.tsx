@@ -427,7 +427,6 @@ export function DashboardApp() {
         void emit(PET_EVENTS.MOCK_USER_SEND, {
           text,
           reply,
-          mood: result.mood,
           emotion: result.emotionTag,
         }).catch(() => {});
       }

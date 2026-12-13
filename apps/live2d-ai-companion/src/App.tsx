@@ -9,7 +9,7 @@ import {
   type DragDirection,
 } from "./hooks/useWindowInteraction";
 import { sendCompanionChat } from "./services/chat";
-import type { CharacterModelProfile, CompanionMood } from "./types/character";
+import type { CharacterModelProfile } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
   getLocalizedPetReactions,
@@ -92,7 +92,6 @@ export function App() {
   const [bubbleKind, setBubbleKind] = useState<"chat" | "reminder">("chat");
   const [bubbleReminderLabel, setBubbleReminderLabel] = useState<string | null>(null);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
-  const [mood, setMood] = useState<CompanionMood>("neutral");
   const [activeEmotion, setActiveEmotion] = useState<EmotionTag>("NEUTRAL");
 
   const bubbleLang = resolvePetBubbleLanguage(settings.aiResponseLanguage, language);
@@ -120,12 +119,11 @@ export function App() {
   const speakMock = useCallback(
     (
       text: string,
-      nextMood: CompanionMood = "happy",
+      emotionTag: EmotionTag = "HAPPY",
       options?: {
         kind?: "chat" | "reminder";
         reminderLabel?: string;
         durationMs?: number;
-        emotionTag?: EmotionTag;
       },
     ) => {
       clearTimers();
@@ -133,10 +131,7 @@ export function App() {
       setBubbleKind(options?.kind ?? "chat");
       setBubbleReminderLabel(options?.reminderLabel ?? null);
       setBubbleVisible(true);
-      setMood(nextMood);
-      if (options?.emotionTag) {
-        setActiveEmotion(options.emotionTag);
-      }
+      setActiveEmotion(emotionTag);
       setIsSpeaking(true);
 
       const speakDuration = Math.min(Math.max(text.length * 40, 1100), 3200);
@@ -146,7 +141,6 @@ export function App() {
 
       hideTimerRef.current = window.setTimeout(() => {
         setBubbleVisible(false);
-        setMood("neutral");
         setActiveEmotion("NEUTRAL");
       }, options?.durationMs ?? 7500);
     },
@@ -160,9 +154,11 @@ export function App() {
     scale: inTauri ? 1.0 : settings.characterScale,
     sensitivity: settings.interactionSensitivity,
     isSpeaking,
-    mood,
     emotionTag: activeEmotion,
     expressionMapping: settings.modelExpressionMappings[activeModel.id],
+    modelDefaults: activeModel.emotionDefaults,
+    safeIdleExpressions: activeModel.safeIdleExpressions,
+    lockedExpression: activeExpression,
     autoExpression: settings.autoExpression,
     targetFps: settings.targetFps,
     modelUrl: activeModel.modelUrl,
@@ -213,13 +209,9 @@ export function App() {
       if (!ev) return;
       const area = ev.hitArea === "head" ? "head" : ev.hitArea === "body" ? "body" : "default";
       const tapEmotion: EmotionTag = area === "head" ? "SHY" : "HAPPY";
-      const tapMood: CompanionMood = area === "head" ? "blush" : "happy";
       if (settings.showSpeechBubble) {
-        speakMock(pickRandom(localizedReactions.tap[area]), tapMood, {
-          emotionTag: tapEmotion,
-        });
+        speakMock(pickRandom(localizedReactions.tap[area]), tapEmotion);
       } else {
-        setMood(tapMood);
         setActiveEmotion(tapEmotion);
       }
     },
@@ -265,11 +257,8 @@ export function App() {
       if (now - lastDragReactionAtRef.current < 3200) return;
       lastDragReactionAtRef.current = now;
       if (settings.showSpeechBubble) {
-        speakMock(pickRandom(localizedReactions.drag[direction]), "surprised", {
-          emotionTag: "SURPRISED",
-        });
+        speakMock(pickRandom(localizedReactions.drag[direction]), "SURPRISED");
       } else {
-        setMood("surprised");
         setActiveEmotion("SURPRISED");
       }
       pushDevLog(
@@ -295,11 +284,8 @@ export function App() {
   const handleCharacterHold = useCallback(() => {
     if (!settings.reactions.petHoldReactionEnabled) return;
     if (settings.showSpeechBubble) {
-      speakMock(pickRandom(localizedReactions.hold), "curious", {
-        emotionTag: "CURIOUS",
-      });
+      speakMock(pickRandom(localizedReactions.hold), "CURIOUS");
     } else {
-      setMood("curious");
       setActiveEmotion("CURIOUS");
     }
     pushDevLog(
@@ -317,11 +303,8 @@ export function App() {
   const handleCharacterPet = useCallback(() => {
     if (!settings.reactions.petHoldReactionEnabled) return;
     if (settings.showSpeechBubble) {
-      speakMock(pickRandom(localizedReactions.petHead), "blush", {
-        emotionTag: "SHY",
-      });
+      speakMock(pickRandom(localizedReactions.petHead), "SHY");
     } else {
-      setMood("blush");
       setActiveEmotion("SHY");
     }
     pushDevLog(
@@ -383,7 +366,7 @@ export function App() {
           ? settings.personaPayload.greetingMessage.trim()
           : localizedReactions.greeting;
       const timer = window.setTimeout(() => {
-        speakMock(greetingText, "happy", { emotionTag: "HAPPY" });
+        speakMock(greetingText, "HAPPY");
       }, 650);
       return () => window.clearTimeout(timer);
     }
@@ -409,7 +392,7 @@ export function App() {
     const scheduleReminder = (label: string, message: string, minutes: number) => {
       const ms = Math.max(1, minutes) * 60_000;
       const id = window.setInterval(() => {
-        speakMock(message, "happy", {
+        speakMock(message, "HAPPY", {
           kind: "reminder",
           reminderLabel: label,
           durationMs: 14_000,
@@ -465,7 +448,7 @@ export function App() {
         setBubbleKind("chat");
         setBubbleReminderLabel(null);
         setBubbleVisible(true);
-        setMood("curious");
+        setActiveEmotion("CURIOUS");
       }
 
       try {
@@ -473,6 +456,9 @@ export function App() {
           settings,
           modelId: activeModel.id,
           userText: text,
+          onEmotion: (tag) => {
+            setActiveEmotion(tag);
+          },
           onToken: (accumulated) => {
             if (settings.showSpeechBubble) {
               setBubbleText(accumulated);
@@ -482,9 +468,8 @@ export function App() {
 
         const reply = result.content;
         if (settings.showSpeechBubble) {
-          speakMock(reply, result.mood, { emotionTag: result.emotionTag });
+          speakMock(reply, result.emotionTag);
         } else {
-          setMood(result.mood);
           setActiveEmotion(result.emotionTag);
         }
 
@@ -617,20 +602,18 @@ export function App() {
       live2dRef.current.reloadModel();
     });
 
-    register<{ text: string; reply: string; mood?: CompanionMood; emotion?: EmotionTag }>(
+    register<{ text: string; reply: string; emotion?: EmotionTag }>(
       PET_EVENTS.MOCK_USER_SEND,
       (payload) => {
         if (payload?.reply) {
-          speakMockRef.current(payload.reply, payload.mood ?? "happy", {
-            emotionTag: payload.emotion ?? "HAPPY",
-          });
+          speakMockRef.current(payload.reply, payload.emotion ?? "HAPPY");
         }
       },
     );
 
     register<{ label: string; message: string }>(PET_EVENTS.TEST_REMINDER, (payload) => {
       if (payload?.message) {
-        speakMockRef.current(payload.message, "happy", {
+        speakMockRef.current(payload.message, "HAPPY", {
           kind: "reminder",
           reminderLabel: payload.label || "Pengingat",
           durationMs: 14_000,
@@ -717,7 +700,7 @@ export function App() {
                     onClick={() => {
                       clearTimers();
                       setBubbleVisible(false);
-                      setMood("neutral");
+                      setActiveEmotion("NEUTRAL");
                     }}
                   >
                     {t.petOverlay.reminderOk}
