@@ -365,11 +365,11 @@ function buildLanguageInstruction(
   if (personaMode !== "builder") {
     switch (lang) {
       case "Indonesia":
-        return "Always reply concisely in natural Indonesian dialogue.";
+        return "Reply ONLY in concise, natural Indonesian dialogue (even if the user writes in another language).";
       case "English":
-        return "Always reply concisely in natural English dialogue.";
+        return "Reply ONLY in concise, natural English dialogue (even if the user writes in another language).";
       case "日本語":
-        return "Always reply concisely in natural Japanese dialogue.";
+        return "Reply ONLY in concise, natural Japanese dialogue (日本語のみで返答すること).";
       default:
         return "";
     }

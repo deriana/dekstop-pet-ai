@@ -18,7 +18,6 @@ import type { CharacterModelProfile } from "../types/character";
 import { clearStoredApiKey } from "../store";
 import type { UiTranslations } from "../utils/i18n";
 import type {
-  AiResponseLanguage,
   ReactionSettings,
 } from "../utils/storage";
 
@@ -251,34 +250,6 @@ export function ChatTab({
               >
                 {isSendingChat ? "..." : t.tabs.chat.send}
               </button>
-            </div>
-          </div>
-
-          <div className="dash-card">
-            <h3>{t.tabs.chat.mockMethodTitle}</h3>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div className="dash-inline-field">
-                <span>Bahasa Balasan AI</span>
-                <CustomSelect
-                  ariaLabel="Bahasa Balasan AI"
-                  value={settings.aiResponseLanguage}
-                  onChange={(val) =>
-                    patchPetSettings({
-                      aiResponseLanguage: val as AiResponseLanguage,
-                    })
-                  }
-                  options={[
-                    { value: "auto", label: "Otomatis (Ikuti bahasa user)" },
-                    { value: "Indonesia", label: "Indonesia" },
-                    { value: "English", label: "English" },
-                    { value: "日本語", label: "日本語 (Jepang)" },
-                  ]}
-                />
-              </div>
-              <small className="dash-muted">
-                Misal kamu chat pakai bahasa Indonesia tapi pilih <strong>日本語</strong>{" "}
-                atau <strong>English</strong>, AI akan membalas dalam bahasa yang dipilih.
-              </small>
             </div>
           </div>
         </>
