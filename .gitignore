@@ -30,7 +30,8 @@ Thumbs.db
 public/cubism/live2dcubismcore.min.js
 apps/*/public/cubism/live2dcubismcore.min.js
 
-# Extracted heavy Live2D binary assets (kept locally on disk; model3 config tracked)
+# Extracted heavy Live2D binary assets & third-party models (kept locally on disk only)
+apps/*/public/models/
 apps/*/public/models/*/*.moc3
 apps/*/public/models/*/*.png
 apps/*/public/models/*/*.4096/
