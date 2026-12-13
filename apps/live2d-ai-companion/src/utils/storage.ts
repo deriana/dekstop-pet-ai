@@ -228,7 +228,7 @@ export const PERSONA_PROMPTS: Record<string, string> = {
 };
 
 export const DEFAULT_REACTION_SETTINGS: ReactionSettings = {
-  aiInteractionEnabled: false,
+  aiInteractionEnabled: true,
   dragReactionEnabled: true,
   petHoldReactionEnabled: true,
   startupGreetingEnabled: true,
