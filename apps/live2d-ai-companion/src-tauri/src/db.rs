@@ -191,6 +191,7 @@ fn read_snapshot_locked(
     conn: &Connection,
     db_path: &Path,
     decrypt_key: Option<&[u8; 32]>,
+    chat_limit: Option<usize>,
 ) -> Result<DatabaseSnapshot, String> {
     let state_raw: Option<String> = conn
         .query_row(
@@ -230,27 +231,52 @@ fn read_snapshot_locked(
         .filter_map(Result::ok)
         .collect::<Vec<_>>();
 
-    let mut chat_stmt = conn
-        .prepare(
-            "SELECT id, model_id, template_id, sender, text, created_at
-             FROM chat_messages ORDER BY created_at ASC LIMIT 200",
-        )
-        .map_err(|e| format!("Query chat_messages gagal: {e}"))?;
-
-    let chat_messages = chat_stmt
-        .query_map([], |row| {
-            Ok(StoredChatMessage {
-                id: row.get(0)?,
-                model_id: row.get(1)?,
-                template_id: row.get(2)?,
-                sender: row.get(3)?,
-                text: row.get(4)?,
-                created_at: row.get(5)?,
-            })
+    let map_chat_row = |row: &rusqlite::Row<'_>| {
+        Ok(StoredChatMessage {
+            id: row.get(0)?,
+            model_id: row.get(1)?,
+            template_id: row.get(2)?,
+            sender: row.get(3)?,
+            text: row.get(4)?,
+            created_at: row.get(5)?,
         })
-        .map_err(|e| format!("Membaca chat_messages gagal: {e}"))?
-        .filter_map(Result::ok)
-        .collect::<Vec<_>>();
+    };
+
+    let chat_messages = if let Some(limit) = chat_limit {
+        let mut chat_stmt = conn
+            .prepare(
+                "SELECT id, model_id, template_id, sender, text, created_at
+                 FROM (
+                     SELECT id, model_id, template_id, sender, text, created_at
+                     FROM chat_messages
+                     ORDER BY created_at DESC
+                     LIMIT ?1
+                 )
+                 ORDER BY created_at ASC",
+            )
+            .map_err(|e| format!("Query chat_messages gagal: {e}"))?;
+
+        let rows = chat_stmt
+            .query_map([limit as i64], map_chat_row)
+            .map_err(|e| format!("Membaca chat_messages gagal: {e}"))?
+            .filter_map(Result::ok)
+            .collect::<Vec<_>>();
+        rows
+    } else {
+        let mut chat_stmt = conn
+            .prepare(
+                "SELECT id, model_id, template_id, sender, text, created_at
+                 FROM chat_messages ORDER BY created_at ASC",
+            )
+            .map_err(|e| format!("Query chat_messages gagal: {e}"))?;
+
+        let rows = chat_stmt
+            .query_map([], map_chat_row)
+            .map_err(|e| format!("Membaca chat_messages gagal: {e}"))?
+            .filter_map(Result::ok)
+            .collect::<Vec<_>>();
+        rows
+    };
 
     let db_size_bytes = fs::metadata(db_path).map(|m| m.len()).unwrap_or(0);
 
@@ -270,7 +296,7 @@ pub fn db_load_state(db: State<'_, DatabaseState>) -> Result<DatabaseSnapshot, S
         .conn
         .lock()
         .map_err(|_| "Database lock terganggu".to_string())?;
-    read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key))
+    read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key), Some(200))
 }
 
 #[tauri::command]
@@ -490,7 +516,7 @@ pub async fn db_backup_export(app: AppHandle) -> Result<Option<String>, String> 
             .map_err(|_| "Database lock terganggu".to_string())?;
         // Flush WAL into main ruriru.db so a direct file copy is 100% consistent
         let _ = conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);");
-        let snap = read_snapshot_locked(&conn, &db.db_path, None)?;
+        let snap = read_snapshot_locked(&conn, &db.db_path, None, None)?;
         (snap, db.db_path.clone())
     };
 
@@ -622,7 +648,7 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
         tx.commit()
             .map_err(|e| format!("Gagal commit restore JSON: {e}"))?;
 
-        read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key))?
+        read_snapshot_locked(&conn, &db.db_path, Some(&db.cipher_key), Some(200))?
     } else {
         // Validate imported SQLite file before overwriting active ruriru.db
         {
@@ -667,7 +693,7 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
         init_schema(&reopened)?;
         *conn_guard = reopened;
 
-        read_snapshot_locked(&conn_guard, &db.db_path, Some(&db.cipher_key))?
+        read_snapshot_locked(&conn_guard, &db.db_path, Some(&db.cipher_key), Some(200))?
     };
 
     let _ = app.emit("db-state-restored", &snapshot);
