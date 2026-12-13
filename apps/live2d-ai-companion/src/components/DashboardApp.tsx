@@ -59,6 +59,7 @@ import {
   normalizeChatMessages,
   sanitizePersistedState,
   savePersistedState,
+  syncInMemoryPersistedState,
   type CustomReminderItem,
   type AiResponseLanguage,
   type DatabaseMeta,
@@ -523,6 +524,7 @@ export function DashboardApp() {
       const snap = await importDatabaseBackup();
       if (!snap) return;
       const restored = sanitizePersistedState(snap.stateJson, snap.customModels);
+      syncInMemoryPersistedState(restored);
       setSettings(restored.settings);
       setSelectedModelId(restored.selectedModelId);
       setCustomModels(restored.customModels);
@@ -676,6 +678,7 @@ export function DashboardApp() {
       const snap = e.payload;
       if (!snap) return;
       const restored = sanitizePersistedState(snap.stateJson, snap.customModels);
+      syncInMemoryPersistedState(restored);
       setSettings(restored.settings);
       setSelectedModelId(restored.selectedModelId);
       setCustomModels(restored.customModels);
@@ -706,11 +709,12 @@ export function DashboardApp() {
 
   useEffect(() => {
     setDevLogLanguage(language);
+    if (!dbHydrated) return;
     savePersistedState({ language });
     if (inTauri) {
       void emit(PET_EVENTS.LANGUAGE_CHANGE, { language }).catch(() => {});
     }
-  }, [inTauri, language]);
+  }, [dbHydrated, inTauri, language]);
 
   useEffect(() => {
     const unsubscribe = subscribeDevLogs(setDevLogs);
