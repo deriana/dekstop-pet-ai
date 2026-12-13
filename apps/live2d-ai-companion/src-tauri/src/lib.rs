@@ -3,6 +3,7 @@ mod apps;
 mod crypto;
 mod db;
 mod fs_bridge;
+mod memory;
 mod models;
 mod secrets;
 
@@ -1026,6 +1027,7 @@ pub fn run() {
             db::db_save_state,
             db::db_patch_settings,
             db::db_append_chat_message,
+            db::db_load_character_history,
             db::db_clear_chat_messages,
             db::db_clear_chat_messages_for_template,
             db::db_notes_list,
@@ -1041,6 +1043,12 @@ pub fn run() {
             secrets::secrets_set_api_key,
             secrets::secrets_has_api_key,
             secrets::secrets_clear_api_key,
+            memory::memory_list_facts,
+            memory::memory_add_fact,
+            memory::memory_delete_fact,
+            memory::memory_get_summary,
+            memory::memory_clear_summary,
+            memory::memory_process_turn,
             apps::scan_installed_apps,
             fs_bridge::pick_allowed_folder
         ])

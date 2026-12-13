@@ -158,8 +158,35 @@ fn init_schema(conn: &Connection) -> Result<(), String> {
         .map_err(|e| format!("Gagal migrasi skema SQLite v2: {e}"))?;
     }
 
+    if user_version < 3 {
+        conn.execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS memory_facts (
+                id TEXT PRIMARY KEY,
+                template_id TEXT NOT NULL DEFAULT '',
+                fact TEXT NOT NULL,
+                category TEXT NOT NULL DEFAULT 'general',
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_memory_facts_template
+                ON memory_facts(template_id, created_at DESC);
+
+            CREATE TABLE IF NOT EXISTS conversation_summaries (
+                template_id TEXT PRIMARY KEY,
+                summary TEXT NOT NULL,
+                message_count INTEGER NOT NULL DEFAULT 0,
+                updated_at INTEGER NOT NULL
+            );
+
+            PRAGMA user_version = 3;
+            ",
+        )
+        .map_err(|e| format!("Gagal migrasi skema SQLite v3: {e}"))?;
+    }
+
     conn.execute(
-        "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', '2')",
+        "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', '3')",
         [],
     )
     .map_err(|e| format!("Gagal menulis schema_meta: {e}"))?;
@@ -496,6 +523,48 @@ pub fn db_append_chat_message(
         text,
         created_at,
     })
+}
+
+#[tauri::command]
+pub fn db_load_character_history(
+    db: State<'_, DatabaseState>,
+    template_id: String,
+    limit: Option<usize>,
+) -> Result<Vec<StoredChatMessage>, String> {
+    let conn = db
+        .conn
+        .lock()
+        .map_err(|_| "Database lock terganggu".to_string())?;
+    let max_rows = limit.unwrap_or(24).clamp(1, 200) as i64;
+    let mut stmt = conn
+        .prepare(
+            "SELECT id, model_id, template_id, sender, text, created_at
+             FROM (
+                 SELECT id, model_id, template_id, sender, text, created_at
+                 FROM chat_messages
+                 WHERE template_id = ?1
+                 ORDER BY created_at DESC
+                 LIMIT ?2
+             )
+             ORDER BY created_at ASC",
+        )
+        .map_err(|e| format!("Query db_load_character_history gagal: {e}"))?;
+
+    let rows = stmt
+        .query_map(params![template_id.trim(), max_rows], |row| {
+            Ok(StoredChatMessage {
+                id: row.get(0)?,
+                model_id: row.get(1)?,
+                template_id: row.get(2)?,
+                sender: row.get(3)?,
+                text: row.get(4)?,
+                created_at: row.get(5)?,
+            })
+        })
+        .map_err(|e| format!("Membaca character history gagal: {e}"))?
+        .filter_map(Result::ok)
+        .collect::<Vec<_>>();
+    Ok(rows)
 }
 
 #[tauri::command]
