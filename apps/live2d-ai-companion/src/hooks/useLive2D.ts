@@ -6,7 +6,6 @@ import {
 } from "../services/live2d";
 import type {
   CharacterTapEvent,
-  CompanionMood,
   Live2DErrorCode,
   Live2DLoadState,
 } from "../types/character";
@@ -21,9 +20,11 @@ export interface UseLive2DOptions {
   scale: number;
   sensitivity: number;
   isSpeaking: boolean;
-  mood: CompanionMood;
   emotionTag?: EmotionTag;
   expressionMapping?: Partial<Record<EmotionTag, string>>;
+  modelDefaults?: Partial<Record<EmotionTag, string>>;
+  safeIdleExpressions?: readonly string[];
+  lockedExpression?: string | null;
   autoExpression?: boolean;
   targetFps?: number;
   modelUrl?: string;
@@ -33,9 +34,11 @@ export function useLive2D({
   scale,
   sensitivity,
   isSpeaking,
-  mood,
-  emotionTag,
+  emotionTag = "NEUTRAL",
   expressionMapping,
+  modelDefaults,
+  safeIdleExpressions,
+  lockedExpression,
   autoExpression = true,
   targetFps = 60,
   modelUrl = MODEL_URL,
@@ -108,6 +111,7 @@ export function useLive2D({
     engine.setSensitivity(sensitivity);
     engine.setSpeaking(isSpeaking);
     engine.setAutoExpression(autoExpression);
+    engine.setSafeIdleExpressions(safeIdleExpressions ?? []);
     engine.setTargetFps(targetFps);
 
     void engine.initialize(modelUrl);
@@ -139,28 +143,39 @@ export function useLive2D({
   }, [autoExpression]);
 
   useEffect(() => {
+    engineRef.current?.setSafeIdleExpressions(safeIdleExpressions ?? []);
+  }, [safeIdleExpressions]);
+
+  useEffect(() => {
     engineRef.current?.setTargetFps(targetFps);
   }, [targetFps]);
 
   useEffect(() => {
     if (loadState !== "ready" || !autoExpression) return;
-    if (emotionTag) {
-      const resolved = resolveExpressionForEmotion(
-        emotionTag,
-        availableExpressions,
-        expressionMapping,
-      );
-      if (resolved === "__reset__") {
-        engineRef.current?.resetExpression();
-      } else if (resolved) {
-        engineRef.current?.triggerExpressionByName(resolved);
-      } else {
-        engineRef.current?.triggerMood(mood);
-      }
+    if (emotionTag === "NEUTRAL" && lockedExpression) {
+      engineRef.current?.triggerExpressionByName(lockedExpression);
       return;
     }
-    engineRef.current?.triggerMood(mood);
-  }, [mood, emotionTag, expressionMapping, availableExpressions, loadState, autoExpression]);
+    const resolved = resolveExpressionForEmotion(
+      emotionTag,
+      availableExpressions,
+      expressionMapping,
+      modelDefaults,
+    );
+    if (resolved === "__reset__") {
+      engineRef.current?.resetExpression();
+    } else if (resolved) {
+      engineRef.current?.triggerExpressionByName(resolved);
+    }
+  }, [
+    emotionTag,
+    expressionMapping,
+    modelDefaults,
+    lockedExpression,
+    availableExpressions,
+    loadState,
+    autoExpression,
+  ]);
 
   // Window-wide smooth pointer tracking (zero React setState per frame)
   useEffect(() => {

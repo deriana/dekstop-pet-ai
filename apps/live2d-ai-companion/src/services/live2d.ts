@@ -3,7 +3,6 @@ import { Live2DModel } from "pixi-live2d-display-lipsyncpatch/cubism4";
 import { logText } from "../utils/devLog";
 import type {
   CharacterTapEvent,
-  CompanionMood,
   LipSyncDriver,
   Live2DErrorCode,
   Live2DParameterId,
@@ -16,7 +15,7 @@ import {
   pickRandom,
   SpeechMouthSimulator,
 } from "../utils/animation";
-import { EXPRESSION_MAP, MODEL_URL, TAP_REACTIONS } from "../utils/constants";
+import { MODEL_URL, TAP_REACTIONS } from "../utils/constants";
 
 declare global {
   interface Window {
@@ -247,6 +246,7 @@ export class Live2DEngine {
   private availableMotions: Live2DMotionEntry[] = [];
   private isSpeaking = false;
   private autoExpression = true;
+  private safeIdleExpressions: string[] = [];
   private manualParameterOverrides = new Map<string, number>();
 
   private readonly handleResizeBound: () => void;
@@ -444,6 +444,10 @@ export class Live2DEngine {
     this.autoExpression = enabled;
   }
 
+  setSafeIdleExpressions(names: readonly string[]): void {
+    this.safeIdleExpressions = [...names];
+  }
+
   setNormalizedPointer(nx: number, ny: number): void {
     this.targetPointerX = clamp(nx, -1, 1);
     this.targetPointerY = clamp(ny, -1, 1);
@@ -524,23 +528,6 @@ export class Live2DEngine {
     } catch {
       // Ignore missing motion
     }
-  }
-
-  triggerMood(mood: CompanionMood): string | null {
-    if (!this.model || this.availableExpressions.length === 0) return null;
-
-    const candidates = EXPRESSION_MAP[mood] ?? [];
-    for (const candidate of candidates) {
-      const matched = this.availableExpressions.find(
-        (name) => name.toLowerCase() === candidate.toLowerCase(),
-      );
-      if (matched) {
-        void this.model.expression(matched);
-        return matched;
-      }
-    }
-
-    return null;
   }
 
   triggerTap(localX: number, localY: number): CharacterTapEvent | null {
@@ -703,15 +690,17 @@ export class Live2DEngine {
       this.paramManager.set("ParamMouthForm", 0.35);
     }
 
-    // Sparse, calm idle expression variation when autoExpression is enabled
+    // Sparse, calm idle expression variation restricted to model's safe list
     if (
       this.autoExpression &&
       idle.shouldCycleExpression &&
       !this.isSpeaking &&
+      this.safeIdleExpressions.length > 0 &&
       this.availableExpressions.length > 0
     ) {
-      const calmCandidates = this.availableExpressions.filter(
-        (name) => !name.toLowerCase().includes("shake"),
+      const safeSet = new Set(this.safeIdleExpressions.map((n) => n.toLowerCase()));
+      const calmCandidates = this.availableExpressions.filter((name) =>
+        safeSet.has(name.toLowerCase()),
       );
       if (calmCandidates.length > 0) {
         void this.model.expression(pickRandom(calmCandidates));

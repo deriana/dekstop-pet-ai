@@ -46,7 +46,7 @@ export function Live2DBlueprint({
     scale: zoomScale,
     sensitivity: 0.75,
     isSpeaking: false,
-    mood: "neutral",
+    emotionTag: "NEUTRAL",
     autoExpression: false,
     targetFps: 30,
   });

@@ -1,10 +1,4 @@
-export type CompanionMood =
-  | "neutral"
-  | "happy"
-  | "blush"
-  | "curious"
-  | "surprised"
-  | "talking";
+import type { EmotionTag } from "../utils/emotions";
 
 export type Live2DLoadState = "idle" | "loading" | "ready" | "error";
 
@@ -57,6 +51,8 @@ export interface CharacterModelProfile {
   source: "bundled" | "custom";
   expressionLabels?: Record<string, string>;
   motionLabels?: Record<string, string>;
+  emotionDefaults?: Partial<Record<EmotionTag, string>>;
+  safeIdleExpressions?: readonly string[];
 }
 
 /**

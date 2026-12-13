@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   checkOllamaConnection,
-  inferMoodFromText,
+  inferEmotionFromText,
   sendOllamaChatStream,
 } from "../services/ollama";
-import type { CompanionMood } from "../types/character";
+import type { EmotionTag } from "../utils/emotions";
 import type {
   ChatMessage,
   OllamaApiMessage,
@@ -35,7 +35,7 @@ export function useChat({ ollamaEndpoint, model, systemPrompt }: UseChatOptions)
   const [bubbleText, setBubbleText] = useState<string>(GREETING_MESSAGE);
   const [bubbleVisible, setBubbleVisible] = useState<boolean>(true);
   const [isFallbackReply, setIsFallbackReply] = useState<boolean>(false);
-  const [mood, setMood] = useState<CompanionMood>("happy");
+  const [mood, setMood] = useState<EmotionTag>("HAPPY");
 
   const abortControllerRef = useRef<AbortController | null>(null);
   const hideTimerRef = useRef<number | null>(null);
@@ -60,7 +60,7 @@ export function useChat({ ollamaEndpoint, model, systemPrompt }: UseChatOptions)
     }
     hideTimerRef.current = window.setTimeout(() => {
       setBubbleVisible(false);
-      setMood("neutral");
+      setMood("NEUTRAL");
     }, SPEECH_BUBBLE_AUTO_HIDE_MS);
   }, []);
 
@@ -94,7 +94,7 @@ export function useChat({ ollamaEndpoint, model, systemPrompt }: UseChatOptions)
   }, [clearTimers, scheduleBubbleAutoHide]);
 
   const showCompanionSpeech = useCallback(
-    (text: string, targetMood: CompanionMood = "happy") => {
+    (text: string, targetMood: EmotionTag = "HAPPY") => {
       clearTimers();
       setBubbleText(text);
       setBubbleVisible(true);
@@ -149,7 +149,7 @@ export function useChat({ ollamaEndpoint, model, systemPrompt }: UseChatOptions)
       setIsFallbackReply(false);
       setBubbleVisible(true);
       setBubbleText("...");
-      setMood("curious");
+      setMood("CURIOUS");
 
       let startedTalking = false;
 
@@ -163,7 +163,7 @@ export function useChat({ ollamaEndpoint, model, systemPrompt }: UseChatOptions)
             if (!startedTalking) {
               startedTalking = true;
               setIsSpeaking(true);
-              setMood("talking");
+              setMood("HAPPY");
             }
             setBubbleText(accumulated);
             setBubbleVisible(true);
@@ -179,7 +179,7 @@ export function useChat({ ollamaEndpoint, model, systemPrompt }: UseChatOptions)
 
       if (result.errorReason === "aborted" && !result.content) {
         setIsSpeaking(false);
-        setMood("neutral");
+        setMood("NEUTRAL");
         setBubbleText("Oke, aku berhenti dulu ya~");
         scheduleBubbleAutoHide();
         return;
@@ -201,7 +201,7 @@ export function useChat({ ollamaEndpoint, model, systemPrompt }: UseChatOptions)
 
       setMessages((prev) => [...prev, assistantMsg].slice(-MAX_HISTORY_MESSAGES));
 
-      const finalMood = inferMoodFromText(content, result.isFallback);
+      const finalMood = inferEmotionFromText(content, result.isFallback);
       setMood(finalMood);
 
       if (!startedTalking) {

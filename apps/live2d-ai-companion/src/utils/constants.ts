@@ -1,4 +1,4 @@
-import type { CompanionMood, CompanionSettings } from "../types/character";
+import type { CompanionSettings } from "../types/character";
 
 export const MODEL_URL = "/models/huohuo/huohuo.model3.json";
 
@@ -28,20 +28,6 @@ export const OLLAMA_REQUEST_TIMEOUT_MS = 45_000;
 export const OLLAMA_HEALTH_TIMEOUT_MS = 4_000;
 export const DRAG_THRESHOLD_PX = 6;
 export const SPEECH_BUBBLE_AUTO_HIDE_MS = 14_000;
-
-/**
- * Candidate expression names per semantic mood.
- * Includes both standard generic names and Kamiyahakuko's registered expressions
- * so any Live2D model gracefully resolves the first matching expression.
- */
-export const EXPRESSION_MAP: Record<CompanionMood, readonly string[]> = {
-  neutral: ["Neutral", "Default", "Glasses"],
-  happy: ["Happy", "Smile", "PhotoPose", "CatFilter"],
-  blush: ["Blush", "Happy", "CatFilter", "TapReact"],
-  curious: ["Curious", "Think", "HoldPen", "Glasses"],
-  surprised: ["Surprised", "Shock", "CatEyesShake", "BlankCat"],
-  talking: ["Talking", "Happy", "TapReact"],
-};
 
 export const TAP_REACTIONS: Record<string, readonly string[]> = {
   head: [

@@ -27,6 +27,15 @@ export const BUNDLED_MODELS: readonly CharacterModelProfile[] = [
     motionLabels: {
       "Scene1.motion3.json": "Idle",
     },
+    emotionDefaults: {
+      NEUTRAL: "__reset__",
+      HAPPY: "StarEyes",
+      SHY: "HeartEyes",
+      SAD: "Cry",
+      ANGRY: "Angry",
+      CURIOUS: "GlassesToggle",
+      SURPRISED: "DarkFace",
+    },
   },
   {
     id: "huohuo",
@@ -51,6 +60,15 @@ export const BUNDLED_MODELS: readonly CharacterModelProfile[] = [
       "keshui.motion3.json": "Mengantuk",
       "linghun.motion3.json": "Roh Keluar",
       "zhentou.motion3.json": "Peluk Bantal",
+    },
+    emotionDefaults: {
+      NEUTRAL: "__reset__",
+      HAPPY: "Flag1",
+      SHY: "HugPillow",
+      SAD: "Cry",
+      ANGRY: "Angry",
+      CURIOUS: "Flag2",
+      SURPRISED: "WhiteEyes",
     },
   },
 ];
