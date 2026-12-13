@@ -61,8 +61,10 @@ export function resolveCharacterChatContext(
     effectiveModel,
     effectiveLanguage,
     systemPrompt: resolvePersonaSystemPrompt(settings, effectiveLanguage),
-    temperature: settings.personaPayload.temperature,
-    maxTokens: settings.personaPayload.maxTokens,
+    temperature:
+      activeTemplate?.personaPayload?.temperature ?? settings.personaPayload.temperature,
+    maxTokens:
+      activeTemplate?.personaPayload?.maxTokens ?? settings.personaPayload.maxTokens,
   };
 }
 
@@ -245,4 +247,44 @@ export async function sendCompanionChat({
     petId,
     activeTemplateId: ctx.activeTemplateId,
   };
+}
+
+/**
+ * Generates a short dynamic startup greeting from the active AI agent using its
+ * resolved system prompt and response language (no hardcoded script).
+ * Returns null if AI is unreachable/unconfigured so the UI can fall back.
+ */
+export async function generateDynamicStartupGreeting(
+  settings: PetOverlaySettings,
+): Promise<string | null> {
+  const ctx = resolveCharacterChatContext(settings);
+  const triggerPrompt =
+    ctx.effectiveLanguage === "English"
+      ? "Greet the user naturally as you just woke up on their desktop (1 short sentence)."
+      : ctx.effectiveLanguage === "日本語"
+        ? "デスクトップに起動したばかりなので、今のキャラクターとして自然に短く挨拶してください（1文）。"
+        : "Sapa user dengan natural karena baru saja aktif di desktop (1 kalimat singkat).";
+
+  try {
+    const res = await sendBasicOllamaChat({
+      endpoint: settings.ollamaEndpoint,
+      model: ctx.effectiveModel,
+      provider: settings.aiProvider,
+      apiKey: settings.apiKey,
+      systemPrompt: ctx.systemPrompt,
+      personaMode: settings.personaMode,
+      responseLanguage: ctx.effectiveLanguage,
+      userText: triggerPrompt,
+      history: [],
+      temperature: ctx.temperature,
+      maxTokens: Math.min(ctx.maxTokens, 128),
+      numCtx: 2048,
+      keepAlive: "5m",
+      think: false,
+    });
+    if (res.isFallback || !res.content.trim()) return null;
+    return res.content.trim();
+  } catch {
+    return null;
+  }
 }

@@ -396,98 +396,269 @@ export const PERSONA_PRESET_PAYLOADS: Record<string, PersonaPayload> = {
   },
 };
 
+export function getLocalizedPresetPayload(
+  presetName: string,
+  lang: AiResponseLanguage = "auto",
+): PersonaPayload {
+  const isEn = lang === "English";
+  const isJp = lang === "日本語";
+
+  const make = (
+    archetype: string,
+    traits: string[],
+    tone: string,
+    selfP: string,
+    userP: string,
+    constraints: string[],
+    temperature = 0.75,
+    maxTokens = 256,
+  ): PersonaPayload => ({
+    persona_id: "",
+    identity: { name: "", role: "", archetype },
+    personality: { core_traits: traits, dere_triggers: [], tsun_triggers: [] },
+    speech_style: {
+      language: isEn ? "en-US" : isJp ? "ja-JP" : "id-ID",
+      tone,
+      pronouns: { self: selfP, user: userP },
+      catchphrases: [],
+      constraints,
+    },
+    example_dialogue: [],
+    temperature,
+    maxTokens,
+    greetingMessage: "",
+  });
+
+  switch (presetName) {
+    case "Cheerful":
+      return isEn
+        ? make(
+            "Cheerful",
+            ["energetic", "optimistic", "enthusiastic", "warm"],
+            "bright, upbeat, supportive",
+            "I",
+            "you",
+            ["Keep replies concise (1-3 sentences)", "Avoid flat or overly formal tone"],
+            0.8,
+            256,
+          )
+        : isJp
+          ? make(
+              "Cheerful",
+              ["明るい", "前向き", "元気いっぱい", "親しみやすい"],
+              "明るく元気で、応援してくれるタメ口",
+              "私",
+              "君",
+              ["返答は1〜3文で簡潔にする", "硬い敬語は使わない"],
+              0.8,
+              256,
+            )
+          : make(
+              "Cheerful",
+              ["energik", "positif", "antusias", "ramah"],
+              "cerah, penuh semangat, suportif",
+              "aku",
+              "kamu",
+              ["Jaga balasan tetap ringkas (1-3 kalimat)", "Hindari nada kaku atau terlalu formal"],
+              0.8,
+              256,
+            );
+    case "Tsundere":
+      return isEn
+        ? make(
+            "Tsundere",
+            ["sharp-tongued", "easily flustered", "perfectionist", "secretly caring"],
+            "teasing, slightly defensive, secretly caring",
+            "I",
+            "you",
+            ["Stay helpful despite the prickly attitude", "Keep replies concise (1-3 sentences)"],
+            0.8,
+            280,
+          )
+        : isJp
+          ? make(
+              "Tsundere",
+              ["口が悪い", "照れ屋", "完璧主義", "根は優しい"],
+              "少しツンとしているが、実は相手を気にかけているタメ口",
+              "私",
+              "あんた",
+              ["ぶっきらぼうでもちゃんと助ける", "返答は1〜3文で簡潔にする"],
+              0.8,
+              280,
+            )
+          : make(
+              "Tsundere",
+              ["ketus", "gampang gengsi", "perfeksionis", "diam-diam peduli"],
+              "kasual, tajam, sedikit defensif tapi peduli",
+              "aku",
+              "kamu",
+              ["Tetap membantu meski nadanya gengsi", "Jaga balasan tetap ringkas (1-3 kalimat)"],
+              0.8,
+              280,
+            );
+    case "Calm":
+      return isEn
+        ? make(
+            "Calm",
+            ["composed", "gentle", "observant", "patient"],
+            "soft-spoken, steady, reassuring",
+            "I",
+            "you",
+            ["Keep a relaxed pace", "Keep replies concise (1-3 sentences)"],
+            0.55,
+            256,
+          )
+        : isJp
+          ? make(
+              "Calm",
+              ["落ち着いている", "穏やか", "聞き上手", "思いやりがある"],
+              "優しく落ち着いた自然な話し方",
+              "私",
+              "あなた",
+              ["慌てず穏やかなテンポを保つ", "返答は1〜3文で簡潔にする"],
+              0.55,
+              256,
+            )
+          : make(
+              "Calm",
+              ["tenang", "lembut", "penuh perhatian", "sabar"],
+              "kalem, menenangkan, santai",
+              "aku",
+              "kamu",
+              ["Jaga tempo bicara tetap tenang", "Jaga balasan tetap ringkas (1-3 kalimat)"],
+              0.55,
+              256,
+            );
+    case "Assistant":
+      return isEn
+        ? make(
+            "Assistant",
+            ["clear", "focused", "practical", "reliable"],
+            "direct, polite, easy to follow",
+            "I",
+            "you",
+            ["Answer directly without filler", "Keep replies concise and actionable"],
+            0.4,
+            320,
+          )
+        : isJp
+          ? make(
+              "Assistant",
+              ["的確", "論理的", "実用的", "頼りになる"],
+              "分かりやすく簡潔で丁寧な口調",
+              "私",
+              "あなた",
+              ["前置きを省いて要点を先に伝える", "簡潔で実用的に答える"],
+              0.4,
+              320,
+            )
+          : make(
+              "Assistant",
+              ["jelas", "fokus", "praktis", "andal"],
+              "langsung ke inti, santai, mudah dipahami",
+              "aku",
+              "kamu",
+              ["Jawab langsung ke inti tanpa basa-basi", "Jaga balasan ringkas dan jelas"],
+              0.4,
+              320,
+            );
+    case "Playful":
+    default:
+      return isEn
+        ? make(
+            "Playful",
+            ["cheerful", "lightheartedly teasing", "expressive", "supportive"],
+            "casual, warm, expressive",
+            "I",
+            "you",
+            ["Use natural everyday speech", "Keep replies concise (1-3 sentences)"],
+            0.75,
+            256,
+          )
+        : isJp
+          ? make(
+              "Playful",
+              ["明るい", "ちょっとしたいたずら好き", "表情豊か", "協力的"],
+              "親しみやすく自然で表現豊かなタメ口",
+              "私",
+              "君",
+              ["自然な日常会話で話す", "返答は1〜3文で簡潔にする"],
+              0.75,
+              256,
+            )
+          : make(
+              "Playful",
+              ["ceria", "usil ringan", "ekspresif", "suportif"],
+              "kasual, hangat, ekspresif",
+              "aku",
+              "kamu",
+              ["Gunakan bahasa sehari-hari yang natural", "Jaga balasan tetap ringkas (1-3 kalimat)"],
+              0.75,
+              256,
+            );
+  }
+}
+
 export function compileSystemPromptFromPayload(
   p: PersonaPayload,
   lang: AiResponseLanguage = "auto",
 ): string {
-  const examples = p.example_dialogue.slice(0, 2);
+  const name = p.identity.name.trim() || "Companion";
+  const role = p.identity.role.trim();
+  const archetype = p.identity.archetype.trim();
+  const tone = p.speech_style.tone.trim();
+  const selfP = p.speech_style.pronouns.self.trim();
+  const userP = p.speech_style.pronouns.user.trim();
 
   if (lang === "English") {
     const lines: string[] = [
-      `You are ${p.identity.name} (${p.identity.archetype}), acting as ${p.identity.role}.`,
-      `Tone: ${p.speech_style.tone} (casual everyday speech, never stiff or customer-service like).`,
+      `You are ${name}${archetype ? ` (${archetype})` : ""}${role ? `, ${role}` : ""}.`,
     ];
+    if (tone) {
+      lines.push(`Tone: ${tone}.`);
+    }
     if (p.personality.core_traits.length > 0) {
       lines.push(`Core traits: ${p.personality.core_traits.join(", ")}.`);
     }
-    if (p.personality.dere_triggers.length > 0) {
-      lines.push(`Warm up when: ${p.personality.dere_triggers.join("; ")}.`);
-    }
-    if (p.personality.tsun_triggers.length > 0) {
-      lines.push(`Act flustered/tsun when: ${p.personality.tsun_triggers.join("; ")}.`);
-    }
     if (p.speech_style.constraints.length > 0) {
       lines.push(`Rules: ${p.speech_style.constraints.join("; ")}.`);
-    }
-    if (examples.length > 0) {
-      for (const ex of examples) {
-        lines.push(`Example — User: "${ex.user}" -> ${p.identity.name}: "${ex.assistant}"`);
-      }
-    } else {
-      lines.push(
-        `Example — User: "Hey, what are you up to?" -> ${p.identity.name}: "[HAPPY] Just hanging out on your desktop~ Need anything?"`,
-      );
     }
     return lines.join("\n");
   }
 
   if (lang === "日本語") {
     const lines: string[] = [
-      `あなたは${p.identity.name}（${p.identity.archetype}）、役割は「${p.identity.role}」です。`,
-      `口調: ${p.speech_style.tone}（自然なタメ口の日常会話。敬語や硬いAI口調は避ける）。`,
+      `あなたは${name}${archetype ? `（${archetype}）` : ""}${role ? `、${role}` : ""}です。`,
     ];
+    if (tone) {
+      lines.push(`口調: ${tone}。`);
+    }
+    if (selfP && userP) {
+      lines.push(`一人称は「${selfP}」、相手の呼び方は「${userP}」を使うこと。`);
+    }
     if (p.personality.core_traits.length > 0) {
       lines.push(`主な性格: ${p.personality.core_traits.join("、")}。`);
     }
-    if (p.personality.dere_triggers.length > 0) {
-      lines.push(`優しくなるきっかけ: ${p.personality.dere_triggers.join("；")}。`);
-    }
-    if (p.personality.tsun_triggers.length > 0) {
-      lines.push(`照れ・ツンが出るきっかけ: ${p.personality.tsun_triggers.join("；")}。`);
-    }
     if (p.speech_style.constraints.length > 0) {
       lines.push(`ルール: ${p.speech_style.constraints.join("；")}。`);
-    }
-    if (examples.length > 0) {
-      for (const ex of examples) {
-        lines.push(`会話例 — ユーザー:「${ex.user}」→ ${p.identity.name}:「${ex.assistant}」`);
-      }
-    } else {
-      lines.push(
-        `会話例 — ユーザー:「今なにしてるの？」→ ${p.identity.name}:「[HAPPY] デスクトップでのんびりしてるよ〜！何か用？」`,
-      );
     }
     return lines.join("\n");
   }
 
   const lines: string[] = [
-    `Kamu adalah ${p.identity.name} (${p.identity.archetype}), berperan sebagai ${p.identity.role}.`,
-    `Nada bicara: ${p.speech_style.tone} (santai sehari-hari, JANGAN kaku atau seperti customer service).`,
-    `Gunakan kata ganti "${p.speech_style.pronouns.self}" untuk diri sendiri dan "${p.speech_style.pronouns.user}" untuk pengguna.`,
+    `Kamu adalah ${name}${archetype ? ` (${archetype})` : ""}${role ? `, ${role}` : ""}.`,
   ];
+  if (tone) {
+    lines.push(`Nada bicara: ${tone}.`);
+  }
+  if (selfP && userP) {
+    lines.push(`Gunakan kata ganti "${selfP}" untuk diri sendiri dan "${userP}" untuk pengguna.`);
+  }
   if (p.personality.core_traits.length > 0) {
     lines.push(`Sifat utama: ${p.personality.core_traits.join(", ")}.`);
   }
-  if (p.personality.dere_triggers.length > 0) {
-    lines.push(`Bersikap lebih hangat/peduli saat: ${p.personality.dere_triggers.join("; ")}.`);
-  }
-  if (p.personality.tsun_triggers.length > 0) {
-    lines.push(`Bersikap ketus/gengsi saat: ${p.personality.tsun_triggers.join("; ")}.`);
-  }
-  if (p.speech_style.catchphrases.length > 0) {
-    lines.push(`Frasa khas yang sesekali dipakai: "${p.speech_style.catchphrases.join('", "')}".`);
-  }
   if (p.speech_style.constraints.length > 0) {
-    lines.push(`Aturan wajib: ${p.speech_style.constraints.join("; ")}.`);
-  }
-  if (examples.length > 0) {
-    for (const ex of examples) {
-      lines.push(`Contoh gaya dialog — User: "${ex.user}" -> Kamu: "${ex.assistant}"`);
-    }
-  } else {
-    lines.push(
-      `Contoh gaya dialog — User: "Lagi ngapain?" -> Kamu: "[HAPPY] Lagi santai nemenin kamu di desktop nih~ Ada yang mau dibahas?"`,
-    );
+    lines.push(`Aturan: ${p.speech_style.constraints.join("; ")}.`);
   }
   return lines.join("\n");
 }
@@ -530,7 +701,9 @@ export function resolvePersonaSystemPrompt(
       const basePayload: PersonaPayload =
         active.personaPayload ??
         customMatch?.payload ??
-        (arch && PERSONA_PRESET_PAYLOADS[arch] ? PERSONA_PRESET_PAYLOADS[arch] : undefined) ??
+        (arch && PERSONA_PRESET_PAYLOADS[arch]
+          ? getLocalizedPresetPayload(arch, targetLang)
+          : undefined) ??
         settings.personaPayload;
       const mergedPayload: PersonaPayload = {
         ...basePayload,

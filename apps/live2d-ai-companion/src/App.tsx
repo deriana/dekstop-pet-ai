@@ -8,7 +8,7 @@ import {
   useWindowInteraction,
   type DragDirection,
 } from "./hooks/useWindowInteraction";
-import { sendCompanionChat } from "./services/chat";
+import { generateDynamicStartupGreeting, sendCompanionChat } from "./services/chat";
 import type { CharacterModelProfile } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
@@ -306,32 +306,28 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [hydrated, inTauri, settings.petPosition, settings.snapToTaskbar]);
 
-  // Startup greeting once after SQLite hydration & model load
+  // Startup greeting once after SQLite hydration & model load (generated dynamically by AI agent)
   useEffect(() => {
     if (!hydrated || live2d.loadState !== "ready" || startupGreetedRef.current) return;
     startupGreetedRef.current = true;
-    if (settings.reactions.startupGreetingEnabled && settings.showSpeechBubble) {
-      const greetingText =
-        settings.personaMode === "builder" &&
-        bubbleLang === "Indonesia" &&
-        settings.personaPayload.greetingMessage.trim()
-          ? settings.personaPayload.greetingMessage.trim()
-          : localizedReactions.greeting;
-      const timer = window.setTimeout(() => {
-        speakMock(greetingText, "HAPPY");
-      }, 650);
-      return () => window.clearTimeout(timer);
-    }
+    if (!settings.reactions.startupGreetingEnabled || !settings.showSpeechBubble) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      const dynamicGreeting = await generateDynamicStartupGreeting(settings);
+      if (cancelled) return;
+      speakMock(dynamicGreeting || localizedReactions.greeting, "HAPPY");
+    }, 650);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
-    bubbleLang,
     hydrated,
     live2d.loadState,
-    localizedReactions,
-    settings.personaMode,
-    settings.personaPluginEnabled,
-    settings.personaPayload.greetingMessage,
-    settings.reactions.startupGreetingEnabled,
-    settings.showSpeechBubble,
+    localizedReactions.greeting,
+    settings,
     speakMock,
   ]);
 

@@ -4,7 +4,7 @@ import type { UiTranslations } from "../utils/i18n";
 import {
   clearTemplateChatMessagesSQLite,
   compileSystemPromptFromPayload,
-  PERSONA_PRESET_PAYLOADS,
+  getLocalizedPresetPayload,
   PERSONA_PROMPTS,
   type AiResponseLanguage,
   type CharacterTemplateItem,
@@ -40,7 +40,7 @@ function slugifyId(input: string, fallback: string): string {
   return s || fallback;
 }
 
-type PersonaSubTab = "identity" | "traits" | "speech" | "json";
+type PersonaSubTab = "traits" | "json";
 
 interface TagListEditorProps {
   label: string;
@@ -314,9 +314,7 @@ export function PersonaTab({
   showToast,
 }: PersonaTabProps) {
   const c = getPersonaCopy(language);
-  const [subTab, setSubTab] = useState<PersonaSubTab>("identity");
-  const [newExUser, setNewExUser] = useState("");
-  const [newExAssistant, setNewExAssistant] = useState("");
+  const [subTab, setSubTab] = useState<PersonaSubTab>("traits");
 
   // Unified character profile editor state
   const [editingTplId, setEditingTplId] = useState<string | null>(null);
@@ -367,6 +365,7 @@ export function PersonaTab({
   const resolveArchetypePayload = (
     arch: string,
     fallback: PersonaPayload,
+    langOverride: AiResponseLanguage = tplLang,
   ): PersonaPayload => {
     if (arch === "Custom") {
       return createBlankPersonaPayload();
@@ -374,7 +373,9 @@ export function PersonaTab({
     const customMatch = settings.customPersonas.find(
       (cp) => cp.id === arch || cp.name === arch,
     );
-    return customMatch?.payload ?? PERSONA_PRESET_PAYLOADS[arch] ?? fallback;
+    if (customMatch?.payload) return customMatch.payload;
+    if (PERSONA_PROMPTS[arch]) return getLocalizedPresetPayload(arch, langOverride);
+    return fallback;
   };
 
   const buildEffectiveDraftPayload = (
@@ -591,13 +592,18 @@ export function PersonaTab({
   const exportPayload = {
     persona_id: pp.persona_id,
     identity: pp.identity,
-    personality: pp.personality,
-    speech_style: pp.speech_style,
-    example_dialogue: pp.example_dialogue,
+    response_language: tplLang,
+    personality: {
+      core_traits: pp.personality.core_traits,
+    },
+    speech_style: {
+      tone: pp.speech_style.tone,
+      pronouns: pp.speech_style.pronouns,
+      constraints: pp.speech_style.constraints,
+    },
     companion_runtime: {
       temperature: pp.temperature,
       maxTokens: pp.maxTokens,
-      greetingMessage: pp.greetingMessage,
     },
   };
 
@@ -833,7 +839,19 @@ export function PersonaTab({
                 <select
                   className="dash-input"
                   value={tplLang}
-                  onChange={(e) => setTplLang(e.target.value as AiResponseLanguage)}
+                  onChange={(e) => {
+                    const nextLang = e.target.value as AiResponseLanguage;
+                    setTplLang(nextLang);
+                    if (tplPersonaSource === "builder" && tplArchetype !== "Custom") {
+                      setTplPayload(
+                        resolveArchetypePayload(
+                          tplArchetype,
+                          createBlankPersonaPayload(),
+                          nextLang,
+                        ),
+                      );
+                    }
+                  }}
                 >
                   <option value="auto">{c.langAuto}</option>
                   <option value="Indonesia">Indonesia</option>
@@ -947,10 +965,8 @@ export function PersonaTab({
       <div className="dash-subtabs">
         {(
           [
-            ["identity", t.personaSubtabs.identity],
-            ["traits", t.personaSubtabs.traits],
-            ["speech", t.personaSubtabs.speech],
-            ["json", t.personaSubtabs.json],
+            ["traits", language === "English" ? "Traits & Tone" : language === "日本語" ? "性格・口調" : "Traits & Nada Bicara"],
+            ["json", language === "English" ? "Prompt & JSON Preview" : language === "日本語" ? "プロンプト・JSON" : "Preview Prompt & JSON"],
           ] as Array<[PersonaSubTab, string]>
         ).map(([id, label]) => (
           <button
@@ -964,51 +980,76 @@ export function PersonaTab({
         ))}
       </div>
 
-      {subTab === "identity" && (
+      {subTab === "traits" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div className="dash-card">
-            <h3 style={{ marginBottom: 4 }}>
-              {language === "English"
-                ? `Personality Details — ${tplName.trim() || activeTpl?.name || "Character"} (${tplArchetype})`
+          <TagListEditor
+            label={language === "English" ? "Core Traits" : language === "日本語" ? "主な性格" : "Sifat Inti (Core Traits)"}
+            hint={
+              language === "English"
+                ? "Core personality traits (e.g. caring, teasing, calm, perfectionist)."
                 : language === "日本語"
-                  ? `性格詳細 — ${tplName.trim() || activeTpl?.name || "キャラクター"} (${tplArchetype})`
-                  : `Detail Kepribadian — ${tplName.trim() || activeTpl?.name || "Karakter"} (${tplArchetype})`}
-            </h3>
-            <p className="dash-muted" style={{ fontSize: 12, marginTop: 0, marginBottom: 12 }}>
-              {language === "English"
-                ? "Changes here apply directly to the character profile above (no duplicate name/preset needed)."
-                : language === "日本語"
-                  ? "ここでの変更は上のキャラクタープロフィールに直接反映されます。"
-                  : "Perubahan di bawah ini langsung dipakai oleh Character Profile di atas (nama & preset mengikuti pilihan di atas)."}
-            </p>
+                  ? "キャラクターの基本的な性格（例：明るい、照れ屋、穏やか）。"
+                  : "Sifat inti karakter (mis. ceria, gengsi, tenang, perhatian)."
+            }
+            items={pp.personality.core_traits}
+            placeholder={language === "English" ? "Add a trait..." : "Tambah sifat inti..."}
+            onChange={(next) =>
+              updatePayload({
+                ...pp,
+                personality: { ...pp.personality, core_traits: next },
+              })
+            }
+          />
 
+          <div className="dash-card">
+            <h3>{language === "English" ? "Tone & Parameters" : language === "日本語" ? "口調・パラメータ" : "Nada Bicara & Parameter"}</h3>
             <div className="dash-grid-2">
-              <label className="dash-field">
-                <span>{language === "English" ? "Role" : "Peran (Role)"}</span>
+              <label className="dash-field" style={{ gridColumn: "1 / -1" }}>
+                <span>{language === "English" ? "Speaking Tone" : language === "日本語" ? "口調" : "Nada Bicara (Tone)"}</span>
                 <input
                   type="text"
-                  value={pp.identity.role}
+                  value={pp.speech_style.tone}
                   onChange={(e) =>
                     updatePayload({
                       ...pp,
-                      identity: { ...pp.identity, role: e.target.value },
+                      speech_style: { ...pp.speech_style, tone: e.target.value },
                     })
                   }
-                  placeholder="Asisten AI & Teman Ngoding"
+                  placeholder={language === "English" ? "casual, warm, slightly teasing" : "kasual, hangat, sedikit usil"}
                 />
               </label>
               <label className="dash-field">
-                <span>Archetype (identity.archetype)</span>
+                <span>{language === "English" ? "Self Pronoun" : language === "日本語" ? "一人称" : "Kata Ganti Diri"}</span>
                 <input
                   type="text"
-                  value={pp.identity.archetype}
+                  value={pp.speech_style.pronouns.self}
                   onChange={(e) =>
                     updatePayload({
                       ...pp,
-                      identity: { ...pp.identity, archetype: e.target.value },
+                      speech_style: {
+                        ...pp.speech_style,
+                        pronouns: { ...pp.speech_style.pronouns, self: e.target.value },
+                      },
                     })
                   }
-                  placeholder="Tsundere / Kuudere / Playful"
+                  placeholder={tplLang === "English" ? "I" : tplLang === "日本語" ? "私" : "aku"}
+                />
+              </label>
+              <label className="dash-field">
+                <span>{language === "English" ? "User Pronoun" : language === "日本語" ? "相手の呼び方" : "Kata Ganti User"}</span>
+                <input
+                  type="text"
+                  value={pp.speech_style.pronouns.user}
+                  onChange={(e) =>
+                    updatePayload({
+                      ...pp,
+                      speech_style: {
+                        ...pp.speech_style,
+                        pronouns: { ...pp.speech_style.pronouns, user: e.target.value },
+                      },
+                    })
+                  }
+                  placeholder={tplLang === "English" ? "you" : tplLang === "日本語" ? "君" : "kamu"}
                 />
               </label>
               <label className="dash-field">
@@ -1041,146 +1082,12 @@ export function PersonaTab({
                 />
               </label>
             </div>
-
-            <label className="dash-field" style={{ marginTop: 12 }}>
-              <span>Sapaan Pembuka (Startup Greeting)</span>
-              <input
-                type="text"
-                value={pp.greetingMessage}
-                onChange={(e) => updatePayload({ ...pp, greetingMessage: e.target.value })}
-              />
-            </label>
-          </div>
-        </div>
-      )}
-
-      {subTab === "traits" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <TagListEditor
-            label="Sifat Inti (personality.core_traits)"
-            hint="Karakteristik utama kepribadian, misal: ketus, gampang gengsi, perfeksionis, diam-diam peduli."
-            items={pp.personality.core_traits}
-            placeholder="Tambah sifat inti..."
-            onChange={(next) =>
-              updatePayload({
-                ...pp,
-                personality: { ...pp.personality, core_traits: next },
-              })
-            }
-          />
-          <TagListEditor
-            label="Pemicu Mode Ramah / Peduli (personality.dere_triggers)"
-            hint="Situasi yang membuat karakter melunak atau lebih perhatian."
-            items={pp.personality.dere_triggers}
-            placeholder="Misal: user begadang atau kelelahan..."
-            onChange={(next) =>
-              updatePayload({
-                ...pp,
-                personality: { ...pp.personality, dere_triggers: next },
-              })
-            }
-          />
-          <TagListEditor
-            label="Pemicu Mode Ketus / Gengsi (personality.tsun_triggers)"
-            hint="Situasi yang memicu respons tajam, defensif, atau menggoda balik."
-            items={pp.personality.tsun_triggers}
-            placeholder="Misal: user menanyakan hal dasar..."
-            onChange={(next) =>
-              updatePayload({
-                ...pp,
-                personality: { ...pp.personality, tsun_triggers: next },
-              })
-            }
-          />
-        </div>
-      )}
-
-      {subTab === "speech" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div className="dash-card">
-            <h3>Gaya Bahasa (speech_style)</h3>
-            <div className="dash-grid-2">
-              <label className="dash-field">
-                <span>Bahasa (speech_style.language)</span>
-                <input
-                  type="text"
-                  value={pp.speech_style.language}
-                  onChange={(e) =>
-                    updatePayload({
-                      ...pp,
-                      speech_style: { ...pp.speech_style, language: e.target.value },
-                    })
-                  }
-                  placeholder="id-ID"
-                />
-              </label>
-              <label className="dash-field">
-                <span>Nada Bicara (speech_style.tone)</span>
-                <input
-                  type="text"
-                  value={pp.speech_style.tone}
-                  onChange={(e) =>
-                    updatePayload({
-                      ...pp,
-                      speech_style: { ...pp.speech_style, tone: e.target.value },
-                    })
-                  }
-                  placeholder="kasual, tajam, sedikit defensif"
-                />
-              </label>
-              <label className="dash-field">
-                <span>Kata Ganti Diri (pronouns.self)</span>
-                <input
-                  type="text"
-                  value={pp.speech_style.pronouns.self}
-                  onChange={(e) =>
-                    updatePayload({
-                      ...pp,
-                      speech_style: {
-                        ...pp.speech_style,
-                        pronouns: { ...pp.speech_style.pronouns, self: e.target.value },
-                      },
-                    })
-                  }
-                  placeholder="aku"
-                />
-              </label>
-              <label className="dash-field">
-                <span>Kata Ganti User (pronouns.user)</span>
-                <input
-                  type="text"
-                  value={pp.speech_style.pronouns.user}
-                  onChange={(e) =>
-                    updatePayload({
-                      ...pp,
-                      speech_style: {
-                        ...pp.speech_style,
-                        pronouns: { ...pp.speech_style.pronouns, user: e.target.value },
-                      },
-                    })
-                  }
-                  placeholder="kamu"
-                />
-              </label>
-            </div>
           </div>
 
           <TagListEditor
-            label="Kalimat Khas (speech_style.catchphrases)"
-            items={pp.speech_style.catchphrases}
-            placeholder="Misal: Bukan karena aku peduli ya!"
-            onChange={(next) =>
-              updatePayload({
-                ...pp,
-                speech_style: { ...pp.speech_style, catchphrases: next },
-              })
-            }
-          />
-
-          <TagListEditor
-            label="Batasan Gaya Bicara (speech_style.constraints)"
+            label={language === "English" ? "Boundaries / Rules (Optional)" : language === "日本語" ? "ルール・制約（任意）" : "Batasan / Aturan (Opsional)"}
             items={pp.speech_style.constraints}
-            placeholder="Misal: Jangan gunakan bahasa formal seperti customer service"
+            placeholder={language === "English" ? "e.g. Keep replies concise (1-3 sentences)" : "Misal: Jaga balasan tetap ringkas (1-3 kalimat)"}
             onChange={(next) =>
               updatePayload({
                 ...pp,
@@ -1188,83 +1095,6 @@ export function PersonaTab({
               })
             }
           />
-
-          <div className="dash-card">
-            <h3>Contoh Dialog (example_dialogue)</h3>
-            <div className="dash-form-stack" style={{ marginBottom: 12 }}>
-              <label className="dash-field">
-                <span>Pesan User</span>
-                <input
-                  type="text"
-                  value={newExUser}
-                  onChange={(e) => setNewExUser(e.target.value)}
-                  placeholder="Bantu cek kenapa kode ini error."
-                />
-              </label>
-              <label className="dash-field">
-                <span>Balasan Assistant</span>
-                <textarea
-                  rows={2}
-                  value={newExAssistant}
-                  onChange={(e) => setNewExAssistant(e.target.value)}
-                  placeholder="Hah? Gini doang masa gak kelihatan sih?..."
-                />
-              </label>
-              <div>
-                <button
-                  type="button"
-                  className="dash-btn-secondary"
-                  disabled={!newExUser.trim() || !newExAssistant.trim()}
-                  onClick={() => {
-                    updatePayload({
-                      ...pp,
-                      example_dialogue: [
-                        ...pp.example_dialogue,
-                        { user: newExUser.trim(), assistant: newExAssistant.trim() },
-                      ],
-                    });
-                    setNewExUser("");
-                    setNewExAssistant("");
-                  }}
-                >
-                  + Tambah Contoh Dialog
-                </button>
-              </div>
-            </div>
-
-            {pp.example_dialogue.map((ex, idx) => (
-              <div
-                key={idx}
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: 10,
-                  border: "1px solid var(--border-subtle)",
-                  marginBottom: 8,
-                  fontSize: 12.5,
-                }}
-              >
-                <div style={{ marginBottom: 4 }}>
-                  <strong>User:</strong> {ex.user}
-                </div>
-                <div style={{ marginBottom: 6 }}>
-                  <strong>{pp.identity.name}:</strong> {ex.assistant}
-                </div>
-                <button
-                  type="button"
-                  className="dash-btn-danger"
-                  style={{ padding: "3px 8px", fontSize: 11 }}
-                  onClick={() =>
-                    updatePayload({
-                      ...pp,
-                      example_dialogue: pp.example_dialogue.filter((_, i) => i !== idx),
-                    })
-                  }
-                >
-                  Hapus
-                </button>
-              </div>
-            ))}
-          </div>
         </div>
       )}
 
