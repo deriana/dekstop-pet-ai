@@ -1,0 +1,189 @@
+import { invoke } from "@tauri-apps/api/core";
+import type { PetOverlaySettings } from "../App";
+import { isTauriRuntime } from "../hooks/useWindowInteraction";
+import {
+  appendChatMessageSQLite,
+  normalizeChatMessages,
+  resolvePersonaSystemPrompt,
+  type DatabaseSnapshot,
+  type StoredChatMessage,
+} from "../utils/storage";
+import {
+  sendBasicOllamaChat,
+  type AiChatResult,
+  type SimpleChatHistoryItem,
+} from "./ollama";
+
+export interface ChatHistoryEntry extends SimpleChatHistoryItem {
+  id: string;
+  templateId?: string;
+  createdAt?: number;
+}
+
+export interface CharacterChatContext {
+  activeTemplateId: string;
+  resetAt: number;
+  effectiveModel: string;
+  effectiveLanguage: PetOverlaySettings["aiResponseLanguage"];
+  systemPrompt: string;
+  temperature: number;
+  maxTokens: number;
+}
+
+export function resolveCharacterChatContext(
+  settings: PetOverlaySettings,
+): CharacterChatContext {
+  const activeTemplateId =
+    settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
+  const activeTemplate = activeTemplateId
+    ? settings.characterTemplates.find(
+        (t) => t.id === activeTemplateId && t.enabled,
+      )
+    : undefined;
+
+  const resetAt =
+    settings.personaMode === "template" && activeTemplateId
+      ? Math.max(
+          settings.historyResetAt || 0,
+          settings.profileHistoryResetAt?.[activeTemplateId] || 0,
+        )
+      : settings.historyResetAt || 0;
+
+  const effectiveModel = activeTemplate?.llmModel.trim() || settings.model;
+  const effectiveLanguage =
+    activeTemplate && activeTemplate.responseLanguage !== "auto"
+      ? activeTemplate.responseLanguage
+      : settings.aiResponseLanguage;
+
+  return {
+    activeTemplateId,
+    resetAt,
+    effectiveModel,
+    effectiveLanguage,
+    systemPrompt: resolvePersonaSystemPrompt(settings),
+    temperature: settings.personaPayload.temperature,
+    maxTokens: settings.personaPayload.maxTokens,
+  };
+}
+
+export function filterCharacterHistory<T extends ChatHistoryEntry>(
+  messages: T[],
+  settings: PetOverlaySettings,
+  limit = 6,
+): T[] {
+  const { activeTemplateId, resetAt } = resolveCharacterChatContext(settings);
+  return messages
+    .filter((m) => {
+      if (settings.personaMode === "template") {
+        if ((m.templateId ?? "") !== activeTemplateId) return false;
+      }
+      if (resetAt > 0) {
+        const ts =
+          typeof m.createdAt === "number" && Number.isFinite(m.createdAt)
+            ? m.createdAt
+            : Number(m.id.replace(/^[up]-/, ""));
+        if (Number.isFinite(ts) && ts < resetAt) return false;
+      }
+      return true;
+    })
+    .slice(-limit);
+}
+
+async function loadCharacterHistoryFromSQLite(
+  settings: PetOverlaySettings,
+  limit = 6,
+): Promise<StoredChatMessage[]> {
+  if (!isTauriRuntime()) return [];
+  try {
+    const snap = await invoke<DatabaseSnapshot>("db_load_state");
+    const normalized = normalizeChatMessages(snap.chatMessages);
+    return filterCharacterHistory(normalized, settings, limit);
+  } catch {
+    return [];
+  }
+}
+
+export interface SendCompanionChatParams {
+  settings: PetOverlaySettings;
+  modelId: string;
+  userText: string;
+  history?: ChatHistoryEntry[];
+  requestId?: string;
+  onToken?: (accumulated: string) => void;
+  signal?: AbortSignal;
+}
+
+export interface CompanionChatResult extends AiChatResult {
+  userId: string;
+  petId: string;
+  activeTemplateId: string;
+}
+
+/**
+ * Single unified chat controller for both Pet Overlay (`App.tsx`) and
+ * Control Center (`DashboardApp.tsx`). Ensures per-character SQLite history
+ * is included and error/fallback replies are never persisted to `chat_messages`.
+ */
+export async function sendCompanionChat({
+  settings,
+  modelId,
+  userText,
+  history,
+  requestId,
+  onToken,
+  signal,
+}: SendCompanionChatParams): Promise<CompanionChatResult> {
+  const now = Date.now();
+  const userId = `u-${now}`;
+  const petId = `p-${now + 1}`;
+  const ctx = resolveCharacterChatContext(settings);
+
+  const historySnapshot = history
+    ? filterCharacterHistory(history, settings, 6)
+    : await loadCharacterHistoryFromSQLite(settings, 6);
+
+  const result = await sendBasicOllamaChat({
+    endpoint: settings.ollamaEndpoint,
+    model: ctx.effectiveModel,
+    provider: settings.aiProvider,
+    apiKey: settings.apiKey,
+    systemPrompt: ctx.systemPrompt,
+    personaMode: settings.personaMode,
+    responseLanguage: ctx.effectiveLanguage,
+    userText,
+    history: historySnapshot,
+    temperature: ctx.temperature,
+    maxTokens: ctx.maxTokens,
+    numCtx: 4096,
+    keepAlive: "5m",
+    think: false,
+    requestId,
+    onToken,
+    signal,
+  });
+
+  // Never persist error/fallback or aborted replies to SQLite chat_messages
+  if (isTauriRuntime() && !result.isFallback && result.errorReason !== "aborted") {
+    void appendChatMessageSQLite(
+      userId,
+      modelId,
+      "user",
+      userText,
+      ctx.activeTemplateId,
+    );
+    void appendChatMessageSQLite(
+      petId,
+      modelId,
+      "pet",
+      result.content,
+      ctx.activeTemplateId,
+    );
+  }
+
+  return {
+    ...result,
+    userId,
+    petId,
+    activeTemplateId: ctx.activeTemplateId,
+  };
+}

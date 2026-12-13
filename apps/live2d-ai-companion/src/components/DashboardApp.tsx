@@ -24,7 +24,7 @@ import type {
   Live2DParameterInfo,
 } from "../services/live2d";
 import type { CharacterModelProfile, Live2DLoadState } from "../types/character";
-import { sendBasicOllamaChat } from "../services/ollama";
+import { sendCompanionChat } from "../services/chat";
 import { PET_EVENTS } from "../utils/constants";
 import {
   appendDevLogEntry,
@@ -47,9 +47,7 @@ import {
   resolveActiveModel,
 } from "../utils/models";
 import {
-  appendChatMessageSQLite,
   clearChatMessagesSQLite,
-  resolvePersonaSystemPrompt,
   clearPersistedState,
   exportDatabaseBackup,
   hydrateFromSQLite,
@@ -398,25 +396,6 @@ export function DashboardApp() {
     const petId = `p-${now + 1}`;
     const activeTplId =
       settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
-    const resetAt =
-      settings.personaMode === "template" && activeTplId
-        ? Math.max(
-            settings.historyResetAt || 0,
-            settings.profileHistoryResetAt?.[activeTplId] || 0,
-          )
-        : settings.historyResetAt || 0;
-
-    const filteredHistory = chatMessages.filter((m) => {
-      if (settings.personaMode === "template") {
-        if ((m.templateId ?? "") !== activeTplId) return false;
-      }
-      if (resetAt > 0) {
-        const ts = Number(m.id.replace(/^[up]-/, ""));
-        if (Number.isFinite(ts) && ts < resetAt) return false;
-      }
-      return true;
-    });
-    const historySnapshot = filteredHistory.slice(-6);
 
     setChatMessages((prev) => [
       ...prev,
@@ -427,16 +406,11 @@ export function DashboardApp() {
     setIsSendingChat(true);
 
     try {
-      const result = await sendBasicOllamaChat({
-        endpoint: settings.ollamaEndpoint,
-        model: settings.model,
-        provider: settings.aiProvider,
-        apiKey: settings.apiKey,
-        systemPrompt: resolvePersonaSystemPrompt(settings),
-        personaMode: settings.personaMode,
-        responseLanguage: settings.aiResponseLanguage,
+      const result = await sendCompanionChat({
+        settings,
+        modelId: activeModel.id,
         userText: text,
-        history: historySnapshot,
+        history: chatMessages,
         onToken: (accumulated) => {
           setChatMessages((prev) =>
             prev.map((m) => (m.id === petId ? { ...m, text: accumulated } : m)),
@@ -449,11 +423,7 @@ export function DashboardApp() {
         prev.map((m) => (m.id === petId ? { ...m, text: reply } : m)),
       );
 
-      if (inTauri) {
-        const activeTplId =
-          settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
-        void appendChatMessageSQLite(userId, activeModel.id, "user", text, activeTplId);
-        void appendChatMessageSQLite(petId, activeModel.id, "pet", reply, activeTplId);
+      if (inTauri && !result.isFallback && result.errorReason !== "aborted") {
         void emit(PET_EVENTS.MOCK_USER_SEND, {
           text,
           reply,
@@ -470,19 +440,7 @@ export function DashboardApp() {
     chatMessages,
     inTauri,
     isSendingChat,
-    settings.aiProvider,
-    settings.aiResponseLanguage,
-    settings.apiKey,
-    settings.model,
-    settings.ollamaEndpoint,
-    settings.personaMode,
-    settings.personaPluginEnabled,
-    settings.characterTemplates,
-    settings.activeTemplateId,
-    settings.historyResetAt,
-    settings.profileHistoryResetAt,
-    settings.personaPayload,
-    settings.systemPrompt,
+    settings,
   ]);
 
   const handleClearChat = useCallback(() => {

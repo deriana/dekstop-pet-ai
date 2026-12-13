@@ -8,7 +8,7 @@ import {
   useWindowInteraction,
   type DragDirection,
 } from "./hooks/useWindowInteraction";
-import { sendBasicOllamaChat } from "./services/ollama";
+import { sendCompanionChat } from "./services/chat";
 import type { CharacterModelProfile, CompanionMood } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
@@ -21,8 +21,6 @@ import type { EmotionTag } from "./utils/emotions";
 import { getTranslations } from "./utils/i18n";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
-  appendChatMessageSQLite,
-  resolvePersonaSystemPrompt,
   hydrateFromSQLite,
   loadPersistedState,
   sanitizePersistedState,
@@ -471,14 +469,9 @@ export function App() {
       }
 
       try {
-        const result = await sendBasicOllamaChat({
-          endpoint: settings.ollamaEndpoint,
-          model: settings.model,
-          provider: settings.aiProvider,
-          apiKey: settings.apiKey,
-          systemPrompt: resolvePersonaSystemPrompt(settings),
-          personaMode: settings.personaMode,
-          responseLanguage: settings.aiResponseLanguage,
+        const result = await sendCompanionChat({
+          settings,
+          modelId: activeModel.id,
           userText: text,
           onToken: (accumulated) => {
             if (settings.showSpeechBubble) {
@@ -495,12 +488,7 @@ export function App() {
           setActiveEmotion(result.emotionTag);
         }
 
-        if (inTauri) {
-          const now = Date.now();
-          const activeTplId =
-            settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
-          void appendChatMessageSQLite(`u-${now}`, activeModel.id, "user", text, activeTplId);
-          void appendChatMessageSQLite(`p-${now + 1}`, activeModel.id, "pet", reply, activeTplId);
+        if (inTauri && !result.isFallback && result.errorReason !== "aborted") {
           void emit(PET_EVENTS.MOCK_SPEAK, {
             userText: text,
             replyText: reply,
@@ -515,18 +503,7 @@ export function App() {
       clearTimers,
       inTauri,
       isSendingChat,
-      settings.aiProvider,
-      settings.aiResponseLanguage,
-      settings.apiKey,
-      settings.model,
-      settings.ollamaEndpoint,
-      settings.personaMode,
-      settings.personaPluginEnabled,
-      settings.characterTemplates,
-      settings.activeTemplateId,
-      settings.personaPayload,
-      settings.showSpeechBubble,
-      settings.systemPrompt,
+      settings,
       speakMock,
     ],
   );
