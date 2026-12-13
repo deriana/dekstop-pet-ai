@@ -15,6 +15,7 @@ import {
   type AiConnectionTestResult,
 } from "../services/aiConnection";
 import type { CharacterModelProfile } from "../types/character";
+import { clearStoredApiKey } from "../store";
 import { PET_EVENTS } from "../utils/constants";
 import type { UiTranslations } from "../utils/i18n";
 import type {
@@ -110,6 +111,7 @@ export function ChatTab({
     null,
   );
   const [newFactDraft, setNewFactDraft] = useState("");
+  const [apiKeyDraft, setApiKeyDraft] = useState("");
 
   const refreshMemory = useCallback(async () => {
     if (!inTauri) return;
@@ -376,24 +378,71 @@ export function ChatTab({
                 <span>
                   API Key{" "}
                   {providerPreset.requiresApiKey
-                    ? "(Wajib untuk Cloud)"
-                    : "(Opsional untuk Lokal / Custom)"}
+                    ? pick("(Wajib untuk Cloud)", "(Required for Cloud)", "（クラウド必須）")
+                    : pick("(Opsional untuk Lokal / Custom)", "(Optional for Local / Custom)", "（ローカル任意）")}
                 </span>
-                <input
-                  type="password"
-                  value={settings.apiKey}
-                  onChange={(e) => {
-                    patchPetSettings({ apiKey: e.target.value });
-                    setConnectionTestResult(null);
-                  }}
-                  placeholder={
-                    hasApiKey
-                      ? "•••••••• (Tersimpan aman di OS Keyring — ketik untuk ganti)"
-                      : providerPreset.id === "Google Gemini"
-                        ? "AIza••••••••••••••••"
-                        : "sk-••••••••••••••••"
-                  }
-                />
+                <div style={{ display: "flex", gap: 8 }}>
+                  <input
+                    type="password"
+                    style={{ flex: 1 }}
+                    value={apiKeyDraft}
+                    onChange={(e) => {
+                      setApiKeyDraft(e.target.value);
+                      setConnectionTestResult(null);
+                    }}
+                    placeholder={
+                      hasApiKey
+                        ? pick(
+                            "•••••••• (Tersimpan di OS Keyring — ketik untuk ganti)",
+                            "•••••••• (Saved in OS Keyring — type to replace)",
+                            "••••••••（OS キーリングに保存済み — 上書き入力可）",
+                          )
+                        : providerPreset.id === "Google Gemini"
+                          ? "AIza••••••••••••••••"
+                          : "sk-••••••••••••••••"
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="dash-btn-primary"
+                    disabled={!apiKeyDraft.trim()}
+                    onClick={() => {
+                      const trimmed = apiKeyDraft.trim();
+                      if (!trimmed) return;
+                      patchPetSettings({ apiKey: trimmed });
+                      setApiKeyDraft("");
+                      showToast(
+                        pick(
+                          "API Key disimpan ke OS Keyring",
+                          "API Key saved to OS Keyring",
+                          "API キーを OS キーリングに保存しました",
+                        ),
+                      );
+                    }}
+                  >
+                    {pick("Simpan Key", "Save Key", "保存")}
+                  </button>
+                  {hasApiKey && (
+                    <button
+                      type="button"
+                      className="dash-btn-danger"
+                      onClick={async () => {
+                        await clearStoredApiKey();
+                        setApiKeyDraft("");
+                        setConnectionTestResult(null);
+                        showToast(
+                          pick(
+                            "API Key dihapus dari OS Keyring",
+                            "API Key cleared from OS Keyring",
+                            "API キーを削除しました",
+                          ),
+                        );
+                      }}
+                    >
+                      {pick("Hapus", "Clear", "削除")}
+                    </button>
+                  )}
+                </div>
               </label>
 
               <div className="dash-row-actions">
@@ -408,7 +457,7 @@ export function ChatTab({
                       const result = await testAiConnection({
                         provider: settings.aiProvider,
                         endpoint: settings.ollamaEndpoint,
-                        apiKey: settings.apiKey,
+                        apiKey: apiKeyDraft.trim() || settings.apiKey,
                       });
                       setConnectionTestResult(result);
                     } finally {
@@ -417,8 +466,8 @@ export function ChatTab({
                   }}
                 >
                   {isTestingConnection
-                    ? "Menguji koneksi..."
-                    : `Tes Koneksi ${providerPreset.id}`}
+                    ? pick("Menguji koneksi...", "Testing connection...", "接続テスト中...")
+                    : `${pick("Tes Koneksi", "Test Connection", "接続テスト")} ${providerPreset.id}`}
                 </button>
               </div>
 
