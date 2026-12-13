@@ -14,10 +14,47 @@ export interface Live2DBlueprintProps {
 
 /**
  * Live2D Model Visual Preview inside the Live2D Editor tab.
- * Mounts an interactive PIXI + Cubism preview over a blueprint grid so
- * expressions, attributes, and Parameter Tester sliders can be inspected directly.
+ * Starts unloaded to avoid spawning a second WebGL/PIXI context until requested.
  */
-export function Live2DBlueprint({
+export function Live2DBlueprint(props: Live2DBlueprintProps) {
+  const [previewLoaded, setPreviewLoaded] = useState(false);
+
+  useEffect(() => {
+    setPreviewLoaded(false);
+  }, [props.modelUrl]);
+
+  if (!previewLoaded) {
+    return (
+      <div className="dash-card">
+        <div className="dash-card-head-row">
+          <div>
+            <h3 style={{ margin: 0 }}>Visual Preview Live2D (Blueprint)</h3>
+            <p className="dash-muted" style={{ margin: "4px 0 0" }}>
+              Preview <strong>{props.modelName}</strong> tidak dimuat otomatis agar ringan.
+              Klik tombol di samping bila ingin inspeksi visual &amp; Parameter Tester.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="dash-btn-primary"
+            onClick={() => setPreviewLoaded(true)}
+          >
+            Muat Preview Live2D
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Live2DBlueprintCanvas
+      {...props}
+      onUnload={() => setPreviewLoaded(false)}
+    />
+  );
+}
+
+function Live2DBlueprintCanvas({
   modelName,
   modelUrl,
   expressions,
@@ -25,7 +62,8 @@ export function Live2DBlueprint({
   overrides,
   onSelectExpression,
   onResetExpression,
-}: Live2DBlueprintProps) {
+  onUnload,
+}: Live2DBlueprintProps & { onUnload: () => void }) {
   const [showGrid, setShowGrid] = useState(true);
   const [zoomScale, setZoomScale] = useState(1.0);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
@@ -130,6 +168,14 @@ export function Live2DBlueprint({
             }}
           >
             Reset View
+          </button>
+          <button
+            type="button"
+            className="dash-btn-danger"
+            style={{ padding: "4px 10px", fontSize: 12 }}
+            onClick={onUnload}
+          >
+            Tutup Preview
           </button>
         </div>
       </div>

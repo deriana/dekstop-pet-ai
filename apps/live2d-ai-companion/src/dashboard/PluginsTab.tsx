@@ -1,8 +1,14 @@
 import { invoke } from "@tauri-apps/api/core";
+import { emit } from "@tauri-apps/api/event";
 import { useMemo, useState } from "react";
 import type { PetOverlaySettings } from "../App";
+import { PET_EVENTS } from "../utils/constants";
 import type { UiTranslations } from "../utils/i18n";
-import type { AllowedAppEntry } from "../utils/storage";
+import type {
+  AllowedAppEntry,
+  CustomReminderItem,
+  ReactionSettings,
+} from "../utils/storage";
 
 type PluginCategory = "all" | "system" | "productivity" | "media";
 
@@ -47,6 +53,9 @@ export function PluginsTab({
   const [customRespPath, setCustomRespPath] = useState("");
   const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
   const [blacklistInput, setBlacklistInput] = useState("");
+  const [newReminderLabel, setNewReminderLabel] = useState("");
+  const [newReminderMinutes, setNewReminderMinutes] = useState(30);
+  const [newReminderMsg, setNewReminderMsg] = useState("");
 
   const allowedMap = useMemo(() => {
     const map = new Map<string, AllowedAppEntry>();
@@ -1303,6 +1312,207 @@ export function PluginsTab({
               <span className="settings-switch-track" aria-hidden="true" />
             </span>
           </label>
+
+          {(() => {
+            const rx = settings.reactions;
+            const patchReactions = (patch: Partial<ReactionSettings>) => {
+              onPatchSettings({ reactions: { ...rx, ...patch } });
+            };
+            const testReminder = (label: string, message: string) => {
+              if (inTauri) {
+                void emit(PET_EVENTS.TEST_REMINDER, { label, message }).catch(() => {});
+              }
+              onShowToast(`Mengirim pengingat "${label}" ke pet`);
+            };
+            return (
+              <div className="settings-subpanel" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div className="dash-switch-row" style={{ flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 160 }}>
+                    <strong>Pengingat Istirahat &amp; Peregangan</strong>
+                    <small>Setiap {rx.restIntervalMinutes} menit</small>
+                  </div>
+                  <div className="dash-row-actions">
+                    <input
+                      type="number"
+                      min={5}
+                      max={240}
+                      value={rx.restIntervalMinutes}
+                      onChange={(e) =>
+                        patchReactions({
+                          restIntervalMinutes: Math.max(5, Math.min(240, Number(e.target.value) || 45)),
+                        })
+                      }
+                      style={{ width: 64, padding: "4px 8px", borderRadius: 6 }}
+                      aria-label="Interval istirahat (menit)"
+                    />
+                    <span className="dash-muted" style={{ fontSize: 12 }}>mnt</span>
+                    <button
+                      type="button"
+                      className="dash-btn-secondary"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={() =>
+                        testReminder(
+                          "Istirahat & Peregangan",
+                          `Sudah ${rx.restIntervalMinutes} menit nih~ Yuk istirahat sebentar!`,
+                        )
+                      }
+                    >
+                      Tes
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={rx.restReminderEnabled}
+                      onChange={(e) => patchReactions({ restReminderEnabled: e.target.checked })}
+                    />
+                  </div>
+                </div>
+
+                <div className="dash-switch-row" style={{ flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 160 }}>
+                    <strong>Pengingat Minum Air</strong>
+                    <small>Setiap {rx.waterIntervalMinutes} menit</small>
+                  </div>
+                  <div className="dash-row-actions">
+                    <input
+                      type="number"
+                      min={5}
+                      max={240}
+                      value={rx.waterIntervalMinutes}
+                      onChange={(e) =>
+                        patchReactions({
+                          waterIntervalMinutes: Math.max(5, Math.min(240, Number(e.target.value) || 30)),
+                        })
+                      }
+                      style={{ width: 64, padding: "4px 8px", borderRadius: 6 }}
+                      aria-label="Interval minum air (menit)"
+                    />
+                    <span className="dash-muted" style={{ fontSize: 12 }}>mnt</span>
+                    <button
+                      type="button"
+                      className="dash-btn-secondary"
+                      style={{ padding: "4px 10px", fontSize: 12 }}
+                      onClick={() =>
+                        testReminder(
+                          "Minum Air",
+                          "Waktunya minum air putih dulu ya~ Biar tetap fokus!",
+                        )
+                      }
+                    >
+                      Tes
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={rx.waterReminderEnabled}
+                      onChange={(e) => patchReactions({ waterReminderEnabled: e.target.checked })}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 10 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>
+                    Pengingat Custom
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
+                    <input
+                      type="text"
+                      value={newReminderLabel}
+                      onChange={(e) => setNewReminderLabel(e.target.value)}
+                      placeholder="Judul (mis. Istirahat Mata)"
+                      style={{ flex: 1, minWidth: 130 }}
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      max={240}
+                      value={newReminderMinutes}
+                      onChange={(e) =>
+                        setNewReminderMinutes(Math.max(1, Math.min(240, Number(e.target.value) || 30)))
+                      }
+                      style={{ width: 72 }}
+                      aria-label="Interval custom (menit)"
+                    />
+                    <input
+                      type="text"
+                      value={newReminderMsg}
+                      onChange={(e) => setNewReminderMsg(e.target.value)}
+                      placeholder="Pesan pengingat..."
+                      style={{ flex: 2, minWidth: 160 }}
+                    />
+                    <button
+                      type="button"
+                      className="dash-btn-primary"
+                      disabled={!newReminderLabel.trim() || !newReminderMsg.trim()}
+                      onClick={() => {
+                        const item: CustomReminderItem = {
+                          id: `rem-${Date.now()}`,
+                          label: newReminderLabel.trim(),
+                          message: newReminderMsg.trim(),
+                          intervalMinutes: newReminderMinutes,
+                          enabled: true,
+                        };
+                        patchReactions({
+                          customReminders: [...rx.customReminders, item],
+                        });
+                        setNewReminderLabel("");
+                        setNewReminderMsg("");
+                        onShowToast(`Pengingat "${item.label}" ditambahkan`);
+                      }}
+                    >
+                      + Tambah
+                    </button>
+                  </div>
+
+                  {rx.customReminders.length > 0 && (
+                    <div className="dash-toggle-list">
+                      {rx.customReminders.map((item) => (
+                        <div key={item.id} className="dash-switch-row" style={{ flexWrap: "wrap", gap: 8 }}>
+                          <div style={{ flex: 1, minWidth: 160 }}>
+                            <strong>
+                              {item.label} ({item.intervalMinutes} mnt)
+                            </strong>
+                            <small>{item.message}</small>
+                          </div>
+                          <div className="dash-row-actions">
+                            <button
+                              type="button"
+                              className="dash-btn-secondary"
+                              style={{ padding: "4px 10px", fontSize: 12 }}
+                              onClick={() => testReminder(item.label, item.message)}
+                            >
+                              Tes
+                            </button>
+                            <input
+                              type="checkbox"
+                              checked={item.enabled}
+                              onChange={(e) =>
+                                patchReactions({
+                                  customReminders: rx.customReminders.map((r) =>
+                                    r.id === item.id ? { ...r, enabled: e.target.checked } : r,
+                                  ),
+                                })
+                              }
+                            />
+                            <button
+                              type="button"
+                              className="dash-btn-danger"
+                              style={{ padding: "4px 10px", fontSize: 12 }}
+                              onClick={() =>
+                                patchReactions({
+                                  customReminders: rx.customReminders.filter((r) => r.id !== item.id),
+                                })
+                              }
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
       {/* 3.11 Clipboard Bridge (On-Demand Read-Only) */}
