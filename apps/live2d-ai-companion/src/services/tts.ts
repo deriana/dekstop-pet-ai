@@ -135,6 +135,7 @@ export async function speakWithTtsBridge(params: {
   responseLanguage?: AiResponseLanguage;
   onStart?: () => void;
   onEnd?: () => void;
+  onError?: (msg: string) => void;
 }): Promise<boolean> {
   const {
     text,
@@ -143,6 +144,7 @@ export async function speakWithTtsBridge(params: {
     responseLanguage = "auto",
     onStart,
     onEnd,
+    onError,
   } = params;
   const cleanText = text.trim();
   if (!cleanText || !tts.enabled) return false;
@@ -220,14 +222,18 @@ export async function speakWithTtsBridge(params: {
         resolve(false);
       };
       void audio.play().catch((err) => {
-        pushDevLog("system", "warn", `TTS play gagal: ${String(err)}`);
+        const msg = `TTS play gagal: ${String(err)}`;
+        pushDevLog("system", "warn", msg);
+        onError?.(msg);
         if (activeAudio === audio) activeAudio = null;
         onEnd?.();
         resolve(false);
       });
     });
   } catch (err) {
-    pushDevLog("system", "warn", `TTS bridge gagal: ${String(err)}`);
+    const msg = err instanceof Error ? err.message : String(err);
+    pushDevLog("system", "warn", `TTS bridge gagal: ${msg}`);
+    onError?.(msg);
     onEnd?.();
     return false;
   }

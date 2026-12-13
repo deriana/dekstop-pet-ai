@@ -30,6 +30,7 @@ export function TtsTab({
   const preset = getTtsProviderPreset(tts.provider);
 
   const [testResult, setTestResult] = useState<TtsConnectionResult | null>(null);
+  const [voiceFilter, setVoiceFilter] = useState("");
   const [isTesting, setIsTesting] = useState(false);
   const [osVoices, setOsVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [testText, setTestText] = useState(() =>
@@ -293,17 +294,39 @@ export function TtsTab({
             >
               <strong>{testResult.ok ? "✅" : "❌"} {testResult.message}</strong>
               {testResult.voices.length > 0 && (
-                <div className="dash-chip-grid" style={{ marginTop: 8 }}>
-                  {testResult.voices.slice(0, 12).map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      className={`dash-chip-btn ${tts.voice === v ? "is-active" : ""}`}
-                      onClick={() => patchTts({ voice: v })}
-                    >
-                      {v}
-                    </button>
-                  ))}
+                <div style={{ marginTop: 8, display: "flex", flexDirection: "column", gap: 8 }}>
+                  <input
+                    type="text"
+                    className="dash-input"
+                    value={voiceFilter}
+                    onChange={(e) => setVoiceFilter(e.target.value)}
+                    placeholder={pick(
+                      "Cari speaker / ID (mis. 14 atau 冥鳴ひまり)...",
+                      "Filter speaker / ID (e.g. 14 or Himari)...",
+                      "話者・IDで検索（例: 14 / 冥鳴ひまり）...",
+                    )}
+                  />
+                  <div
+                    className="dash-chip-grid"
+                    style={{ maxHeight: 180, overflowY: "auto", paddingRight: 4 }}
+                  >
+                    {testResult.voices
+                      .filter((v) =>
+                        !voiceFilter.trim()
+                          ? true
+                          : v.toLowerCase().includes(voiceFilter.trim().toLowerCase()),
+                      )
+                      .map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`dash-chip-btn ${tts.voice === v ? "is-active" : ""}`}
+                          onClick={() => patchTts({ voice: v })}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                  </div>
                 </div>
               )}
             </div>
@@ -327,6 +350,7 @@ export function TtsTab({
             disabled={!testText.trim() || isSpeakingTest}
             onClick={async () => {
               setIsSpeakingTest(true);
+              let detailError = "";
               try {
                 const ok = await speakWithTtsBridge({
                   text: testText,
@@ -336,14 +360,18 @@ export function TtsTab({
                     activeTemplate && activeTemplate.responseLanguage !== "auto"
                       ? activeTemplate.responseLanguage
                       : settings.aiResponseLanguage,
+                  onError: (msg) => {
+                    detailError = msg;
+                  },
                 });
                 if (!ok) {
                   showToast(
-                    pick(
-                      "Gagal memutar suara TTS. Cek koneksi/endpoint TTS.",
-                      "Failed to play TTS audio. Check TTS endpoint/connection.",
-                      "TTS再生に失敗しました。",
-                    ),
+                    detailError ||
+                      pick(
+                        "Gagal memutar suara TTS. Cek koneksi/endpoint TTS.",
+                        "Failed to play TTS audio. Check TTS endpoint/connection.",
+                        "TTS再生に失敗しました。",
+                      ),
                   );
                 }
               } finally {
