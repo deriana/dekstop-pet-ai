@@ -60,14 +60,14 @@ Daftar tugas lengkap hasil audit (Fase 0 – Fase 6 untuk aplikasi desktop `deks
 
 ## Fase 4 — Struktural (`dekstop-pet-ai`)
 
-- [ ] **4.1** Tambah `db_patch_settings` + event `state-changed` di `src-tauri/src/db.rs` (`F-024`)
-- [ ] **4.2** Buat `src/store.ts` (`useSyncExternalStore`) milik Rust; hapus mirror `localStorage` & kanal sinkronisasi lama (`F-024`)
-- [ ] **4.3** Pindah penyimpanan API key ke OS keyring (`keyring` crate) via `secrets.rs`; key tidak keluar dari Rust (`F-015`)
-- [ ] **4.4** Pindahkan tes koneksi provider ke Rust dan persempit CSP di `src-tauri/tauri.conf.json:49` (`F-050`)
-- [ ] **4.5** Pecah god component `src/components/DashboardApp.tsx` (2.312 baris) ke `src/dashboard/*` + `React.lazy` (`F-020`)
-- [ ] **4.6** Tambah migrasi skema `PRAGMA user_version`, restore DB atomik, dan ekspor `VACUUM INTO` (`src-tauri/src/db.rs`) (`F-053`, `F-014`, `F-052`)
-- [ ] **4.7** Deduplikasi `mod hypr` + back-off idle; ganti autostart ke `tauri-plugin-autostart`; tambah batas ukuran impor zip (`F-048`, `F-049`, `F-051`)
-- [ ] **4.8** Rapikan hal minor: perbaiki simpan posisi pet saat drag berakhir & command posisi Linux (`F-055`), gabung CSS palet duplikat (`F-066`), pangkas capability & dependency `gdk` (`F-068`, `F-070`), perbaiki komentar `gl.readPixels` & preview editor (`F-071`, `F-072`)
+- [x] **4.1** Tambah `db_patch_settings` + event `state-changed` di `src-tauri/src/db.rs` (`F-024`)
+- [x] **4.2** Buat `src/store.ts` (`useSyncExternalStore`) milik Rust; hapus mirror `localStorage` & kanal sinkronisasi lama (`F-024`)
+- [x] **4.3** Pindah penyimpanan API key ke OS keyring (`keyring` crate) via `secrets.rs`; key tidak keluar dari Rust (`F-015`)
+- [x] **4.4** Pindahkan tes koneksi provider ke Rust dan persempit CSP di `src-tauri/tauri.conf.json:49` (`F-050`)
+- [x] **4.5** Pecah god component `src/components/DashboardApp.tsx` (2.312 baris) ke `src/dashboard/*` + `React.lazy` (`F-020`)
+- [x] **4.6** Tambah migrasi skema `PRAGMA user_version`, restore DB atomik, dan ekspor `VACUUM INTO` (`src-tauri/src/db.rs`) (`F-053`, `F-014`, `F-052`)
+- [x] **4.7** Deduplikasi `mod hypr` + back-off idle; ganti autostart ke `tauri-plugin-autostart`; tambah batas ukuran impor zip (`F-048`, `F-049`, `F-051`)
+- [x] **4.8** Rapikan hal minor: perbaiki simpan posisi pet saat drag berakhir & command posisi Linux (`F-055`), gabung CSS palet duplikat (`F-066`), pangkas capability & dependency `gdk` (`F-068`, `F-070`), perbaiki komentar `gl.readPixels` & preview editor (`F-071`, `F-072`)
 
 ---
 
