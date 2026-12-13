@@ -97,6 +97,15 @@ export function ChatTab({
 
   const activeTemplateId =
     settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
+  const activeTemplate = activeTemplateId
+    ? settings.characterTemplates.find((tpl) => tpl.id === activeTemplateId && tpl.enabled)
+    : undefined;
+  const activeDisplayName =
+    activeTemplate?.name.trim() ||
+    (settings.personaMode === "builder"
+      ? settings.personaPayload.identity.name.trim()
+      : "") ||
+    activeModel.name;
   const [memoryFacts, setMemoryFacts] = useState<MemoryFactItem[]>([]);
   const [memorySummary, setMemorySummary] = useState<ConversationSummaryItem | null>(
     null,
@@ -162,7 +171,7 @@ export function ChatTab({
             <div className="dash-chat-header">
               <span>
                 {t.tabs.chat.talkWith}{" "}
-                {settings.personaPayload.identity.name.trim() || activeModel.name}
+                {activeDisplayName}
               </span>
               <button
                 type="button"
@@ -181,9 +190,7 @@ export function ChatTab({
                 >
                   <div className="dash-chat-bubble">
                     <span className="dash-chat-author">
-                      {msg.sender === "user"
-                        ? "You"
-                        : settings.personaPayload.identity.name.trim() || activeModel.name}
+                      {msg.sender === "user" ? "You" : activeDisplayName}
                     </span>
                     <p>{msg.text}</p>
                   </div>
