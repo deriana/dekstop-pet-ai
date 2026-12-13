@@ -8,11 +8,37 @@ import {
   PERSONA_PROMPTS,
   type AiResponseLanguage,
   type CharacterTemplateItem,
-  type CustomPersonaItem,
   type PersonaMode,
   type PersonaPayload,
   type ProfilePersonaSource,
 } from "../utils/storage";
+
+function createBlankPersonaPayload(): PersonaPayload {
+  return {
+    persona_id: "",
+    identity: { name: "", role: "", archetype: "Custom" },
+    personality: { core_traits: [], dere_triggers: [], tsun_triggers: [] },
+    speech_style: {
+      language: "id-ID",
+      tone: "",
+      pronouns: { self: "aku", user: "kamu" },
+      catchphrases: [],
+      constraints: [],
+    },
+    example_dialogue: [],
+    temperature: 0.75,
+    maxTokens: 256,
+    greetingMessage: "",
+  };
+}
+
+function slugifyId(input: string, fallback: string): string {
+  const s = input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  return s || fallback;
+}
 
 type PersonaSubTab = "identity" | "traits" | "speech" | "json";
 
@@ -289,24 +315,25 @@ export function PersonaTab({
 }: PersonaTabProps) {
   const c = getPersonaCopy(language);
   const [subTab, setSubTab] = useState<PersonaSubTab>("identity");
-  const [newPresetName, setNewPresetName] = useState("");
   const [newExUser, setNewExUser] = useState("");
   const [newExAssistant, setNewExAssistant] = useState("");
 
-  // Template editor state
+  // Unified character profile editor state
   const [editingTplId, setEditingTplId] = useState<string | null>(null);
   const [tplName, setTplName] = useState("");
   const [tplBackstory, setTplBackstory] = useState("");
   const [tplModel, setTplModel] = useState("");
   const [tplLang, setTplLang] = useState<AiResponseLanguage>("auto");
   const [tplTtsVoice, setTplTtsVoice] = useState("");
-  const [tplPersonaSource, setTplPersonaSource] = useState<ProfilePersonaSource>("raw");
-  const [tplArchetype, setTplArchetype] = useState<string>("Playful");
+  const [tplPersonaSource, setTplPersonaSource] = useState<ProfilePersonaSource>("builder");
+  const [tplArchetype, setTplArchetype] = useState<string>("Custom");
   const [tplPrompt, setTplPrompt] = useState("");
+  const [tplPayload, setTplPayload] = useState<PersonaPayload>(() =>
+    createBlankPersonaPayload(),
+  );
   const [importJsonDraft, setImportJsonDraft] = useState("");
   const [showImportBox, setShowImportBox] = useState(false);
 
-  const pp = settings.personaPayload;
   const activeMode: PersonaMode =
     settings.personaMode ?? (settings.personaPluginEnabled ? "builder" : "off");
 
@@ -319,7 +346,7 @@ export function PersonaTab({
     const labels: Record<PersonaMode, string> = {
       off: "Mode Default Model aktif (Persona OFF)",
       template: "Mode Character Profile aktif",
-      builder: "Mode Persona Builder aktif",
+      builder: "Mode Character Profile aktif",
     };
     showToast(labels[mode]);
   };
@@ -331,41 +358,50 @@ export function PersonaTab({
     setTplModel("");
     setTplLang("auto");
     setTplTtsVoice("");
-    setTplPersonaSource("raw");
-    setTplArchetype("Playful");
+    setTplPersonaSource("builder");
+    setTplArchetype("Custom");
     setTplPrompt("");
+    setTplPayload(createBlankPersonaPayload());
   };
 
   const resolveArchetypePayload = (
     arch: string,
     fallback: PersonaPayload,
   ): PersonaPayload => {
+    if (arch === "Custom") {
+      return createBlankPersonaPayload();
+    }
     const customMatch = settings.customPersonas.find(
       (cp) => cp.id === arch || cp.name === arch,
     );
     return customMatch?.payload ?? PERSONA_PRESET_PAYLOADS[arch] ?? fallback;
   };
 
-  const syncBuilderToArchetype = (
-    arch: string,
-    nameOverride?: string,
-    roleOverride?: string,
-    existingPayload?: PersonaPayload,
-  ) => {
-    const base = existingPayload ?? resolveArchetypePayload(arch, pp);
-    const merged: PersonaPayload = {
+  const buildEffectiveDraftPayload = (
+    base: PersonaPayload,
+    nameVal: string,
+    backstoryVal: string,
+    archVal: string,
+  ): PersonaPayload => {
+    const cleanName = nameVal.trim();
+    const cleanRole = backstoryVal.trim();
+    const cleanArch = base.identity.archetype.trim() || archVal;
+    return {
       ...base,
+      persona_id: `${slugifyId(cleanName, "character")}_${slugifyId(cleanArch, "custom")}`,
       identity: {
         ...base.identity,
-        ...(nameOverride?.trim() ? { name: nameOverride.trim() } : {}),
-        ...(roleOverride?.trim() ? { role: roleOverride.trim() } : {}),
+        name: cleanName || base.identity.name || "Character",
+        role: cleanRole || base.identity.role,
+        archetype: cleanArch,
       },
     };
-    patchPetSettings({
-      personaPreset: arch,
-      personaPayload: merged,
-      systemPrompt: compileSystemPromptFromPayload(merged),
-    });
+  };
+
+  const pp = buildEffectiveDraftPayload(tplPayload, tplName, tplBackstory, tplArchetype);
+
+  const updatePayload = (next: PersonaPayload) => {
+    setTplPayload(next);
   };
 
   const handleSaveTemplate = () => {
@@ -373,16 +409,7 @@ export function PersonaTab({
     if (!name) return;
     const effectivePrompt = tplPersonaSource === "raw" ? tplPrompt : "";
     const embeddedPayload: PersonaPayload | undefined =
-      tplPersonaSource === "builder"
-        ? {
-            ...settings.personaPayload,
-            identity: {
-              ...settings.personaPayload.identity,
-              name,
-              ...(tplBackstory.trim() ? { role: tplBackstory.trim() } : {}),
-            },
-          }
-        : undefined;
+      tplPersonaSource === "builder" ? pp : undefined;
 
     if (editingTplId) {
       const nextList = settings.characterTemplates.map((tpl) =>
@@ -440,7 +467,7 @@ export function PersonaTab({
 
   const handleEditTemplate = (tpl: CharacterTemplateItem) => {
     const nextSrc = tpl.personaSource ?? (tpl.systemPrompt.trim() ? "raw" : "none");
-    const nextArch = tpl.personaArchetype || "Playful";
+    const nextArch = tpl.personaArchetype || tpl.personaPayload?.identity.archetype || "Custom";
     setEditingTplId(tpl.id);
     setTplName(tpl.name);
     setTplBackstory(tpl.backstory || "");
@@ -450,9 +477,9 @@ export function PersonaTab({
     setTplPersonaSource(nextSrc);
     setTplArchetype(nextArch);
     setTplPrompt(tpl.systemPrompt);
-    if (nextSrc === "builder") {
-      syncBuilderToArchetype(nextArch, tpl.name, tpl.backstory, tpl.personaPayload);
-    }
+    setTplPayload(
+      tpl.personaPayload ?? resolveArchetypePayload(nextArch, createBlankPersonaPayload()),
+    );
   };
 
   const handleActivateTemplate = (tpl: CharacterTemplateItem) => {
@@ -561,21 +588,6 @@ export function PersonaTab({
     }
   };
 
-  const updatePayload = (next: PersonaPayload) => {
-    patchPetSettings({
-      personaPayload: next,
-      systemPrompt: compileSystemPromptFromPayload(next),
-    });
-  };
-
-  const applyCustomPreset = (cp: CustomPersonaItem) => {
-    patchPetSettings({
-      personaPreset: cp.name,
-      systemPrompt: cp.prompt,
-      ...(cp.payload ? { personaPayload: cp.payload } : {}),
-    });
-  };
-
   const exportPayload = {
     persona_id: pp.persona_id,
     identity: pp.identity,
@@ -646,6 +658,114 @@ export function PersonaTab({
 
       {activeMode !== "off" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 14 }}>
+          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <h3 style={{ margin: 0 }}>
+              {c.listTitle} ({settings.characterTemplates.length})
+            </h3>
+            {settings.characterTemplates.length === 0 ? (
+              <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
+                {c.listEmpty}
+              </p>
+            ) : (
+              settings.characterTemplates.map((tpl) => {
+                const isActive = settings.activeTemplateId === tpl.id && tpl.enabled;
+                return (
+                  <div
+                    key={tpl.id}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      background: isActive
+                        ? "var(--surface-selected)"
+                        : "var(--surface-subtle)",
+                      opacity: tpl.enabled ? 1 : 0.55,
+                    }}
+                  >
+                    <label
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 8,
+                        flex: 1,
+                        minWidth: 0,
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={tpl.enabled}
+                        onChange={(e) => handleToggleTemplateEnabled(tpl.id, e.target.checked)}
+                      />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600 }}>
+                          {tpl.name}{" "}
+                          <span style={{ opacity: 0.65, fontWeight: 400, fontSize: 11.5 }}>
+                            [{tpl.responseLanguage}]
+                            {tpl.llmModel ? ` • ${tpl.llmModel}` : ""}
+                            {tpl.ttsVoice ? ` • ${tpl.ttsVoice}` : ""}
+                          </span>
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 11,
+                            opacity: 0.7,
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                          title={tpl.systemPrompt}
+                        >
+                          {tpl.personaSource === "none"
+                            ? c.noneSummary
+                            : tpl.personaSource === "builder"
+                              ? `(${tpl.personaArchetype || tpl.personaPayload?.identity.archetype || "Custom"}${tpl.backstory ? ` • ${tpl.backstory}` : ""})`
+                              : tpl.systemPrompt || c.emptyPrompt}
+                        </div>
+                      </div>
+                    </label>
+
+                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        className={isActive ? "dash-btn-primary" : "dash-btn-secondary"}
+                        disabled={!tpl.enabled}
+                        onClick={() => handleActivateTemplate(tpl)}
+                      >
+                        {isActive ? c.active : c.use}
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => handleResetProfileContext(tpl)}
+                        title={c.resetContextTitle}
+                      >
+                        {c.resetContext}
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => handleEditTemplate(tpl)}
+                      >
+                        {c.edit}
+                      </button>
+                      <button
+                        type="button"
+                        className="dash-btn-secondary"
+                        onClick={() => handleDeleteTemplate(tpl.id)}
+                      >
+                        {c.remove}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
           <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h3 style={{ margin: 0 }}>
@@ -792,160 +912,38 @@ export function PersonaTab({
                     onChange={(e) => {
                       const nextArch = e.target.value;
                       setTplArchetype(nextArch);
-                      syncBuilderToArchetype(nextArch, tplName, tplBackstory);
+                      setTplPayload(
+                        resolveArchetypePayload(nextArch, createBlankPersonaPayload()),
+                      );
                     }}
                   >
+                    <option value="Custom">
+                      {language === "English"
+                        ? "Custom (Blank — Full Manual Control)"
+                        : "Custom (Kosong — Atur Sendiri)"}
+                    </option>
                     {Object.keys(PERSONA_PROMPTS).map((p) => (
                       <option key={p} value={p}>
-                        {p} (Global Preset)
+                        {p}
                       </option>
                     ))}
                     {settings.customPersonas.map((cp) => (
                       <option key={cp.id} value={cp.id}>
-                        ★ {cp.name} (Custom Global)
+                        ★ {cp.name}
                       </option>
                     ))}
                   </select>
                 </label>
                 <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                  {c.builderHint} &quot;{tplArchetype}&quot;.
+                  {language === "English"
+                    ? `Editing traits, speech & live preview for "${tplName.trim() || "this character"}" (${tplArchetype}).`
+                    : `Mengatur traits, gaya bicara & preview untuk "${tplName.trim() || "karakter ini"}" (${tplArchetype}).`}
                 </p>
               </div>
             )}
 
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-              {editingTplId && (
-                <button
-                  type="button"
-                  className="dash-btn-secondary"
-                  onClick={resetTemplateForm}
-                >
-                  {c.cancel}
-                </button>
-              )}
-              <button
-                type="button"
-                className="dash-btn-primary"
-                disabled={!tplName.trim()}
-                onClick={handleSaveTemplate}
-              >
-                {editingTplId ? c.saveChanges : c.saveProfile}
-              </button>
-            </div>
-          </div>
-
-          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <h3 style={{ margin: 0 }}>
-              {c.listTitle} ({settings.characterTemplates.length})
-            </h3>
-            {settings.characterTemplates.length === 0 ? (
-              <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                {c.listEmpty}
-              </p>
-            ) : (
-              settings.characterTemplates.map((tpl) => {
-                const isActive = settings.activeTemplateId === tpl.id && tpl.enabled;
-                return (
-                  <div
-                    key={tpl.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 10,
-                      padding: "8px 10px",
-                      borderRadius: 8,
-                      background: isActive
-                        ? "var(--surface-selected)"
-                        : "var(--surface-subtle)",
-                      opacity: tpl.enabled ? 1 : 0.55,
-                    }}
-                  >
-                    <label
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        flex: 1,
-                        minWidth: 0,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={tpl.enabled}
-                        onChange={(e) => handleToggleTemplateEnabled(tpl.id, e.target.checked)}
-                      />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600 }}>
-                          {tpl.name}{" "}
-                          <span style={{ opacity: 0.65, fontWeight: 400, fontSize: 11.5 }}>
-                            [{tpl.responseLanguage}]
-                            {tpl.llmModel ? ` • ${tpl.llmModel}` : ""}
-                            {tpl.ttsVoice ? ` • ${tpl.ttsVoice}` : ""}
-                          </span>
-                        </div>
-                        <div
-                          style={{
-                            fontSize: 11,
-                            opacity: 0.7,
-                            overflow: "hidden",
-                            textOverflow: "ellipsis",
-                            whiteSpace: "nowrap",
-                          }}
-                          title={tpl.systemPrompt}
-                        >
-                          {tpl.personaSource === "none"
-                            ? c.noneSummary
-                            : tpl.personaSource === "builder"
-                              ? `(Global Persona: ${tpl.personaArchetype || tpl.personaPayload?.identity.archetype || "Custom"}${tpl.backstory ? ` • ${tpl.backstory}` : ""})`
-                              : tpl.systemPrompt || c.emptyPrompt}
-                        </div>
-                      </div>
-                    </label>
-
-                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                      <button
-                        type="button"
-                        className={isActive ? "dash-btn-primary" : "dash-btn-secondary"}
-                        disabled={!tpl.enabled}
-                        onClick={() => handleActivateTemplate(tpl)}
-                      >
-                        {isActive ? c.active : c.use}
-                      </button>
-                      <button
-                        type="button"
-                        className="dash-btn-secondary"
-                        onClick={() => handleResetProfileContext(tpl)}
-                        title={c.resetContextTitle}
-                      >
-                        {c.resetContext}
-                      </button>
-                      <button
-                        type="button"
-                        className="dash-btn-secondary"
-                        onClick={() => handleEditTemplate(tpl)}
-                      >
-                        {c.edit}
-                      </button>
-                      <button
-                        type="button"
-                        className="dash-btn-secondary"
-                        onClick={() => handleDeleteTemplate(tpl.id)}
-                      >
-                        {c.remove}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
-      {activeMode !== "off" && tplPersonaSource === "builder" && (
-      <div style={{ marginTop: 14 }}>
+            {tplPersonaSource === "builder" && (
+      <div style={{ marginTop: 6 }}>
       <div className="dash-subtabs">
         {(
           [
@@ -1052,91 +1050,6 @@ export function PersonaTab({
                 onChange={(e) => updatePayload({ ...pp, greetingMessage: e.target.value })}
               />
             </label>
-          </div>
-
-          <div className="dash-card">
-            <h3>Simpan sebagai Preset Custom</h3>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
-              <input
-                type="text"
-                value={newPresetName}
-                onChange={(e) => setNewPresetName(e.target.value)}
-                placeholder="Nama preset baru (misal: Aira Tsundere)..."
-                style={{
-                  flex: 1,
-                  minWidth: 200,
-                  padding: "7px 10px",
-                  borderRadius: 8,
-                  border: "1px solid var(--border-subtle)",
-                  background: "var(--surface-input)",
-                  color: "inherit",
-                }}
-              />
-              <button
-                type="button"
-                className="dash-btn-primary"
-                disabled={!newPresetName.trim()}
-                onClick={() => {
-                  const name = newPresetName.trim();
-                  const compiled = compileSystemPromptFromPayload(pp);
-                  const item: CustomPersonaItem = {
-                    id: `persona-${Date.now()}`,
-                    name,
-                    prompt: compiled,
-                    payload: pp,
-                  };
-                  patchPetSettings({
-                    personaPreset: name,
-                    systemPrompt: compiled,
-                    customPersonas: [...settings.customPersonas, item],
-                  });
-                  setNewPresetName("");
-                  showToast(`Persona "${name}" disimpan ke SQLite`);
-                }}
-              >
-                {t.labels.savePreset}
-              </button>
-            </div>
-
-            {settings.customPersonas.length > 0 && (
-              <div className="dash-toggle-list">
-                {settings.customPersonas.map((cp) => (
-                  <div key={cp.id} className="dash-switch-row" style={{ gap: 8 }}>
-                    <div style={{ flex: 1, minWidth: 180 }}>
-                      <strong>★ {cp.name}</strong>
-                      <small>
-                        {cp.payload
-                          ? `${cp.payload.identity.name} (${cp.payload.identity.archetype}) • ${cp.payload.personality.core_traits.slice(0, 3).join(", ")}`
-                          : cp.prompt.slice(0, 75)}
-                      </small>
-                    </div>
-                    <div className="dash-row-actions">
-                      <button
-                        type="button"
-                        className="dash-btn-secondary"
-                        style={{ padding: "4px 10px", fontSize: 12 }}
-                        onClick={() => applyCustomPreset(cp)}
-                      >
-                        {t.common.use}
-                      </button>
-                      <button
-                        type="button"
-                        className="dash-btn-danger"
-                        style={{ padding: "4px 10px", fontSize: 12 }}
-                        onClick={() => {
-                          patchPetSettings({
-                            customPersonas: settings.customPersonas.filter((x) => x.id !== cp.id),
-                          });
-                          showToast(`Persona "${cp.name}" dihapus`);
-                        }}
-                      >
-                        {t.common.delete}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       )}
@@ -1360,28 +1273,17 @@ export function PersonaTab({
           <div className="dash-card">
             <div className="dash-card-head-row">
               <div>
-                <h3 style={{ margin: 0 }}>System Prompt Terkompilasi</h3>
+                <h3 style={{ margin: 0 }}>System Prompt Terkompilasi ({pp.identity.name})</h3>
                 <p className="dash-muted" style={{ margin: "4px 0 0" }}>
-                  Generate otomatis dari seluruh payload sifat di atas, atau edit manual.
+                  Otomatis terupdate dari form karakter ini dan dikirim ke AI saat chat.
                 </p>
               </div>
-              <button
-                type="button"
-                className="dash-btn-primary"
-                onClick={() => {
-                  const compiled = compileSystemPromptFromPayload(pp);
-                  patchPetSettings({ systemPrompt: compiled });
-                  showToast("System Prompt di-generate dari Persona Payload");
-                }}
-              >
-                {t.labels.generatePrompt}
-              </button>
             </div>
             <label className="dash-field">
               <textarea
-                rows={6}
-                value={settings.systemPrompt}
-                onChange={(e) => patchPetSettings({ systemPrompt: e.target.value })}
+                rows={7}
+                readOnly
+                value={compileSystemPromptFromPayload(pp, tplLang)}
               />
             </label>
           </div>
@@ -1422,6 +1324,29 @@ export function PersonaTab({
         </div>
       )}
       </div>
+      )}
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+              {editingTplId && (
+                <button
+                  type="button"
+                  className="dash-btn-secondary"
+                  onClick={resetTemplateForm}
+                >
+                  {c.cancel}
+                </button>
+              )}
+              <button
+                type="button"
+                className="dash-btn-primary"
+                disabled={!tplName.trim()}
+                onClick={handleSaveTemplate}
+              >
+                {editingTplId ? c.saveChanges : c.saveProfile}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );
