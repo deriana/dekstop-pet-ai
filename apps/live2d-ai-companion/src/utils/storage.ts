@@ -1054,63 +1054,50 @@ function sanitizeProfileHistoryResetAt(raw: unknown): Record<string, number> {
   return result;
 }
 
+function pickBool(val: unknown, fallback: boolean): boolean {
+  return typeof val === "boolean" ? val : fallback;
+}
+
+function pickNonEmptyStr(val: unknown, fallback: string): string {
+  return typeof val === "string" && val.trim() ? val : fallback;
+}
+
+function pickClampedNum(
+  val: unknown,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  return typeof val === "number" && Number.isFinite(val)
+    ? clamp(val, min, max)
+    : fallback;
+}
+
 export function sanitizeSettings(raw: unknown): PetOverlaySettings {
   if (!isRecord(raw)) return { ...INITIAL_PET_SETTINGS };
 
   return {
-    ollamaEndpoint:
-      typeof raw.ollamaEndpoint === "string" && raw.ollamaEndpoint.trim()
-        ? raw.ollamaEndpoint
-        : INITIAL_PET_SETTINGS.ollamaEndpoint,
-    model:
-      typeof raw.model === "string" && raw.model.trim()
-        ? raw.model
-        : INITIAL_PET_SETTINGS.model,
-    characterScale:
-      typeof raw.characterScale === "number" && Number.isFinite(raw.characterScale)
-        ? clamp(raw.characterScale, 0.55, 2.0)
-        : INITIAL_PET_SETTINGS.characterScale,
-    uiOpacity:
-      typeof raw.uiOpacity === "number" && Number.isFinite(raw.uiOpacity)
-        ? clamp(raw.uiOpacity, 0.15, 1.0)
-        : INITIAL_PET_SETTINGS.uiOpacity,
-    clickThrough:
-      typeof raw.clickThrough === "boolean"
-        ? raw.clickThrough
-        : INITIAL_PET_SETTINGS.clickThrough,
-    alwaysOnTop:
-      typeof raw.alwaysOnTop === "boolean"
-        ? raw.alwaysOnTop
-        : INITIAL_PET_SETTINGS.alwaysOnTop,
-    interactionSensitivity:
-      typeof raw.interactionSensitivity === "number" &&
-      Number.isFinite(raw.interactionSensitivity)
-        ? clamp(raw.interactionSensitivity, 0.1, 1.4)
-        : INITIAL_PET_SETTINGS.interactionSensitivity,
-    systemPrompt:
-      typeof raw.systemPrompt === "string" && raw.systemPrompt.trim()
-        ? raw.systemPrompt
-        : INITIAL_PET_SETTINGS.systemPrompt,
-    showChatBar:
-      typeof raw.showChatBar === "boolean"
-        ? raw.showChatBar
-        : INITIAL_PET_SETTINGS.showChatBar,
-    showSpeechBubble:
-      typeof raw.showSpeechBubble === "boolean"
-        ? raw.showSpeechBubble
-        : INITIAL_PET_SETTINGS.showSpeechBubble,
-    autoExpression:
-      typeof raw.autoExpression === "boolean"
-        ? raw.autoExpression
-        : INITIAL_PET_SETTINGS.autoExpression,
+    ollamaEndpoint: pickNonEmptyStr(raw.ollamaEndpoint, INITIAL_PET_SETTINGS.ollamaEndpoint),
+    model: pickNonEmptyStr(raw.model, INITIAL_PET_SETTINGS.model),
+    characterScale: pickClampedNum(raw.characterScale, 0.55, 2.0, INITIAL_PET_SETTINGS.characterScale),
+    uiOpacity: pickClampedNum(raw.uiOpacity, 0.15, 1.0, INITIAL_PET_SETTINGS.uiOpacity),
+    clickThrough: pickBool(raw.clickThrough, INITIAL_PET_SETTINGS.clickThrough),
+    alwaysOnTop: pickBool(raw.alwaysOnTop, INITIAL_PET_SETTINGS.alwaysOnTop),
+    interactionSensitivity: pickClampedNum(
+      raw.interactionSensitivity,
+      0.1,
+      1.4,
+      INITIAL_PET_SETTINGS.interactionSensitivity,
+    ),
+    systemPrompt: pickNonEmptyStr(raw.systemPrompt, INITIAL_PET_SETTINGS.systemPrompt),
+    showChatBar: pickBool(raw.showChatBar, INITIAL_PET_SETTINGS.showChatBar),
+    showSpeechBubble: pickBool(raw.showSpeechBubble, INITIAL_PET_SETTINGS.showSpeechBubble),
+    autoExpression: pickBool(raw.autoExpression, INITIAL_PET_SETTINGS.autoExpression),
     targetFps:
       raw.targetFps === 30 || raw.targetFps === 60 || raw.targetFps === 120
         ? raw.targetFps
         : INITIAL_PET_SETTINGS.targetFps,
-    aiProvider:
-      typeof raw.aiProvider === "string" && raw.aiProvider.trim()
-        ? raw.aiProvider
-        : INITIAL_PET_SETTINGS.aiProvider,
+    aiProvider: pickNonEmptyStr(raw.aiProvider, INITIAL_PET_SETTINGS.aiProvider),
     apiKey: typeof raw.apiKey === "string" ? raw.apiKey : INITIAL_PET_SETTINGS.apiKey,
     aiResponseLanguage:
       raw.aiResponseLanguage === "Indonesia" ||

@@ -14,7 +14,6 @@ export interface UiTranslations {
     animation: string;
     persona: string;
     chat: string;
-    voice: string;
     environment: string;
     settings: string;
     editor: string;
@@ -30,7 +29,6 @@ export interface UiTranslations {
     animation: string;
     persona: string;
     chat: string;
-    voice: string;
     environment: string;
     settings: string;
     editor: string;
@@ -316,19 +314,10 @@ export interface UiTranslations {
       useLangLabel: string;
       translateToLabel: string;
     };
-    voice: {
-      ttsEngine: string;
-      speechSpeed: string;
-      speechPitch: string;
-      testLipSync: string;
-    };
     environment: {
-      autoHideTitle: string;
-      autoHideDesc: string;
       snapTaskbarTitle: string;
       snapTaskbarDesc: string;
       lastPosLabel: string;
-      windStrengthLabel: string;
     };
     editor: {
       metadataTitle: string;
@@ -363,7 +352,6 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       animation: "Animasi",
       persona: "Persona & Sifat",
       chat: "Chat",
-      voice: "Voice & Lip Sync",
       environment: "Environment",
       settings: "Settings",
       editor: "Live2D Editor",
@@ -379,7 +367,6 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       animation: "Animasi & Ekspresi",
       persona: "Persona & Sifat Karakter",
       chat: "Chat & AI Companion",
-      voice: "Voice & Lip Sync",
       environment: "Environment & Integrasi Desktop",
       settings: "Pengaturan & Backup SQLite",
       editor: "Live2D Editor & Blueprint",
@@ -725,20 +712,11 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         useLangLabel: "Gunakan bahasa & terjemahan",
         translateToLabel: "Terjemahkan ke bahasa:",
       },
-      voice: {
-        ttsEngine: "TTS Engine",
-        speechSpeed: "Kecepatan Bicara",
-        speechPitch: "Pitch Suara",
-        testLipSync: "Tes Lip-Sync di Karakter",
-      },
       environment: {
-        autoHideTitle: "Auto-Hide saat Fullscreen Game / Video",
-        autoHideDesc: "Menyembunyikan pet otomatis ketika aplikasi fullscreen aktif.",
         snapTaskbarTitle: "Snap ke Taskbar Windows",
         snapTaskbarDesc:
           "Karakter otomatis berdiri tepat di atas taskbar (Windows/macOS; Wayland mengikuti compositor).",
         lastPosLabel: "Posisi Terakhir Pet:",
-        windStrengthLabel: "Physics Wind Strength (Mock)",
       },
       editor: {
         metadataTitle: "Metadata Model Aktif",
@@ -772,7 +750,6 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       animation: "Animation",
       persona: "Persona & Traits",
       chat: "Chat",
-      voice: "Voice & Lip Sync",
       environment: "Environment",
       settings: "Settings",
       editor: "Live2D Editor",
@@ -788,7 +765,6 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       animation: "Animation & Expressions",
       persona: "Persona & Traits",
       chat: "Chat & AI Companion",
-      voice: "Voice & Lip Sync",
       environment: "Environment & Desktop Integration",
       settings: "Settings & SQLite Backup",
       editor: "Live2D Editor & Blueprint",
@@ -1134,20 +1110,11 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         useLangLabel: "Use language & translation",
         translateToLabel: "Translate to:",
       },
-      voice: {
-        ttsEngine: "TTS Engine",
-        speechSpeed: "Speech Speed",
-        speechPitch: "Voice Pitch",
-        testLipSync: "Test Lip-Sync on Character",
-      },
       environment: {
-        autoHideTitle: "Auto-Hide on Fullscreen Game / Video",
-        autoHideDesc: "Automatically hides the pet while a fullscreen application is active.",
         snapTaskbarTitle: "Snap to Windows Taskbar",
         snapTaskbarDesc:
           "Places the character directly above the taskbar (Windows/macOS; Wayland follows compositor).",
         lastPosLabel: "Last Pet Position:",
-        windStrengthLabel: "Physics Wind Strength (Mock)",
       },
       editor: {
         metadataTitle: "Active Model Metadata",
@@ -1181,7 +1148,6 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       animation: "アニメーション",
       persona: "ペルソナ設定",
       chat: "チャット",
-      voice: "音声 & リップシンク",
       environment: "デスクトップ環境",
       settings: "設定 & バックアップ",
       editor: "Live2D エディタ",
@@ -1197,7 +1163,6 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
       animation: "アニメーション & 表情",
       persona: "ペルソナ & 性格設定",
       chat: "チャット & AI 設定",
-      voice: "音声 & リップシンク",
       environment: "デスクトップ連携",
       settings: "設定 & SQLite バックアップ",
       editor: "Live2D エディタ & プレビュー",
@@ -1540,20 +1505,11 @@ const TRANSLATIONS: Record<AppLanguage, UiTranslations> = {
         useLangLabel: "言語と翻訳を使用",
         translateToLabel: "翻訳先言語:",
       },
-      voice: {
-        ttsEngine: "TTS エンジン",
-        speechSpeed: "話速",
-        speechPitch: "声の高さ",
-        testLipSync: "リップシンクをテスト",
-      },
       environment: {
-        autoHideTitle: "全画面アプリ時に自動非表示",
-        autoHideDesc: "ゲームや動画の全画面表示中にペットを自動で隠します。",
         snapTaskbarTitle: "タスクバー上にスナップ",
         snapTaskbarDesc:
           "キャラクターをタスクバー直上に配置します（Windows/macOS）。",
         lastPosLabel: "最終位置:",
-        windStrengthLabel: "風揺れ強度 (モック)",
       },
       editor: {
         metadataTitle: "アクティブモデルのメタデータ",

@@ -49,14 +49,6 @@ export function NavIcon({ id }: { id: string }): ReactNode {
           <path d="M5 20a7 7 0 0 1 14 0" />
         </svg>
       );
-    case "voice":
-      return (
-        <svg {...ICON_PROPS}>
-          <rect x="9" y="3" width="6" height="11" rx="3" />
-          <path d="M5 11a7 7 0 0 0 14 0" />
-          <line x1="12" y1="18" x2="12" y2="21" />
-        </svg>
-      );
     case "environment":
       return (
         <svg {...ICON_PROPS}>
