@@ -55,6 +55,7 @@ const AnimationTab = lazy(() => import("../dashboard/AnimationTab"));
 const ChatTab = lazy(() => import("../dashboard/ChatTab"));
 const EnvironmentTab = lazy(() => import("../dashboard/EnvironmentTab"));
 const PluginsTab = lazy(() => import("../dashboard/PluginsTab"));
+const TtsTab = lazy(() => import("../dashboard/TtsTab"));
 const EditorTab = lazy(() => import("../dashboard/EditorTab"));
 
 type SidebarTab =
@@ -62,6 +63,7 @@ type SidebarTab =
   | "library"
   | "animation"
   | "persona"
+  | "tts"
   | "chat"
   | "environment"
   | "plugins"
@@ -613,6 +615,7 @@ export function DashboardApp() {
     { id: "chat", label: t.nav.chat },
     { id: "animation", label: t.nav.animation },
     { id: "persona", label: t.nav.persona },
+    { id: "tts", label: "TTS Voice" },
     { id: "environment", label: t.nav.environment },
     { id: "plugins", label: t.nav.plugins },
     { id: "editor", label: t.nav.editor },
@@ -835,6 +838,17 @@ export function DashboardApp() {
               patchPetSettings={patchPetSettings}
               showToast={showToast}
             />
+          )}
+
+          {activeTab === "tts" && (
+            <Suspense fallback={<div className="dash-card">Memuat...</div>}>
+              <TtsTab
+                language={language}
+                settings={settings}
+                patchPetSettings={patchPetSettings}
+                showToast={showToast}
+              />
+            </Suspense>
           )}
 
           {/* TAB 3 & 5: CHAT & ENVIRONMENT */}

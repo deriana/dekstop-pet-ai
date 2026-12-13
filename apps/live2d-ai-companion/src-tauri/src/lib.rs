@@ -6,6 +6,7 @@ mod fs_bridge;
 mod memory;
 mod models;
 mod secrets;
+mod tts;
 
 use std::{
     sync::{
@@ -1046,6 +1047,8 @@ pub fn run() {
             secrets::secrets_set_provider_api_key,
             secrets::secrets_clear_provider_api_key,
             secrets::secrets_list_api_key_statuses,
+            tts::tts_test_connection,
+            tts::tts_synthesize,
             memory::memory_list_facts,
             memory::memory_add_fact,
             memory::memory_delete_fact,

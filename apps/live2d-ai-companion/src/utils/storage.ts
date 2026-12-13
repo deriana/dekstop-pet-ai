@@ -125,6 +125,35 @@ export interface CharacterTemplateItem {
   live2dModelId: string;
 }
 
+export type TtsProviderId =
+  | "webspeech"
+  | "gpt_sovits"
+  | "voicevox"
+  | "openai_tts"
+  | "custom_http";
+
+export interface TtsSettings {
+  enabled: boolean;
+  provider: TtsProviderId;
+  endpoint: string;
+  voice: string;
+  speed: number;
+  volume: number;
+  autoSpeakReplies: boolean;
+  syncLipSync: boolean;
+}
+
+export const DEFAULT_TTS_SETTINGS: TtsSettings = {
+  enabled: false,
+  provider: "webspeech",
+  endpoint: "http://127.0.0.1:9880",
+  voice: "",
+  speed: 1.0,
+  volume: 1.0,
+  autoSpeakReplies: true,
+  syncLipSync: true,
+};
+
 export interface PetOverlaySettings extends CompanionSettings {
   showChatBar: boolean;
   showSpeechBubble: boolean;
@@ -173,6 +202,7 @@ export interface PetOverlaySettings extends CompanionSettings {
   activeTemplateId: string | null;
   historyResetAt: number;
   profileHistoryResetAt: Record<string, number>;
+  tts: TtsSettings;
 }
 
 export interface PersistedAppState {
@@ -746,6 +776,7 @@ export const INITIAL_PET_SETTINGS: PetOverlaySettings = {
   petPosition: null,
   theme: "dark",
   reactions: DEFAULT_REACTION_SETTINGS,
+  tts: DEFAULT_TTS_SETTINGS,
   mediaDetectEnabled: false,
   mediaControlEnabled: false,
   appBridgeEnabled: false,
@@ -1425,6 +1456,47 @@ export function sanitizeSettings(raw: unknown): PetOverlaySettings {
         ? raw.historyResetAt
         : 0,
     profileHistoryResetAt: sanitizeProfileHistoryResetAt(raw.profileHistoryResetAt),
+    tts: sanitizeTtsSettings(raw.tts),
+  };
+}
+
+function sanitizeTtsSettings(raw: unknown): TtsSettings {
+  if (!isRecord(raw)) return { ...DEFAULT_TTS_SETTINGS };
+  const prov: TtsProviderId =
+    raw.provider === "webspeech" ||
+    raw.provider === "gpt_sovits" ||
+    raw.provider === "voicevox" ||
+    raw.provider === "openai_tts" ||
+    raw.provider === "custom_http"
+      ? raw.provider
+      : DEFAULT_TTS_SETTINGS.provider;
+  return {
+    enabled:
+      typeof raw.enabled === "boolean"
+        ? raw.enabled
+        : DEFAULT_TTS_SETTINGS.enabled,
+    provider: prov,
+    endpoint:
+      typeof raw.endpoint === "string" && raw.endpoint.trim()
+        ? raw.endpoint.trim()
+        : DEFAULT_TTS_SETTINGS.endpoint,
+    voice: typeof raw.voice === "string" ? raw.voice.trim() : "",
+    speed:
+      typeof raw.speed === "number" && Number.isFinite(raw.speed)
+        ? Math.max(0.5, Math.min(2.0, raw.speed))
+        : DEFAULT_TTS_SETTINGS.speed,
+    volume:
+      typeof raw.volume === "number" && Number.isFinite(raw.volume)
+        ? Math.max(0.0, Math.min(1.0, raw.volume))
+        : DEFAULT_TTS_SETTINGS.volume,
+    autoSpeakReplies:
+      typeof raw.autoSpeakReplies === "boolean"
+        ? raw.autoSpeakReplies
+        : DEFAULT_TTS_SETTINGS.autoSpeakReplies,
+    syncLipSync:
+      typeof raw.syncLipSync === "boolean"
+        ? raw.syncLipSync
+        : DEFAULT_TTS_SETTINGS.syncLipSync,
   };
 }
 

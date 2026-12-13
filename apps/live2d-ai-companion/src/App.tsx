@@ -14,6 +14,7 @@ import {
   sendCompanionChat,
   type InteractionReactionKind,
 } from "./services/chat";
+import { speakWithTtsBridge } from "./services/tts";
 import type { CharacterModelProfile } from "./types/character";
 import { pickRandom } from "./utils/animation";
 import {
@@ -110,19 +111,57 @@ export function App() {
       setBubbleReminderLabel(options?.reminderLabel ?? null);
       setBubbleVisible(true);
       setActiveEmotion(emotionTag);
-      setIsSpeaking(true);
+      const activeTpl =
+        settings.personaMode === "template" && settings.activeTemplateId
+          ? settings.characterTemplates.find(
+              (tpl) => tpl.id === settings.activeTemplateId && tpl.enabled,
+            )
+          : undefined;
+      const useTts = settings.tts.enabled && settings.tts.autoSpeakReplies;
+      setIsSpeaking(!useTts || settings.tts.syncLipSync);
 
       const speakDuration = Math.min(Math.max(text.length * 40, 1100), 3200);
-      speakTimerRef.current = window.setTimeout(() => {
-        setIsSpeaking(false);
-      }, speakDuration);
+      if (useTts) {
+        void speakWithTtsBridge({
+          text,
+          tts: settings.tts,
+          characterVoice: activeTpl?.ttsVoice,
+          responseLanguage:
+            activeTpl && activeTpl.responseLanguage !== "auto"
+              ? activeTpl.responseLanguage
+              : settings.aiResponseLanguage,
+          onStart: () => {
+            if (settings.tts.syncLipSync) setIsSpeaking(true);
+          },
+          onEnd: () => {
+            setIsSpeaking(false);
+          },
+        }).then((played) => {
+          if (!played) {
+            speakTimerRef.current = window.setTimeout(() => {
+              setIsSpeaking(false);
+            }, speakDuration);
+          }
+        });
+      } else {
+        speakTimerRef.current = window.setTimeout(() => {
+          setIsSpeaking(false);
+        }, speakDuration);
+      }
 
       hideTimerRef.current = window.setTimeout(() => {
         setBubbleVisible(false);
         setActiveEmotion("NEUTRAL");
       }, options?.durationMs ?? 7500);
     },
-    [clearTimers],
+    [
+      clearTimers,
+      settings.activeTemplateId,
+      settings.aiResponseLanguage,
+      settings.characterTemplates,
+      settings.personaMode,
+      settings.tts,
+    ],
   );
 
   useEffect(() => clearTimers, [clearTimers]);
