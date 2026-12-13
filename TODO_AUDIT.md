@@ -47,14 +47,14 @@ Daftar tugas lengkap hasil audit (Fase 0 – Fase 6 untuk aplikasi desktop `deks
 
 ## Fase 3 — Bersih-bersih & Jaring Pengaman
 
-- [ ] **3.1** Hapus 5 file mati (`useChat.ts`, `ChatInput.tsx`, `SpeechBubble.tsx`, `SettingsPanel.tsx`, `FloatingToolbar.tsx`) (`F-019`)
-- [ ] **3.2** Hapus tab Voice mock, kontrol wind/auto-hide palsu, tombol mic mati (`src/components/DashboardApp.tsx`, `src/App.tsx`) (`F-021`)
-- [ ] **3.3** Hapus `apps/live2d-prototype/` (`F-065`)
-- [ ] **3.4** Tambah unit test TypeScript (`vitest`) untuk `emotions`, `sanitize`, `save -> load` (`F-022`)
-- [ ] **3.5** Tambah unit test Rust (`cargo test`) di `db.rs`, `ai.rs`, `models.rs` (`F-022`)
-- [ ] **3.6** Setup ESLint + `react-hooks/exhaustive-deps` dan GitHub Actions CI (`.github/workflows/ci.yml`) (`F-022`)
-- [ ] **3.7** Perbarui dokumentasi yang basi (14 butir di `README.md`, `docs/HANDOFF.md`, `docs/CODE_MAP.md`, `NOTICE`) (`F-056`)
-- [ ] **3.8** Sederhanakan validator di `storage.ts` & ringkas `i18n.ts` (`F-057`)
+- [x] **3.1** Hapus 5 file mati (`useChat.ts`, `ChatInput.tsx`, `SpeechBubble.tsx`, `SettingsPanel.tsx`, `FloatingToolbar.tsx`) (`F-019`)
+- [x] **3.2** Hapus tab Voice mock, kontrol wind/auto-hide palsu, tombol mic mati (`src/components/DashboardApp.tsx`, `src/App.tsx`) (`F-021`)
+- [x] **3.3** Hapus `apps/live2d-prototype/` (`F-065`)
+- [x] **3.4** Tambah unit test TypeScript (`vitest`) untuk `emotions`, `sanitize`, `save -> load` (`F-022`)
+- [x] **3.5** Tambah unit test Rust (`cargo test`) di `db.rs`, `ai.rs`, `models.rs` (`F-022`)
+- [x] **3.6** Setup ESLint + `react-hooks/exhaustive-deps` dan GitHub Actions CI (`.github/workflows/ci.yml`) (`F-022`)
+- [x] **3.7** Perbarui dokumentasi yang basi (14 butir di `README.md`, `docs/HANDOFF.md`, `docs/CODE_MAP.md`, `NOTICE`) (`F-056`)
+- [x] **3.8** Sederhanakan validator di `storage.ts` & ringkas `i18n.ts` (`F-057`)
 
 ---
 
