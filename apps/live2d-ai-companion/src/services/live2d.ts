@@ -534,7 +534,7 @@ export class Live2DEngine {
     if (!this.model) return null;
 
     // Prefer native Live2D hit areas if defined in model3.json
-    let hitArea = "default";
+    let hitArea: string;
     try {
       const hitAreas = this.model.hitTest(localX, localY);
       if (hitAreas.length > 0) {
