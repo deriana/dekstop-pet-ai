@@ -478,6 +478,8 @@ export class Live2DEngine {
       return false;
     }
 
+    // Sample a 3x3 RGBA neighborhood in WebGL framebuffer space (Y-flipped);
+    // requires preserveDrawingBuffer or same-frame render, falling back to bounds below.
     const renderer = this.app.renderer as PIXI.Renderer;
     const gl = renderer.gl;
     if (gl && canvas.width >= 3 && canvas.height >= 3) {

@@ -61,10 +61,17 @@ fn hyprland_ipc_request(socket_path: &str, cmd: &str) -> Option<String> {
 }
 
 #[cfg(target_os = "linux")]
+mod hypr {
+    pub fn socket_path() -> Option<String> {
+        let runtime_dir = std::env::var("XDG_RUNTIME_DIR").ok()?;
+        let sig = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok()?;
+        Some(format!("{runtime_dir}/hypr/{sig}/.socket.sock"))
+    }
+}
+
+#[cfg(target_os = "linux")]
 fn query_hyprland_cursor() -> Option<(String, f64, f64)> {
-    let runtime_dir = std::env::var("XDG_RUNTIME_DIR").ok()?;
-    let sig = std::env::var("HYPRLAND_INSTANCE_SIGNATURE").ok()?;
-    let socket_path = format!("{runtime_dir}/hypr/{sig}/.socket.sock");
+    let socket_path = hypr::socket_path()?;
     let cursor_raw = hyprland_ipc_request(&socket_path, "cursorpos")?;
     let mut parts = cursor_raw.trim().split(',');
     let cx: f64 = parts.next()?.trim().parse().ok()?;
@@ -233,13 +240,9 @@ fn set_ignore_cursor(
 
 #[cfg(target_os = "linux")]
 fn hyprland_resize_pet_window(target_w: u32, target_h: u32) -> bool {
-    let Ok(runtime_dir) = std::env::var("XDG_RUNTIME_DIR") else {
+    let Some(socket_path) = hypr::socket_path() else {
         return false;
     };
-    let Ok(sig) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE") else {
-        return false;
-    };
-    let socket_path = format!("{runtime_dir}/hypr/{sig}/.socket.sock");
 
     let Some(clients_raw) = hyprland_ipc_request(&socket_path, "j/clients") else {
         return false;
@@ -733,111 +736,25 @@ fn snap_pet_to_taskbar(app: AppHandle) -> Result<Option<(f64, f64)>, String> {
 }
 
 #[tauri::command]
-fn get_autostart_enabled() -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let Ok(out) = std::process::Command::new("reg")
-            .args([
-                "query",
-                r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                "/v",
-                "RuriruCompanion",
-            ])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-        else {
-            return false;
-        };
-        return out.status.success();
-    }
-    #[cfg(target_os = "linux")]
-    {
-        if let Ok(home) = std::env::var("HOME") {
-            let desktop = std::path::PathBuf::from(home)
-                .join(".config/autostart/ruriru-companion.desktop");
-            return desktop.is_file();
-        }
-        false
-    }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
-    {
-        false
-    }
+fn get_autostart_enabled(app: AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
 }
 
 #[tauri::command]
-fn set_autostart_enabled(enabled: bool) -> Result<bool, String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        if enabled {
-            let exe = std::env::current_exe()
-                .map_err(|e| format!("Gagal mendapatkan path executable: {e}"))?;
-            let quoted = format!("\"{}\"", exe.display());
-            let out = std::process::Command::new("reg")
-                .args([
-                    "add",
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                    "/v",
-                    "RuriruCompanion",
-                    "/t",
-                    "REG_SZ",
-                    "/d",
-                    &quoted,
-                    "/f",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output()
-                .map_err(|e| format!("Gagal menjalankan reg add: {e}"))?;
-            if !out.status.success() {
-                return Err("Gagal mendaftarkan autostart di Windows Registry".to_string());
-            }
-            return Ok(true);
-        } else {
-            let _ = std::process::Command::new("reg")
-                .args([
-                    "delete",
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                    "/v",
-                    "RuriruCompanion",
-                    "/f",
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .output();
-            return Ok(false);
-        }
+fn set_autostart_enabled(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let manager = app.autolaunch();
+    if enabled {
+        manager
+            .enable()
+            .map_err(|e| format!("Gagal mengaktifkan autostart: {e}"))?;
+    } else {
+        manager
+            .disable()
+            .map_err(|e| format!("Gagal menonaktifkan autostart: {e}"))?;
     }
-    #[cfg(target_os = "linux")]
-    {
-        let home = std::env::var("HOME")
-            .map_err(|_| "Variabel HOME tidak ditemukan".to_string())?;
-        let dir = std::path::PathBuf::from(home).join(".config/autostart");
-        let desktop = dir.join("ruriru-companion.desktop");
-        if enabled {
-            let exe = std::env::current_exe()
-                .map_err(|e| format!("Gagal mendapatkan path executable: {e}"))?;
-            std::fs::create_dir_all(&dir)
-                .map_err(|e| format!("Gagal membuat direktori autostart: {e}"))?;
-            let content = format!(
-                "[Desktop Entry]\nType=Application\nName=Ruriru Companion\nExec=\"{}\"\nX-GNOME-Autostart-enabled=true\n",
-                exe.display()
-            );
-            std::fs::write(&desktop, content)
-                .map_err(|e| format!("Gagal menulis file autostart: {e}"))?;
-            return Ok(true);
-        } else {
-            let _ = std::fs::remove_file(&desktop);
-            return Ok(false);
-        }
-    }
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
-    {
-        let _ = enabled;
-        Ok(false)
-    }
+    Ok(manager.is_enabled().unwrap_or(enabled))
 }
 
 #[tauri::command]
@@ -855,6 +772,10 @@ pub fn run() {
     });
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .register_uri_scheme_protocol("ruriru-model", models::handle_model_protocol)
         .manage(shared_state.clone())
         .on_window_event(|window, event| {
@@ -894,15 +815,19 @@ pub fn run() {
                 let cursor_app_handle = app.handle().clone();
                 thread::spawn(move || {
                     let mut last_cursor: Option<(f64, f64)> = None;
+                    let mut idle_ticks: u32 = 0;
                     #[cfg(target_os = "linux")]
                     let mut cached_rect: Option<((f64, f64, f64, f64), std::time::Instant)> = None;
 
                     loop {
                         if !win_handle.is_visible().unwrap_or(true) {
+                            idle_ticks = 0;
                             thread::sleep(Duration::from_millis(250));
                             continue;
                         }
-                        thread::sleep(Duration::from_millis(33));
+                        let sleep_ms = if idle_ticks > 30 { 120 } else { 33 };
+                        thread::sleep(Duration::from_millis(sleep_ms));
+                        idle_ticks = idle_ticks.saturating_add(1);
 
                         #[cfg(target_os = "linux")]
                         let coords: Option<(f64, f64, f64, f64, f64, f64)> = {
@@ -962,6 +887,7 @@ pub fn run() {
                             Some((px, py)) => (cx - px).abs() > 1.5 || (cy - py).abs() > 1.5,
                         };
                         if moved {
+                            idle_ticks = 0;
                             last_cursor = Some((cx, cy));
                             let in_window = lx >= 0.0 && lx <= lw && ly >= 0.0 && ly <= lh;
                             let nx = ((lx / lw) * 2.0 - 1.0).clamp(-1.0, 1.0);

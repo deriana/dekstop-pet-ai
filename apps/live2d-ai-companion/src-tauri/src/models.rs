@@ -377,6 +377,15 @@ pub async fn import_model_zip(app: AppHandle) -> Result<Option<ImportedModelPayl
             .trim()
             .to_string();
         let model_id = generate_model_id(&display_name);
+        const MAX_MODEL_ZIP_BYTES: u64 = 250 * 1024 * 1024;
+        const MAX_UNCOMPRESSED_ZIP_BYTES: u64 = 512 * 1024 * 1024;
+        const MAX_ZIP_ENTRIES: usize = 4096;
+
+        let zip_size = fs::metadata(&zip_path).map(|m| m.len()).unwrap_or(0);
+        if zip_size > MAX_MODEL_ZIP_BYTES {
+            return Err("Ukuran arsip ZIP model melebihi batas 250 MB".to_string());
+        }
+
         let dest_dir = root.join(&model_id);
         fs::create_dir_all(&dest_dir)
             .map_err(|e| format!("Gagal membuat folder ekstraksi: {e}"))?;
@@ -386,6 +395,11 @@ pub async fn import_model_zip(app: AppHandle) -> Result<Option<ImportedModelPayl
         let mut archive = zip::ZipArchive::new(file)
             .map_err(|e| format!("File bukan arsip ZIP yang valid: {e}"))?;
 
+        if archive.len() > MAX_ZIP_ENTRIES {
+            return Err("Jumlah file di dalam arsip ZIP melebihi batas 4096".to_string());
+        }
+
+        let mut total_uncompressed: u64 = 0;
         for i in 0..archive.len() {
             let mut entry = archive
                 .by_index(i)
@@ -414,6 +428,11 @@ pub async fn import_model_zip(app: AppHandle) -> Result<Option<ImportedModelPayl
                 entry
                     .read_to_end(&mut buf)
                     .map_err(|e| format!("Gagal mengekstrak entry ZIP: {e}"))?;
+                total_uncompressed = total_uncompressed.saturating_add(buf.len() as u64);
+                if total_uncompressed > MAX_UNCOMPRESSED_ZIP_BYTES {
+                    let _ = fs::remove_dir_all(&dest_dir);
+                    return Err("Total ukuran file ekstrak ZIP melebihi batas 512 MB".to_string());
+                }
                 io::Write::write_all(&mut out_file, &buf)
                     .map_err(|e| format!("Gagal menyimpan file ke disk: {e}"))?;
             }
