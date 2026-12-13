@@ -437,7 +437,7 @@ export function PluginsTab({
           <div
             style={{
               padding: "12px 14px",
-              borderTop: "1px solid var(--border-subtle, rgba(255,255,255,0.08))",
+              borderTop: "1px solid var(--border-subtle)",
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
               gap: "10px",
@@ -532,7 +532,7 @@ export function PluginsTab({
           <div
             style={{
               padding: "12px 14px",
-              borderTop: "1px solid var(--border-subtle, rgba(255,255,255,0.08))",
+              borderTop: "1px solid var(--border-subtle)",
               display: "flex",
               flexDirection: "column",
               gap: "10px",
@@ -615,8 +615,8 @@ export function PluginsTab({
                       padding: "8px 10px",
                       borderRadius: "8px",
                       background: ep.enabled
-                        ? "rgba(99, 179, 237, 0.08)"
-                        : "rgba(255, 255, 255, 0.03)",
+                        ? "var(--surface-selected)"
+                        : "var(--surface-subtle)",
                     }}
                   >
                     <label
@@ -737,7 +737,7 @@ export function PluginsTab({
           <div
             style={{
               padding: "12px 14px",
-              borderTop: "1px solid var(--border-subtle, rgba(255,255,255,0.08))",
+              borderTop: "1px solid var(--border-subtle)",
               display: "flex",
               flexDirection: "column",
               gap: "10px",
@@ -791,8 +791,8 @@ export function PluginsTab({
                         padding: "6px 8px",
                         borderRadius: "8px",
                         background: checked
-                          ? "rgba(99, 179, 237, 0.1)"
-                          : "rgba(255, 255, 255, 0.03)",
+                          ? "var(--surface-selected)"
+                          : "var(--surface-subtle)",
                       }}
                     >
                       <label
@@ -929,7 +929,7 @@ export function PluginsTab({
           <div
             style={{
               padding: "12px 14px",
-              borderTop: "1px solid var(--border-subtle, rgba(255,255,255,0.08))",
+              borderTop: "1px solid var(--border-subtle)",
               display: "flex",
               flexDirection: "column",
               gap: "10px",
@@ -962,7 +962,7 @@ export function PluginsTab({
                       gap: "10px",
                       padding: "8px 10px",
                       borderRadius: "8px",
-                      background: "rgba(255, 255, 255, 0.04)",
+                      background: "var(--surface-subtle)",
                     }}
                   >
                     <div style={{ minWidth: 0, flex: 1 }}>
@@ -1094,7 +1094,7 @@ export function PluginsTab({
           <div
             style={{
               padding: "12px 14px",
-              borderTop: "1px solid var(--border-subtle, rgba(255,255,255,0.08))",
+              borderTop: "1px solid var(--border-subtle)",
               display: "flex",
               flexDirection: "column",
               gap: "8px",
@@ -1135,7 +1135,7 @@ export function PluginsTab({
                     padding: "4px 8px",
                     borderRadius: "999px",
                     fontSize: "11px",
-                    background: "rgba(255, 255, 255, 0.08)",
+                    background: "var(--surface-subtle)",
                   }}
                 >
                   <span>{kw}</span>
@@ -1420,7 +1420,7 @@ export function PluginsTab({
                   </div>
                 </div>
 
-                <div style={{ borderTop: "1px solid rgba(255,255,255,0.08)", paddingTop: 10 }}>
+                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 10 }}>
                   <div style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>
                     Pengingat Custom
                   </div>

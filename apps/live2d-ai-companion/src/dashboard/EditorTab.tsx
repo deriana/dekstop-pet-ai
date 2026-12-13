@@ -181,11 +181,11 @@ export function EditorTab({
                       border: `1px solid ${
                         isOverridden
                           ? "rgba(236, 72, 153, 0.45)"
-                          : "rgba(255, 255, 255, 0.08)"
+                          : "var(--border-subtle)"
                       }`,
                       background: isOverridden
-                        ? "rgba(236, 72, 153, 0.08)"
-                        : "rgba(255, 255, 255, 0.02)",
+                        ? "var(--surface-selected)"
+                        : "var(--surface-subtle)",
                     }}
                   >
                     <div

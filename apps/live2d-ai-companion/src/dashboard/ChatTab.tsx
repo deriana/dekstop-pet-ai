@@ -519,8 +519,8 @@ export function ChatTab({
                   fontSize: 12,
                   padding: "10px 12px",
                   borderRadius: 8,
-                  background: "rgba(0,0,0,0.18)",
-                  border: "1px solid rgba(255,255,255,0.08)",
+                  background: "var(--surface-input)",
+                  border: "1px solid var(--border-subtle)",
                 }}
               >
                 {memorySummary.summary}

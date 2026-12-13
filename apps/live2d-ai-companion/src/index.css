@@ -2652,8 +2652,18 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   color: #ffffff;
 }
 
-/* Sakura Pastel Light Theme (directly matching ruriru-icon.png) */
+.dash-shell {
+  --surface-subtle: rgba(255, 255, 255, 0.04);
+  --surface-input: rgba(0, 0, 0, 0.18);
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --surface-selected: rgba(232, 93, 144, 0.14);
+}
+
 .dash-shell[data-theme="light"] {
+  --surface-subtle: rgba(54, 32, 42, 0.04);
+  --surface-input: #f2dfe6;
+  --border-subtle: rgba(54, 32, 42, 0.12);
+  --surface-selected: rgba(217, 78, 130, 0.12);
   background: #fdf5f8;
   color: #36202a;
 }
@@ -2676,8 +2686,17 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 
 .dash-shell[data-theme="light"] .dash-card h3,
 .dash-shell[data-theme="light"] .dash-section-head h1,
-.dash-shell[data-theme="light"] .dash-emotion-human {
+.dash-shell[data-theme="light"] .dash-emotion-human,
+.dash-shell[data-theme="light"] .dash-switch-row strong,
+.dash-shell[data-theme="light"] .dash-card-top strong {
   color: #36202a;
+}
+
+.dash-shell[data-theme="light"] .dash-card code {
+  color: #be185d;
+  background: rgba(217, 78, 130, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
 }
 
 .dash-shell[data-theme="light"] .dash-muted {
@@ -2704,6 +2723,7 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 .dash-shell[data-theme="light"] .dash-btn-secondary,
 .dash-shell[data-theme="light"] .dash-btn-test,
 .dash-shell[data-theme="light"] select,
+.dash-shell[data-theme="light"] .dash-input,
 .dash-shell[data-theme="light"] input[type="text"],
 .dash-shell[data-theme="light"] input[type="number"],
 .dash-shell[data-theme="light"] input[type="password"],

@@ -64,8 +64,8 @@ function TagListEditor({
             flex: 1,
             padding: "7px 10px",
             borderRadius: 8,
-            border: "1px solid rgba(255,255,255,0.12)",
-            background: "rgba(0,0,0,0.18)",
+            border: "1px solid var(--border-subtle)",
+            background: "var(--surface-input)",
             color: "inherit",
             fontSize: 12.5,
           }}
@@ -815,8 +815,8 @@ export function PersonaTab({
                       padding: "8px 10px",
                       borderRadius: 8,
                       background: isActive
-                        ? "rgba(99, 179, 237, 0.14)"
-                        : "rgba(255, 255, 255, 0.04)",
+                        ? "var(--surface-selected)"
+                        : "var(--surface-subtle)",
                       opacity: tpl.enabled ? 1 : 0.55,
                     }}
                   >
@@ -1060,8 +1060,8 @@ export function PersonaTab({
                   minWidth: 200,
                   padding: "7px 10px",
                   borderRadius: 8,
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  background: "rgba(0,0,0,0.18)",
+                  border: "1px solid var(--border-subtle)",
+                  background: "var(--surface-input)",
                   color: "inherit",
                 }}
               />
@@ -1318,7 +1318,7 @@ export function PersonaTab({
                 style={{
                   padding: "10px 12px",
                   borderRadius: 10,
-                  border: "1px solid rgba(255,255,255,0.08)",
+                  border: "1px solid var(--border-subtle)",
                   marginBottom: 8,
                   fontSize: 12.5,
                 }}
@@ -1404,7 +1404,7 @@ export function PersonaTab({
                 borderRadius: 10,
                 background: "#0b0f17",
                 color: "#93c5fd",
-                border: "1px solid rgba(255,255,255,0.1)",
+                border: "1px solid var(--border-subtle)",
                 fontSize: 11.5,
                 overflowX: "auto",
               }}

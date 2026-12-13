@@ -83,8 +83,8 @@ export function HomeTab({
               style={{
                 padding: "10px 12px",
                 borderRadius: 10,
-                background: "rgba(255, 255, 255, 0.025)",
-                border: "1px solid rgba(255, 255, 255, 0.07)",
+                background: "var(--surface-subtle)",
+                border: "1px solid var(--border-subtle)",
               }}
             >
               <strong style={{ display: "block", fontSize: 12.5, marginBottom: 4 }}>
