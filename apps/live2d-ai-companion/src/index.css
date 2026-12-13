@@ -2597,14 +2597,38 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   border-bottom: 1px solid rgba(253, 242, 246, 0.06);
 }
 
-.dash-switch-row {
+.dash-switch-row,
+.dash-table-row {
   background: #2a2127;
-  border: none;
+  border: 1px solid rgba(253, 242, 246, 0.06);
   border-radius: 12px;
 }
 
-.dash-shell[data-theme="light"] .dash-switch-row {
+.dash-table-row code {
+  color: #f4b6cc;
+}
+
+.dash-shell[data-theme="light"] .dash-switch-row,
+.dash-shell[data-theme="light"] .dash-table-row {
   background: #f2dfe6;
+  color: #36202a;
+  border-color: rgba(54, 32, 42, 0.08);
+}
+
+.dash-shell[data-theme="light"] .dash-table-row code {
+  color: #be185d;
+}
+
+.dash-shell[data-theme="light"] .dash-badge-live {
+  background: rgba(217, 78, 130, 0.14);
+  color: #9d174d;
+  border: 1px solid rgba(217, 78, 130, 0.25);
+}
+
+.dash-shell[data-theme="light"] .dash-badge-mock {
+  background: #f2dfe6;
+  color: #7d5b6a;
+  border: 1px solid rgba(54, 32, 42, 0.1);
 }
 
 .dash-shell[data-theme="light"] .dash-chat-bubble {
@@ -2679,10 +2703,11 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 .dash-shell[data-theme="light"] .dash-chip-btn,
 .dash-shell[data-theme="light"] .dash-btn-secondary,
 .dash-shell[data-theme="light"] .dash-btn-test,
-.dash-shell[data-theme="light"] .dash-shell select,
-.dash-shell[data-theme="light"] .dash-shell input[type="text"],
-.dash-shell[data-theme="light"] .dash-shell input[type="password"],
-.dash-shell[data-theme="light"] .dash-shell textarea {
+.dash-shell[data-theme="light"] select,
+.dash-shell[data-theme="light"] input[type="text"],
+.dash-shell[data-theme="light"] input[type="number"],
+.dash-shell[data-theme="light"] input[type="password"],
+.dash-shell[data-theme="light"] textarea {
   background: #f2dfe6;
   color: #36202a;
   border: none;

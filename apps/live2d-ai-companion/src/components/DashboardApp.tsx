@@ -781,6 +781,7 @@ export function DashboardApp() {
             <Suspense fallback={<div className="dash-card">Memuat...</div>}>
               <LibraryTab
                 t={t}
+                language={language}
                 activeModel={activeModel}
                 allModels={allModels}
                 modelLoadState={modelLoadState}
@@ -804,6 +805,7 @@ export function DashboardApp() {
             <Suspense fallback={<div className="dash-card">Memuat...</div>}>
               <AnimationTab
                 t={t}
+                language={language}
                 activeModel={activeModel}
                 expressions={expressions}
                 motions={motions}
@@ -840,6 +842,7 @@ export function DashboardApp() {
             <Suspense fallback={<div className="dash-card">Memuat...</div>}>
               <ChatTab
                 t={t}
+                language={language}
                 inTauri={inTauri}
                 activeModel={activeModel}
                 settings={settings}
@@ -886,6 +889,7 @@ export function DashboardApp() {
             <Suspense fallback={<div className="dash-card">Memuat...</div>}>
               <PluginsTab
                 title={t.sections.plugins}
+                language={language}
                 t={t.settingsPage}
                 settings={settings}
                 inTauri={inTauri}
@@ -936,6 +940,7 @@ export function DashboardApp() {
             <Suspense fallback={<div className="dash-card">Memuat...</div>}>
               <EditorTab
                 t={t}
+                language={language}
                 inTauri={inTauri}
                 activeModel={activeModel}
                 expressions={expressions}

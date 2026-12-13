@@ -11,6 +11,7 @@ import type { UiTranslations } from "../utils/i18n";
 
 export interface AnimationTabProps {
   t: UiTranslations;
+  language?: string;
   activeModel: CharacterModelProfile;
   expressions: string[];
   motions: Live2DMotionEntry[];
@@ -30,6 +31,7 @@ export interface AnimationTabProps {
 
 export function AnimationTab({
   t,
+  language = "Indonesia",
   activeModel,
   expressions,
   motions,
@@ -46,6 +48,10 @@ export function AnimationTab({
   formatMotionLabel,
   showToast,
 }: AnimationTabProps) {
+  const isEn = language === "English";
+  const isJp = language === "日本語";
+  const pick = (id: string, en: string, jp: string) => (isEn ? en : isJp ? jp : id);
+
   return (
     <section className="dash-section">
       <div className="dash-section-head">
@@ -118,7 +124,7 @@ export function AnimationTab({
                 ? "Normal (Reset)"
                 : autoResolved
                   ? formatExpressionLabel(autoResolved, activeModel)
-                  : "Belum ada cocok";
+                  : pick("Belum ada cocok", "No match", "一致なし");
             const isTesting = testingEmotionTag === tag;
             return (
               <div key={tag} className="dash-emotion-row">
@@ -180,7 +186,7 @@ export function AnimationTab({
                   <svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor">
                     <polygon points="6 4 20 12 6 20 6 4" />
                   </svg>
-                  <span>{isTesting ? "Aktif" : "Tes"}</span>
+                  <span>{isTesting ? t.common.active : pick("Tes", "Test", "テスト")}</span>
                 </button>
               </div>
             );

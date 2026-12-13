@@ -28,6 +28,7 @@ interface PickedFolderInfo {
 
 export interface PluginsTabProps {
   title: string;
+  language?: string;
   t: UiTranslations["settingsPage"];
   settings: PetOverlaySettings;
   inTauri: boolean;
@@ -37,6 +38,7 @@ export interface PluginsTabProps {
 
 export function PluginsTab({
   title,
+  language = "Indonesia",
   t,
   settings,
   inTauri,
@@ -289,25 +291,35 @@ export function PluginsTab({
   const showProductivity = category === "all" || category === "productivity";
   const showMedia = category === "all" || category === "media";
 
+  const isEn = language === "English";
+  const isJp = language === "日本語";
+  const pick = (id: string, en: string, jp: string) => (isEn ? en : isJp ? jp : id);
+
   return (
     <section className="dash-section settings-page" aria-labelledby="plugins-heading">
       <header className="settings-header">
         <div>
           <h1 id="plugins-heading">{title}</h1>
           <p className="settings-subtitle">
-            Kelola izin bridge &amp; plugin lokal (allowlist aplikasi, folder sandbox, clipboard, catatan, sistem, dan layar).
+            {pick(
+              "Kelola izin bridge & plugin lokal (allowlist aplikasi, folder sandbox, clipboard, catatan, sistem, dan layar).",
+              "Manage local bridge & plugin permissions (app allowlist, sandboxed folders, clipboard, notes, system stats, and screen).",
+              "ローカル連携・プラグイン権限を管理します（アプリ許可リスト、サンドボックスフォルダ、クリップボード、メモ、システム統計、画面）。",
+            )}
           </p>
         </div>
-        <span className="dash-badge-live">{activeCount} / 10 aktif</span>
+        <span className="dash-badge-live">
+          {activeCount} / 10 {pick("aktif", "active", "有効")}
+        </span>
       </header>
 
       <div className="dash-subtabs">
         {(
           [
-            ["all", "Semua (10)"],
-            ["system", "Sistem & Privasi (5)"],
-            ["productivity", "Produktivitas & Data (3)"],
-            ["media", "Media & Konten (2)"],
+            ["all", pick("Semua (10)", "All (10)", "すべて (10)")],
+            ["system", pick("Sistem & Privasi (5)", "System & Privacy (5)", "システム・プライバシー (5)")],
+            ["productivity", pick("Produktivitas & Data (3)", "Productivity & Data (3)", "生産性・データ (3)")],
+            ["media", pick("Media & Konten (2)", "Media & Content (2)", "メディア・検索 (2)")],
           ] as const
         ).map(([id, label]) => (
           <button

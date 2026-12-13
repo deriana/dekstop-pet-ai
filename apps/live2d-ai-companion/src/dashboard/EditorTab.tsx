@@ -7,6 +7,7 @@ import type { UiTranslations } from "../utils/i18n";
 
 export interface EditorTabProps {
   t: UiTranslations;
+  language?: string;
   inTauri: boolean;
   activeModel: CharacterModelProfile;
   expressions: string[];
@@ -25,6 +26,7 @@ export interface EditorTabProps {
 
 export function EditorTab({
   t,
+  language = "Indonesia",
   inTauri,
   activeModel,
   expressions,
@@ -40,6 +42,10 @@ export function EditorTab({
   onResetExpression,
   showToast,
 }: EditorTabProps) {
+  const isEn = language === "English";
+  const isJp = language === "日本語";
+  const pick = (id: string, en: string, jp: string) => (isEn ? en : isJp ? jp : id);
+
   return (
     <section className="dash-section">
       <div className="dash-section-head">
@@ -100,10 +106,9 @@ export function EditorTab({
       <div className="dash-card">
         <div className="dash-card-head-row" style={{ marginBottom: 10 }}>
           <div>
-            <h3 style={{ margin: 0 }}>Live2D Parameter Tester</h3>
+            <h3 style={{ margin: 0 }}>{t.tabs.editor.testerTitle}</h3>
             <p className="dash-muted" style={{ margin: "4px 0 0" }}>
-              Uji parameter Cubism asli model aktif secara langsung. Nilai override
-              dipertahankan di atas tracking/idle hingga di-reset.
+              {t.tabs.editor.testerDesc}
             </p>
           </div>
           <button
@@ -115,10 +120,16 @@ export function EditorTab({
               if (inTauri) {
                 void emit(PET_EVENTS.RESET_PARAMETERS, {}).catch(() => {});
               }
-              showToast("Semua parameter dikembalikan ke kontrol otomatis");
+              showToast(
+                pick(
+                  "Semua parameter dikembalikan ke kontrol otomatis",
+                  "All parameters reset to automatic control",
+                  "すべてのパラメータを自動制御に戻しました",
+                ),
+              );
             }}
           >
-            Reset Semua ({Object.keys(parameterOverrides).length})
+            {pick("Reset Semua", "Reset All", "すべてリセット")} ({Object.keys(parameterOverrides).length})
           </button>
         </div>
 
@@ -127,14 +138,17 @@ export function EditorTab({
             type="text"
             value={paramSearch}
             onChange={(e) => setParamSearch(e.target.value)}
-            placeholder="Cari parameter Cubism (misal: ParamAngle, Eye, Mouth, Cheek)..."
+            placeholder={t.tabs.editor.searchParamPlaceholder}
           />
         </div>
 
         {parameters.length === 0 ? (
           <p className="dash-muted">
-            Belum ada parameter Cubism yang tersinkron dari jendela pet. Pastikan model
-            sudah selesai dimuat.
+            {pick(
+              "Belum ada parameter Cubism yang tersinkron dari jendela pet. Pastikan model sudah selesai dimuat.",
+              "No Cubism parameters synced from the pet window yet. Make sure the model has finished loading.",
+              "ペットウィンドウから Cubism パラメータがまだ同期されていません。",
+            )}
           </p>
         ) : (
           <div

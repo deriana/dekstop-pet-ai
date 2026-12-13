@@ -40,6 +40,7 @@ export interface DashboardChatMsg {
 
 export interface ChatTabProps {
   t: UiTranslations;
+  language?: string;
   inTauri: boolean;
   activeModel: CharacterModelProfile;
   settings: PetOverlaySettings;
@@ -70,6 +71,7 @@ export interface ChatTabProps {
 
 export function ChatTab({
   t,
+  language = "Indonesia",
   inTauri,
   activeModel,
   settings,
@@ -97,6 +99,10 @@ export function ChatTab({
   onOpenPersonaTab,
   showToast,
 }: ChatTabProps) {
+  const isEn = language === "English";
+  const isJp = language === "日本語";
+  const pick = (id: string, en: string, jp: string) => (isEn ? en : isJp ? jp : id);
+
   const activeTemplateId =
     settings.personaMode === "template" ? (settings.activeTemplateId ?? "") : "";
   const [memoryFacts, setMemoryFacts] = useState<MemoryFactItem[]>([]);
@@ -477,9 +483,15 @@ export function ChatTab({
           <div className="dash-card">
             <div className="dash-card-head-row" style={{ marginBottom: 8 }}>
               <div>
-                <h3 style={{ margin: 0 }}>Ringkasan Percakapan Bergulir</h3>
+                <h3 style={{ margin: 0 }}>
+                  {pick("Ringkasan Percakapan Bergulir", "Rolling Conversation Summary", "会話の自動要約")}
+                </h3>
                 <p className="dash-muted" style={{ margin: "4px 0 0" }}>
-                  Ringkasan otomatis per karakter dari percakapan terakhir ({chatMessages.length} pesan sesi ini).
+                  {pick(
+                    `Ringkasan otomatis per karakter dari percakapan terakhir (${chatMessages.length} pesan sesi ini).`,
+                    `Automatic per-character summary from recent chats (${chatMessages.length} messages this session).`,
+                    `最近の会話からのキャラクター別自動要約（このセッション ${chatMessages.length} 件）。`,
+                  )}
                 </p>
               </div>
               {memorySummary && (
@@ -492,10 +504,10 @@ export function ChatTab({
                       templateId: activeTemplateId,
                     });
                     setMemorySummary(null);
-                    showToast("Ringkasan percakapan dihapus");
+                    showToast(pick("Ringkasan percakapan dihapus", "Conversation summary cleared", "会話要約をクリアしました"));
                   }}
                 >
-                  Hapus Ringkasan
+                  {pick("Hapus Ringkasan", "Clear Summary", "要約をクリア")}
                 </button>
               )}
             </div>
@@ -515,23 +527,36 @@ export function ChatTab({
               </pre>
             ) : (
               <p className="dash-muted" style={{ margin: 0, fontSize: 12.5 }}>
-                Belum ada ringkasan bergulir untuk karakter ini. Mulai chat agar terbentuk otomatis.
+                {pick(
+                  "Belum ada ringkasan bergulir untuk karakter ini. Mulai chat agar terbentuk otomatis.",
+                  "No rolling summary for this character yet. Start chatting to generate it automatically.",
+                  "このキャラクターの要約はまだありません。チャットを始めると自動生成されます。",
+                )}
               </p>
             )}
           </div>
 
           <div className="dash-card">
-            <h3>Fakta Memori Karakter ({memoryFacts.length})</h3>
+            <h3>
+              {pick("Fakta Memori Karakter", "Character Memory Facts", "キャラクター記憶ファクト")} ({memoryFacts.length})
+            </h3>
             <p className="dash-muted" style={{ marginBottom: 10 }}>
-              Fakta diekstrak otomatis secara asinkron dari obrolan (nama, kesukaan, latar belakang)
-              atau bisa ditambah/hapus manual.
+              {pick(
+                "Fakta diekstrak otomatis secara asinkron dari obrolan (nama, kesukaan, latar belakang) atau bisa ditambah/hapus manual.",
+                "Facts are extracted asynchronously from chats (name, preferences, background) or can be added/deleted manually.",
+                "会話から自動的にファクト（名前・好み・背景）を抽出します。手動での追加・削除も可能です。",
+              )}
             </p>
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
               <input
                 type="text"
                 value={newFactDraft}
                 onChange={(e) => setNewFactDraft(e.target.value)}
-                placeholder="Tambah fakta manual (mis. User suka teh hijau hangat)..."
+                placeholder={pick(
+                  "Tambah fakta manual (mis. User suka teh hijau hangat)...",
+                  "Add a manual fact (e.g. User likes warm green tea)...",
+                  "手動ファクトを追加（例: ユーザーは温かい緑茶が好き）...",
+                )}
                 style={{ flex: 1 }}
               />
               <button
@@ -548,16 +573,20 @@ export function ChatTab({
                   });
                   setMemoryFacts((prev) => [created, ...prev]);
                   setNewFactDraft("");
-                  showToast("Fakta memori ditambahkan");
+                  showToast(pick("Fakta memori ditambahkan", "Memory fact added", "ファクトを追加しました"));
                 }}
               >
-                + Tambah
+                {pick("+ Tambah", "+ Add", "+ 追加")}
               </button>
             </div>
 
             {memoryFacts.length === 0 ? (
               <p className="dash-muted" style={{ margin: 0, fontSize: 12.5 }}>
-                Belum ada fakta tersimpan untuk karakter ini.
+                {pick(
+                  "Belum ada fakta tersimpan untuk karakter ini.",
+                  "No memory facts saved for this character yet.",
+                  "このキャラクターの記憶ファクトはまだありません。",
+                )}
               </p>
             ) : (
               <div className="dash-toggle-list">

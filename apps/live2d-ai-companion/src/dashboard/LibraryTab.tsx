@@ -6,6 +6,7 @@ import type { UiTranslations } from "../utils/i18n";
 
 export interface LibraryTabProps {
   t: UiTranslations;
+  language?: string;
   activeModel: CharacterModelProfile;
   allModels: CharacterModelProfile[];
   modelLoadState: Live2DLoadState;
@@ -25,6 +26,7 @@ export interface LibraryTabProps {
 
 export function LibraryTab({
   t,
+  language = "Indonesia",
   activeModel,
   allModels,
   modelLoadState,
@@ -41,6 +43,10 @@ export function LibraryTab({
   resetExpression,
   formatExpressionLabel,
 }: LibraryTabProps) {
+  const isEn = language === "English";
+  const isJp = language === "日本語";
+  const pick = (id: string, en: string, jp: string) => (isEn ? en : isJp ? jp : id);
+
   return (
     <section className="dash-section">
       <div className="dash-section-head">
@@ -52,7 +58,9 @@ export function LibraryTab({
             disabled={isImportingModel}
             onClick={() => void handleImportModel("zip")}
           >
-            {isImportingModel ? "Mengimpor..." : "+ Upload Model (.zip)"}
+            {isImportingModel
+              ? pick("Mengimpor...", "Importing...", "インポート中...")
+              : pick("+ Upload Model (.zip)", "+ Upload Model (.zip)", "+ モデル (.zip)")}
           </button>
           <button
             type="button"
@@ -60,30 +68,40 @@ export function LibraryTab({
             disabled={isImportingModel}
             onClick={() => void handleImportModel("folder")}
           >
-            + Upload Folder
+            {pick("+ Upload Folder", "+ Upload Folder", "+ フォルダ")}
           </button>
         </div>
       </div>
 
       <div className="dash-card is-selected">
         <div className="dash-card-top">
-          <strong>Kontrol Model Aktif — {activeModel.name}</strong>
+          <strong>
+            {pick("Kontrol Model Aktif", "Active Model Controls", "アクティブモデル制御")} —{" "}
+            {activeModel.name}
+          </strong>
           <span className="dash-badge-live">
             {modelLoadState === "loading"
-              ? "Memuat..."
+              ? pick("Memuat...", "Loading...", "読み込み中...")
               : modelLoadState === "error"
-                ? "File Lokal Kurang"
-                : "Aktif"}
+                ? pick("File Lokal Kurang", "Missing Local Files", "ローカルファイル不足")
+                : t.common.active}
           </span>
         </div>
         <p className="dash-muted">
-          <code>{activeModel.modelUrl}</code> • {expressions.length} ekspresi •{" "}
-          {motionsCount} motion
+          <code>{activeModel.modelUrl}</code> • {expressions.length}{" "}
+          {pick("ekspresi", "expressions", "表情")} • {motionsCount}{" "}
+          {pick("motion", "motions", "モーション")}
         </p>
 
         <div className="dash-control-group">
           <div className="dash-range-head">
-            <span>Skala Karakter (Window & Model)</span>
+            <span>
+              {pick(
+                "Skala Karakter (Window & Model)",
+                "Character Scale (Window & Model)",
+                "キャラクター倍率 (ウィンドウ & モデル)",
+              )}
+            </span>
             <strong>{settings.characterScale.toFixed(2)}x</strong>
           </div>
           <input
@@ -99,7 +117,13 @@ export function LibraryTab({
         </div>
         <div className="dash-control-group">
           <div className="dash-range-head">
-            <span>Sensitivitas Eye & Head Tracking</span>
+            <span>
+              {pick(
+                "Sensitivitas Eye & Head Tracking",
+                "Eye & Head Tracking Sensitivity",
+                "視線・頭トラッキング感度",
+              )}
+            </span>
             <strong>{Math.round(settings.interactionSensitivity * 100)}%</strong>
           </div>
           <input
@@ -117,9 +141,9 @@ export function LibraryTab({
         </div>
         <div className="dash-control-group">
           <label className="dash-field">
-            <span>Mode / Properti Cepat</span>
+            <span>{pick("Mode / Properti Cepat", "Quick Mode / Expression", "クイック表情")}</span>
             <CustomSelect
-              ariaLabel="Mode / Properti Cepat"
+              ariaLabel={pick("Mode / Properti Cepat", "Quick Mode / Expression", "クイック表情")}
               value={activeExpression ?? "__normal__"}
               onChange={(val) => {
                 if (val === "__normal__") {
@@ -129,7 +153,7 @@ export function LibraryTab({
                 }
               }}
               options={[
-                { value: "__normal__", label: "Normal (Default)" },
+                { value: "__normal__", label: pick("Normal (Default)", "Normal (Default)", "通常 (デフォルト)") },
                 ...expressions.map((exp) => ({
                   value: exp,
                   label: formatExpressionLabel(exp, activeModel),
@@ -152,10 +176,10 @@ export function LibraryTab({
                 <strong>{model.name}</strong>
                 <span className={isActive ? "dash-badge-live" : "dash-badge-mock"}>
                   {isActive
-                    ? "Aktif"
+                    ? t.common.active
                     : model.source === "custom"
                       ? "Custom"
-                      : "Tersedia"}
+                      : pick("Tersedia", "Available", "利用可能")}
                 </span>
               </div>
               <p className="dash-muted">{model.subtitle}</p>
@@ -169,7 +193,7 @@ export function LibraryTab({
                     className="dash-btn-primary"
                     onClick={() => switchModel(model.id)}
                   >
-                    Aktifkan
+                    {pick("Aktifkan", "Activate", "有効化")}
                   </button>
                 )}
                 {model.source === "custom" && (
@@ -178,7 +202,7 @@ export function LibraryTab({
                     className="dash-btn-danger"
                     onClick={() => handleRemoveCustomModel(model.id)}
                   >
-                    Hapus
+                    {pick("Hapus", "Delete", "削除")}
                   </button>
                 )}
               </div>
