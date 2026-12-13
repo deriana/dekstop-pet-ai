@@ -118,19 +118,176 @@ function TagListEditor({
 
 interface PersonaTabProps {
   t: UiTranslations;
+  language?: string;
   title: string;
   settings: PetOverlaySettings;
   patchPetSettings: (patch: Partial<PetOverlaySettings>) => void;
   showToast: (msg: string) => void;
 }
 
+function getPersonaCopy(language = "Indonesia") {
+  if (language === "English") {
+    return {
+      modeTitle: "Agent Persona Mode",
+      modeOff: "OFF (Model Default)",
+      modeProfile: "Character Profile",
+      modeOffDesc:
+        "No persona override: the model uses its built-in personality / Modelfile. Reply language still follows AI Language settings.",
+      modeProfileDesc:
+        "Managed from one Character Profile flow (choose No Persona, Short Raw Prompt, or Persona Builder) with isolated chat history per profile.",
+      badgeOff: "Model Default (Persona OFF)",
+      badgeUnselected: "Character Profile (None selected)",
+      addProfile: "Add Character Profile",
+      editProfile: "Edit Character Profile",
+      importOpen: "Import JSON Pack",
+      importClose: "Close Import",
+      importBtn: "Import Profile",
+      fieldName: "Character Name",
+      phName: "e.g. Chocola",
+      fieldModel: "LLM Model (Optional)",
+      phModel: "Blank = follow active model",
+      fieldLang: "Response Language",
+      langAuto: "Auto (Follow model/user)",
+      fieldTts: "TTS Voice (Optional)",
+      phTts: "e.g. gpt-sovits:chocola",
+      fieldBackstory: "Backstory / Short Lore (Optional)",
+      phBackstory: "e.g. Eldest catgirl at La Soleil",
+      sourceTitle: "Persona Source for This Profile",
+      srcNone: "No Persona (Model Default)",
+      srcRaw: "Short Prompt (Raw)",
+      srcBuilder: "Use Persona Builder",
+      srcNoneDesc:
+        "No Persona: this profile sends no system prompt override—purely follows the model's weights / Modelfile.",
+      srcRawPh: "Exact system prompt for this model (e.g. You are Chocola from NEKOPARA...)",
+      builderLabel: "Choose Global Persona Style (Reusable)",
+      builderHint:
+        "Name & Backstory come from the Character Profile above, while speech style & traits come from the selected Global Persona",
+      cancel: "Cancel",
+      saveChanges: "Save Changes",
+      saveProfile: "+ Save Profile",
+      listTitle: "Character Profiles",
+      listEmpty: "No Character Profiles yet. Add one above or import a JSON pack.",
+      noneSummary: "(No Persona — Model Default)",
+      emptyPrompt: "(Empty prompt)",
+      active: "Active",
+      use: "Use",
+      resetContext: "Reset Context",
+      resetContextTitle: "Clear LLM chat history for this profile only",
+      edit: "Edit",
+      remove: "Delete",
+    };
+  }
+  if (language === "日本語") {
+    return {
+      modeTitle: "エージェント ペルソナモード",
+      modeOff: "OFF (モデル標準)",
+      modeProfile: "キャラクタープロファイル",
+      modeOffDesc:
+        "ペルソナ上書きなし：モデル固有の性格 / Modelfile をそのまま使います。言語は AI 言語設定に従います。",
+      modeProfileDesc:
+        "1つのプロファイルで管理（ペルソナなし / 簡易プロンプト / ビルダーを選択可能）。会話履歴はプロファイルごとに分離されます。",
+      badgeOff: "モデル標準 (ペルソナ OFF)",
+      badgeUnselected: "プロファイル未選択",
+      addProfile: "キャラクタープロファイル追加",
+      editProfile: "プロファイルを編集",
+      importOpen: "JSON パック読込",
+      importClose: "閉じる",
+      importBtn: "インポート",
+      fieldName: "キャラクター名",
+      phName: "例: ショコラ",
+      fieldModel: "LLM モデル（任意）",
+      phModel: "空欄 = 現在のモデルを使用",
+      fieldLang: "応答言語",
+      langAuto: "自動（モデル/ユーザーに合わせる）",
+      fieldTts: "TTS 音声（任意）",
+      phTts: "例: gpt-sovits:chocola",
+      fieldBackstory: "背景設定 / ロア（任意）",
+      phBackstory: "例: ラ・ソレイユの長女猫娘",
+      sourceTitle: "このプロファイルのペルソナ設定",
+      srcNone: "ペルソナなし（モデル標準）",
+      srcRaw: "簡易プロンプト（Raw）",
+      srcBuilder: "ペルソナビルダーを使用",
+      srcNoneDesc:
+        "ペルソナなし：システムプロンプトを上書きせず、モデルの重み / Modelfile に従います。",
+      srcRawPh: "このモデル用のシステムプロンプト（例: You are Chocola from NEKOPARA...）",
+      builderLabel: "グローバル ペルソナスタイル（再利用可能）",
+      builderHint:
+        "名前と背景は上のプロファイルから、口調と性格は選択したグローバルペルソナから組み合わされます",
+      cancel: "キャンセル",
+      saveChanges: "変更を保存",
+      saveProfile: "+ プロファイルを保存",
+      listTitle: "キャラクタープロファイル一覧",
+      listEmpty: "プロファイルがまだありません。上から追加または JSON をインポートしてください。",
+      noneSummary: "（ペルソナなし — モデル標準）",
+      emptyPrompt: "（プロンプト空）",
+      active: "有効",
+      use: "使用",
+      resetContext: "履歴リセット",
+      resetContextTitle: "このプロファイルの会話履歴のみをクリア",
+      edit: "編集",
+      remove: "削除",
+    };
+  }
+  return {
+    modeTitle: "Mode Personifikasi Agent",
+    modeOff: "OFF (Default Model)",
+    modeProfile: "Character Profile",
+    modeOffDesc:
+      "Tidak memaksakan persona: model menggunakan kepribadian / Modelfile bawaannya sendiri. Bahasa respons tetap mengikuti pengaturan Bahasa AI.",
+    modeProfileDesc:
+      "Semua diatur dari 1 jalur Character Profile (pilih Tanpa Persona, Prompt Singkat Raw, atau Persona Builder) dengan history chat terisolasi per profile.",
+    badgeOff: "Default Model (Persona OFF)",
+    badgeUnselected: "Character Profile (Belum dipilih)",
+    addProfile: "Tambah Character Profile",
+    editProfile: "Edit Character Profile",
+    importOpen: "Import JSON Pack",
+    importClose: "Tutup Import",
+    importBtn: "Import Template",
+    fieldName: "Nama Karakter",
+    phName: "mis. Chocola",
+    fieldModel: "Model LLM (Opsional)",
+    phModel: "Kosong = ikut model aktif",
+    fieldLang: "Bahasa Balasan",
+    langAuto: "Auto (Ikut model/user)",
+    fieldTts: "TTS Voice (Opsional)",
+    phTts: "mis. gpt-sovits:chocola",
+    fieldBackstory: "Backstory / Lore Singkat (Opsional)",
+    phBackstory: "mis. Catgirl tertua di La Soleil",
+    sourceTitle: "Sumber Persona untuk Profile Ini",
+    srcNone: "Tanpa Persona (Default Model)",
+    srcRaw: "Prompt Singkat (Raw)",
+    srcBuilder: "Pakai Persona Builder",
+    srcNoneDesc:
+      "Tanpa Persona: profile ini tidak mengirim system prompt override—murni mengikuti bobot/Modelfile modelnya.",
+    srcRawPh: "System prompt persis untuk model ini (mis. You are Chocola from NEKOPARA...)",
+    builderLabel: "Pilih Gaya Global Persona (Reusable)",
+    builderHint:
+      "Nama & Backstory diambil dari Character Profile di atas, sedangkan gaya bicara & sifat diambil dari Global Persona",
+    cancel: "Batal",
+    saveChanges: "Simpan Perubahan",
+    saveProfile: "+ Simpan Profile",
+    listTitle: "Daftar Character Profile",
+    listEmpty: "Belum ada Character Profile. Tambahkan di atas atau import JSON pack.",
+    noneSummary: "(Tanpa Persona — Default Model)",
+    emptyPrompt: "(Prompt kosong)",
+    active: "Aktif",
+    use: "Pakai",
+    resetContext: "Reset Context",
+    resetContextTitle: "Bersihkan riwayat chat LLM khusus untuk profile ini",
+    edit: "Edit",
+    remove: "Hapus",
+  };
+}
+
 export function PersonaTab({
   t,
+  language = "Indonesia",
   title,
   settings,
   patchPetSettings,
   showToast,
 }: PersonaTabProps) {
+  const c = getPersonaCopy(language);
   const [subTab, setSubTab] = useState<PersonaSubTab>("identity");
   const [newPresetName, setNewPresetName] = useState("");
   const [newExUser, setNewExUser] = useState("");
@@ -405,16 +562,16 @@ export function PersonaTab({
         <h1>{title}</h1>
         <span className="dash-badge-live">
           {activeMode === "off"
-            ? "Default Model (Persona OFF)"
+            ? c.badgeOff
             : activeMode === "template"
               ? activeTpl
                 ? `Profile: ${activeTpl.name}`
-                : "Character Profile (Belum dipilih)"
+                : c.badgeUnselected
               : `${pp.identity.name} • ${pp.identity.archetype}`}
         </span>
       </div>
 
-      {/* Mode Switcher: OFF / Template / Builder */}
+      {/* Mode Switcher: OFF / Character Profile */}
       <div className="dash-card" style={{ marginBottom: 14 }}>
         <div
           style={{
@@ -426,12 +583,12 @@ export function PersonaTab({
             marginBottom: 8,
           }}
         >
-          <strong style={{ fontSize: 13.5 }}>Mode Personifikasi Agent</strong>
+          <strong style={{ fontSize: 13.5 }}>{c.modeTitle}</strong>
           <div className="settings-seg">
             {(
               [
-                ["off", "OFF (Default Model)"],
-                ["template", "Character Profile"],
+                ["off", c.modeOff],
+                ["template", c.modeProfile],
               ] as Array<[PersonaMode, string]>
             ).map(([m, label]) => (
               <button
@@ -446,25 +603,23 @@ export function PersonaTab({
           </div>
         </div>
         <p className="dash-muted" style={{ fontSize: 12, margin: 0 }}>
-          {activeMode === "off"
-            ? "Tidak memaksakan persona: model menggunakan kepribadian / Modelfile bawaannya sendiri. Bahasa respons TTS tetap mengikuti pengaturan Bahasa AI."
-            : "Semua diatur dari 1 jalur Character Profile (bisa pilih Tanpa Persona, Prompt Singkat Raw, atau Persona Builder) dengan history chat terisolasi per profile."}
+          {activeMode === "off" ? c.modeOffDesc : c.modeProfileDesc}
         </p>
       </div>
 
       {activeMode !== "off" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 14 }}>
-          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <h3 style={{ margin: 0 }}>
-                {editingTplId ? "Edit Character Profile" : "Tambah Character Profile"}
+                {editingTplId ? c.editProfile : c.addProfile}
               </h3>
               <button
                 type="button"
                 className="dash-btn-secondary"
                 onClick={() => setShowImportBox((v) => !v)}
               >
-                {showImportBox ? "Tutup Import" : "Import JSON Pack"}
+                {showImportBox ? c.importClose : c.importOpen}
               </button>
             </div>
 
@@ -483,7 +638,7 @@ export function PersonaTab({
                     className="dash-btn-primary"
                     onClick={handleImportTemplates}
                   >
-                    Import Template
+                    {c.importBtn}
                   </button>
                 </div>
               </div>
@@ -492,59 +647,74 @@ export function PersonaTab({
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-                gap: 8,
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 10,
               }}
             >
-              <input
-                type="text"
-                className="dash-input"
-                placeholder="Nama (mis. Chocola)"
-                value={tplName}
-                onChange={(e) => setTplName(e.target.value)}
-              />
-              <input
-                type="text"
-                className="dash-input"
-                placeholder="Model LLM opsional (kosong = ikut aktif)"
-                value={tplModel}
-                onChange={(e) => setTplModel(e.target.value)}
-              />
-              <select
-                className="dash-input"
-                value={tplLang}
-                onChange={(e) => setTplLang(e.target.value as AiResponseLanguage)}
-              >
-                <option value="auto">Bahasa: Auto (Ikut model/user)</option>
-                <option value="Indonesia">Indonesia</option>
-                <option value="English">English</option>
-                <option value="日本語">日本語</option>
-              </select>
-              <input
-                type="text"
-                className="dash-input"
-                placeholder="TTS Voice opsional (mis. gpt-sovits:chocola)"
-                value={tplTtsVoice}
-                onChange={(e) => setTplTtsVoice(e.target.value)}
-              />
+              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                <span style={{ fontWeight: 600 }}>{c.fieldName}</span>
+                <input
+                  type="text"
+                  className="dash-input"
+                  placeholder={c.phName}
+                  value={tplName}
+                  onChange={(e) => setTplName(e.target.value)}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                <span style={{ fontWeight: 600 }}>{c.fieldModel}</span>
+                <input
+                  type="text"
+                  className="dash-input"
+                  placeholder={c.phModel}
+                  value={tplModel}
+                  onChange={(e) => setTplModel(e.target.value)}
+                />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                <span style={{ fontWeight: 600 }}>{c.fieldLang}</span>
+                <select
+                  className="dash-input"
+                  value={tplLang}
+                  onChange={(e) => setTplLang(e.target.value as AiResponseLanguage)}
+                >
+                  <option value="auto">{c.langAuto}</option>
+                  <option value="Indonesia">Indonesia</option>
+                  <option value="English">English</option>
+                  <option value="日本語">日本語</option>
+                </select>
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+                <span style={{ fontWeight: 600 }}>{c.fieldTts}</span>
+                <input
+                  type="text"
+                  className="dash-input"
+                  placeholder={c.phTts}
+                  value={tplTtsVoice}
+                  onChange={(e) => setTplTtsVoice(e.target.value)}
+                />
+              </label>
             </div>
 
-            <input
-              type="text"
-              className="dash-input"
-              placeholder="Backstory / Lore singkat karakter ini (opsional, mis. Catgirl tertua di La Soleil)"
-              value={tplBackstory}
-              onChange={(e) => setTplBackstory(e.target.value)}
-            />
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              <span style={{ fontWeight: 600 }}>{c.fieldBackstory}</span>
+              <input
+                type="text"
+                className="dash-input"
+                placeholder={c.phBackstory}
+                value={tplBackstory}
+                onChange={(e) => setTplBackstory(e.target.value)}
+              />
+            </label>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <span style={{ fontSize: 12, fontWeight: 600 }}>Sumber Persona untuk Profile Ini</span>
+              <span style={{ fontSize: 12, fontWeight: 600 }}>{c.sourceTitle}</span>
               <div className="settings-seg">
                 {(
                   [
-                    ["none", "Tanpa Persona (Default Model)"],
-                    ["raw", "Prompt Singkat (Raw)"],
-                    ["builder", "Pakai Persona Builder"],
+                    ["none", c.srcNone],
+                    ["raw", c.srcRaw],
+                    ["builder", c.srcBuilder],
                   ] as Array<[ProfilePersonaSource, string]>
                 ).map(([src, label]) => (
                   <button
@@ -561,7 +731,7 @@ export function PersonaTab({
 
             {tplPersonaSource === "none" && (
               <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                Tanpa Persona: profile ini tidak mengirim system prompt override—murni mengikuti bobot/Modelfile modelnya.
+                {c.srcNoneDesc}
               </p>
             )}
 
@@ -569,7 +739,7 @@ export function PersonaTab({
               <textarea
                 rows={3}
                 className="dash-input"
-                placeholder="System prompt persis untuk model ini (mis. You are Chocola from NEKOPARA...)"
+                placeholder={c.srcRawPh}
                 value={tplPrompt}
                 onChange={(e) => setTplPrompt(e.target.value)}
               />
@@ -578,7 +748,7 @@ export function PersonaTab({
             {tplPersonaSource === "builder" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
-                  <span style={{ fontWeight: 600 }}>Pilih Gaya Global Persona (Reusable)</span>
+                  <span style={{ fontWeight: 600 }}>{c.builderLabel}</span>
                   <select
                     className="dash-input"
                     value={tplArchetype}
@@ -597,7 +767,7 @@ export function PersonaTab({
                   </select>
                 </label>
                 <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                  Nama & Backstory diambil dari Character Profile di atas, sedangkan gaya bicara & sifat diambil dari Global Persona "{tplArchetype}" (atau edit di Builder di bawah).
+                  {c.builderHint} &quot;{tplArchetype}&quot;.
                 </p>
               </div>
             )}
@@ -609,7 +779,7 @@ export function PersonaTab({
                   className="dash-btn-secondary"
                   onClick={resetTemplateForm}
                 >
-                  Batal
+                  {c.cancel}
                 </button>
               )}
               <button
@@ -618,18 +788,18 @@ export function PersonaTab({
                 disabled={!tplName.trim()}
                 onClick={handleSaveTemplate}
               >
-                {editingTplId ? "Simpan Perubahan" : "+ Simpan Profile"}
+                {editingTplId ? c.saveChanges : c.saveProfile}
               </button>
             </div>
           </div>
 
           <div className="dash-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <h3 style={{ margin: 0 }}>
-              Daftar Character Profile ({settings.characterTemplates.length})
+              {c.listTitle} ({settings.characterTemplates.length})
             </h3>
             {settings.characterTemplates.length === 0 ? (
               <p className="dash-muted" style={{ margin: 0, fontSize: 12 }}>
-                Belum ada Character Profile. Tambahkan di atas atau import JSON pack.
+                {c.listEmpty}
               </p>
             ) : (
               settings.characterTemplates.map((tpl) => {
@@ -685,10 +855,10 @@ export function PersonaTab({
                           title={tpl.systemPrompt}
                         >
                           {tpl.personaSource === "none"
-                            ? "(Tanpa Persona — Default Model)"
+                            ? c.noneSummary
                             : tpl.personaSource === "builder"
                               ? `(Global Persona: ${tpl.personaArchetype || tpl.personaPayload?.identity.archetype || "Custom"}${tpl.backstory ? ` • ${tpl.backstory}` : ""})`
-                              : tpl.systemPrompt || "(Prompt kosong)"}
+                              : tpl.systemPrompt || c.emptyPrompt}
                         </div>
                       </div>
                     </label>
@@ -700,29 +870,29 @@ export function PersonaTab({
                         disabled={!tpl.enabled}
                         onClick={() => handleActivateTemplate(tpl)}
                       >
-                        {isActive ? "Aktif" : "Pakai"}
+                        {isActive ? c.active : c.use}
                       </button>
                       <button
                         type="button"
                         className="dash-btn-secondary"
                         onClick={() => handleResetProfileContext(tpl)}
-                        title="Bersihkan riwayat chat LLM khusus untuk profile ini"
+                        title={c.resetContextTitle}
                       >
-                        Reset Context
+                        {c.resetContext}
                       </button>
                       <button
                         type="button"
                         className="dash-btn-secondary"
                         onClick={() => handleEditTemplate(tpl)}
                       >
-                        Edit
+                        {c.edit}
                       </button>
                       <button
                         type="button"
                         className="dash-btn-secondary"
                         onClick={() => handleDeleteTemplate(tpl.id)}
                       >
-                        Hapus
+                        {c.remove}
                       </button>
                     </div>
                   </div>

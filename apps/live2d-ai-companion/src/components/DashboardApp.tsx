@@ -827,6 +827,7 @@ export function DashboardApp() {
           {activeTab === "persona" && (
             <PersonaTab
               t={t}
+              language={language}
               title={t.sections.persona}
               settings={settings}
               patchPetSettings={patchPetSettings}
