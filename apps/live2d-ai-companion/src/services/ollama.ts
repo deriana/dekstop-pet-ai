@@ -1,14 +1,12 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { toStableProviderId } from "./aiConnection";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
-import type { CompanionMood } from "../types/character";
 import type { AiResponseLanguage, PersonaMode } from "../utils/storage";
 import {
   getEmotionPromptInstruction,
   parseEmotionFromReply,
+  stripLeadingEmotionForStream,
   type EmotionTag,
-  type TtsEmotionTuning,
-  type VocalCueTag,
 } from "../utils/emotions";
 import type {
   ChatSendCallbacks,
@@ -112,22 +110,22 @@ function buildFallbackReply(
   return pickRandom(OFFLINE_FALLBACK_REPLIES);
 }
 
-export function inferMoodFromText(
+export function inferEmotionFromText(
   userText: string,
   isError = false,
-): CompanionMood {
-  if (isError) return "surprised";
+): EmotionTag {
+  if (isError) return "SURPRISED";
   const lower = userText.toLowerCase();
   if (/\b(lucu|imut|cantik|keren|bagus|hebat|suka|sayang|pintar)\b/.test(lower)) {
-    return "blush";
+    return "SHY";
   }
   if (/\b(halo|hai|hi|hello|pagi|siang|sore|malam|apa kabar)\b/.test(lower)) {
-    return "happy";
+    return "HAPPY";
   }
   if (lower.includes("?") || /\b(apa|kenapa|bagaimana|gimana|siapa|kapan|dimana)\b/.test(lower)) {
-    return "curious";
+    return "CURIOUS";
   }
-  return "happy";
+  return "HAPPY";
 }
 
 export interface SendOllamaChatParams {
@@ -340,6 +338,7 @@ export interface SendBasicOllamaChatParams {
   think?: boolean;
   requestId?: string;
   onToken?: (accumulated: string) => void;
+  onEmotion?: (emotionTag: EmotionTag) => void;
   signal?: AbortSignal;
 }
 
@@ -388,24 +387,8 @@ function buildLanguageInstruction(
   }
 }
 
-function sanitizePromptForTargetLanguage(
-  prompt: string,
-  lang: AiResponseLanguage,
-): string {
-  const trimmed = prompt.trim();
-  if (!trimmed || lang === "auto" || lang === "Indonesia") return trimmed;
-  // Remove conflicting Indonesian-only directives so small models (3B) obey EN/JP
-  return trimmed
-    .replace(/Bahasa:\s*[^\n.]+[.\n]?/gi, "")
-    .replace(/Gunakan bahasa Indonesia[^\n.]+[.\n]?/gi, "")
-    .trim();
-}
-
 export interface AiChatResult extends ChatSendResult {
   emotionTag: EmotionTag;
-  mood: CompanionMood;
-  tts: TtsEmotionTuning;
-  vocalCues: VocalCueTag[];
 }
 
 /**
@@ -430,31 +413,18 @@ export async function sendBasicOllamaChat({
   think,
   requestId: providedRequestId,
   onToken,
+  onEmotion,
   signal,
 }: SendBasicOllamaChatParams): Promise<AiChatResult> {
   const cleanModel = model.trim() || "qwen2.5:3b";
   const langInstruction = buildLanguageInstruction(responseLanguage, personaMode);
-  const cleanedPersona =
-    personaMode === "builder"
-      ? sanitizePromptForTargetLanguage(systemPrompt, responseLanguage)
-      : systemPrompt.trim();
+  const cleanedPersona = systemPrompt.trim();
   const emotionInstruction = getEmotionPromptInstruction(responseLanguage);
   const promptParts =
     personaMode === "builder"
       ? [langInstruction, cleanedPersona, emotionInstruction].filter(Boolean)
       : [cleanedPersona, langInstruction, emotionInstruction].filter(Boolean);
   const fullSystemPrompt = promptParts.join("\n\n");
-
-  const effectiveUserText =
-    personaMode !== "builder"
-      ? userText
-      : responseLanguage === "Indonesia"
-        ? `${userText}\n\n[Balas hanya dalam Bahasa Indonesia santai]`
-        : responseLanguage === "English"
-          ? `${userText}\n\n[Reply only in casual English, stay in character]`
-          : responseLanguage === "日本語"
-            ? `${userText}\n\n[自然なタメ口の日本語だけで返信して]`
-            : userText;
 
   const messages: OllamaApiMessage[] = [
     ...(fullSystemPrompt ? [{ role: "system" as const, content: fullSystemPrompt }] : []),
@@ -465,10 +435,20 @@ export async function sendBasicOllamaChat({
         role: (m.sender === "user" ? "user" : "assistant") as "user" | "assistant",
         content: m.text,
       })),
-    { role: "user", content: effectiveUserText },
+    { role: "user", content: userText },
   ];
 
   pushDevLog("api", "info", `Mengirim pesan ke ${provider} (${cleanModel})`, endpoint);
+
+  let streamedEmotionEmitted = false;
+  const emitStreamProgress = (accumulated: string) => {
+    const { emotionTag, displayText } = stripLeadingEmotionForStream(accumulated);
+    if (emotionTag && !streamedEmotionEmitted) {
+      streamedEmotionEmitted = true;
+      onEmotion?.(emotionTag);
+    }
+    onToken?.(displayText);
+  };
 
   let result: ChatSendResult;
   if (isTauriRuntime()) {
@@ -481,10 +461,10 @@ export async function sendBasicOllamaChat({
     channel.onmessage = (evt) => {
       if (evt.event === "delta") {
         streamed += evt.data.text;
-        onToken?.(streamed);
+        emitStreamProgress(streamed);
       } else if (evt.event === "done" && evt.data.text) {
         streamed = evt.data.text;
-        onToken?.(streamed);
+        emitStreamProgress(streamed);
       }
     };
 
@@ -553,7 +533,7 @@ export async function sendBasicOllamaChat({
       model: cleanModel,
       messages,
       callbacks: {
-        onToken: (_token, accumulated) => onToken?.(accumulated),
+        onToken: (_token, accumulated) => emitStreamProgress(accumulated),
         signal,
       },
     });
@@ -561,7 +541,7 @@ export async function sendBasicOllamaChat({
 
   const parsed = parseEmotionFromReply(
     result.content,
-    inferMoodFromText(userText, result.isFallback),
+    inferEmotionFromText(userText, result.isFallback),
   );
 
   if (result.isFallback) {
@@ -572,12 +552,10 @@ export async function sendBasicOllamaChat({
       parsed.cleanText,
     );
   } else if (result.errorReason !== "aborted") {
-    const cueSuffix =
-      parsed.vocalCues.length > 0 ? ` cues=${parsed.vocalCues.join(",")}` : "";
     pushDevLog(
       "api",
       "info",
-      `Balasan ${provider} diterima [${parsed.emotionTag}${cueSuffix}] (${cleanModel})`,
+      `Balasan ${provider} diterima [${parsed.emotionTag}] (${cleanModel})`,
       parsed.cleanText,
     );
   }
@@ -587,8 +565,5 @@ export async function sendBasicOllamaChat({
     isFallback: result.isFallback,
     errorReason: result.errorReason,
     emotionTag: parsed.emotionTag,
-    mood: parsed.mood,
-    tts: parsed.tts,
-    vocalCues: parsed.vocalCues,
   };
 }

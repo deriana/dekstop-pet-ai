@@ -396,7 +396,70 @@ export const PERSONA_PRESET_PAYLOADS: Record<string, PersonaPayload> = {
   },
 };
 
-export function compileSystemPromptFromPayload(p: PersonaPayload): string {
+export function compileSystemPromptFromPayload(
+  p: PersonaPayload,
+  lang: AiResponseLanguage = "auto",
+): string {
+  const examples = p.example_dialogue.slice(0, 2);
+
+  if (lang === "English") {
+    const lines: string[] = [
+      `You are ${p.identity.name} (${p.identity.archetype}), acting as ${p.identity.role}.`,
+      `Tone: ${p.speech_style.tone} (casual everyday speech, never stiff or customer-service like).`,
+    ];
+    if (p.personality.core_traits.length > 0) {
+      lines.push(`Core traits: ${p.personality.core_traits.join(", ")}.`);
+    }
+    if (p.personality.dere_triggers.length > 0) {
+      lines.push(`Warm up when: ${p.personality.dere_triggers.join("; ")}.`);
+    }
+    if (p.personality.tsun_triggers.length > 0) {
+      lines.push(`Act flustered/tsun when: ${p.personality.tsun_triggers.join("; ")}.`);
+    }
+    if (p.speech_style.constraints.length > 0) {
+      lines.push(`Rules: ${p.speech_style.constraints.join("; ")}.`);
+    }
+    if (examples.length > 0) {
+      for (const ex of examples) {
+        lines.push(`Example — User: "${ex.user}" -> ${p.identity.name}: "${ex.assistant}"`);
+      }
+    } else {
+      lines.push(
+        `Example — User: "Hey, what are you up to?" -> ${p.identity.name}: "[HAPPY] Just hanging out on your desktop~ Need anything?"`,
+      );
+    }
+    return lines.join("\n");
+  }
+
+  if (lang === "日本語") {
+    const lines: string[] = [
+      `あなたは${p.identity.name}（${p.identity.archetype}）、役割は「${p.identity.role}」です。`,
+      `口調: ${p.speech_style.tone}（自然なタメ口の日常会話。敬語や硬いAI口調は避ける）。`,
+    ];
+    if (p.personality.core_traits.length > 0) {
+      lines.push(`主な性格: ${p.personality.core_traits.join("、")}。`);
+    }
+    if (p.personality.dere_triggers.length > 0) {
+      lines.push(`優しくなるきっかけ: ${p.personality.dere_triggers.join("；")}。`);
+    }
+    if (p.personality.tsun_triggers.length > 0) {
+      lines.push(`照れ・ツンが出るきっかけ: ${p.personality.tsun_triggers.join("；")}。`);
+    }
+    if (p.speech_style.constraints.length > 0) {
+      lines.push(`ルール: ${p.speech_style.constraints.join("；")}。`);
+    }
+    if (examples.length > 0) {
+      for (const ex of examples) {
+        lines.push(`会話例 — ユーザー:「${ex.user}」→ ${p.identity.name}:「${ex.assistant}」`);
+      }
+    } else {
+      lines.push(
+        `会話例 — ユーザー:「今なにしてるの？」→ ${p.identity.name}:「[HAPPY] デスクトップでのんびりしてるよ〜！何か用？」`,
+      );
+    }
+    return lines.join("\n");
+  }
+
   const lines: string[] = [
     `Kamu adalah ${p.identity.name} (${p.identity.archetype}), berperan sebagai ${p.identity.role}.`,
     `Nada bicara: ${p.speech_style.tone} (santai sehari-hari, JANGAN kaku atau seperti customer service).`,
@@ -417,9 +480,14 @@ export function compileSystemPromptFromPayload(p: PersonaPayload): string {
   if (p.speech_style.constraints.length > 0) {
     lines.push(`Aturan wajib: ${p.speech_style.constraints.join("; ")}.`);
   }
-  if (p.example_dialogue.length > 0) {
-    const first = p.example_dialogue[0];
-    lines.push(`Contoh gaya dialog — User: "${first.user}" -> Kamu: "${first.assistant}"`);
+  if (examples.length > 0) {
+    for (const ex of examples) {
+      lines.push(`Contoh gaya dialog — User: "${ex.user}" -> Kamu: "${ex.assistant}"`);
+    }
+  } else {
+    lines.push(
+      `Contoh gaya dialog — User: "Lagi ngapain?" -> Kamu: "[HAPPY] Lagi santai nemenin kamu di desktop nih~ Ada yang mau dibahas?"`,
+    );
   }
   return lines.join("\n");
 }
@@ -434,8 +502,11 @@ export function resolvePersonaSystemPrompt(
     | "customPersonas"
     | "systemPrompt"
     | "personaPayload"
+    | "aiResponseLanguage"
   >,
+  langOverride?: AiResponseLanguage,
 ): string {
+  const targetLang = langOverride ?? settings.aiResponseLanguage ?? "auto";
   const mode: PersonaMode =
     settings.personaMode ?? (settings.personaPluginEnabled ? "builder" : "off");
 
@@ -469,7 +540,7 @@ export function resolvePersonaSystemPrompt(
           ...(active.backstory?.trim() ? { role: active.backstory.trim() } : {}),
         },
       };
-      return compileSystemPromptFromPayload(mergedPayload);
+      return compileSystemPromptFromPayload(mergedPayload, targetLang);
     }
     const parts = [
       active.systemPrompt.trim(),
@@ -477,7 +548,7 @@ export function resolvePersonaSystemPrompt(
     ].filter(Boolean);
     return parts.join("\n");
   }
-  return settings.systemPrompt || compileSystemPromptFromPayload(settings.personaPayload);
+  return settings.systemPrompt || compileSystemPromptFromPayload(settings.personaPayload, targetLang);
 }
 
 export const INITIAL_PET_SETTINGS: PetOverlaySettings = {

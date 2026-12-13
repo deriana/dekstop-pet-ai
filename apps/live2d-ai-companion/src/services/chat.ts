@@ -8,6 +8,7 @@ import {
   type DatabaseSnapshot,
   type StoredChatMessage,
 } from "../utils/storage";
+import type { EmotionTag } from "../utils/emotions";
 import {
   sendBasicOllamaChat,
   type AiChatResult,
@@ -60,7 +61,7 @@ export function resolveCharacterChatContext(
     resetAt,
     effectiveModel,
     effectiveLanguage,
-    systemPrompt: resolvePersonaSystemPrompt(settings),
+    systemPrompt: resolvePersonaSystemPrompt(settings, effectiveLanguage),
     temperature: settings.personaPayload.temperature,
     maxTokens: settings.personaPayload.maxTokens,
   };
@@ -110,6 +111,7 @@ export interface SendCompanionChatParams {
   history?: ChatHistoryEntry[];
   requestId?: string;
   onToken?: (accumulated: string) => void;
+  onEmotion?: (emotionTag: EmotionTag) => void;
   signal?: AbortSignal;
 }
 
@@ -131,6 +133,7 @@ export async function sendCompanionChat({
   history,
   requestId,
   onToken,
+  onEmotion,
   signal,
 }: SendCompanionChatParams): Promise<CompanionChatResult> {
   const now = Date.now();
@@ -159,6 +162,7 @@ export async function sendCompanionChat({
     think: false,
     requestId,
     onToken,
+    onEmotion,
     signal,
   });
 
