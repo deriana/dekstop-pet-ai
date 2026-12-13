@@ -2613,6 +2613,7 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   background: #2a2127;
   border: 1px solid rgba(253, 242, 246, 0.06);
   border-radius: 12px;
+  padding: 12px 14px;
 }
 
 .dash-table-row code {
