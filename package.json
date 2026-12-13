@@ -6,8 +6,6 @@
   "author": "Deryana <https://github.com/deriana>",
   "description": "Ruriru Companion — Open-source Live2D AI Desktop Companion monorepo (Tauri v2 + React + PIXI v7 + Ollama)",
   "scripts": {
-    "dev:proto": "pnpm --filter @dekstop-pet/live2d-prototype dev",
-    "build:proto": "pnpm --filter @dekstop-pet/live2d-prototype build",
     "dev:web": "pnpm --filter live2d-ai-companion dev",
     "dev:tauri": "pnpm --filter live2d-ai-companion tauri dev",
     "build:web": "pnpm --filter live2d-ai-companion build",
