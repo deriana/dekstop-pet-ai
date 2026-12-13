@@ -1312,9 +1312,9 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .settings-panel {
-  background: #1f222a;
-  border: 1px solid #2c313d;
-  border-radius: 10px;
+  background: #211a1f;
+  border: 1px solid rgba(253, 242, 246, 0.08);
+  border-radius: 14px;
   overflow: hidden;
 }
 
@@ -1328,7 +1328,18 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .settings-row + .settings-row {
-  border-top: 1px solid #282c37;
+  border-top: 1px solid rgba(253, 242, 246, 0.07);
+}
+
+.settings-subpanel {
+  padding: 14px 16px;
+  border-top: 1px solid rgba(253, 242, 246, 0.07);
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.dash-shell[data-theme="light"] .settings-subpanel {
+  border-top-color: rgba(54, 32, 42, 0.08);
+  background: rgba(242, 223, 230, 0.45);
 }
 
 .settings-row-interactive {
@@ -1412,8 +1423,8 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .settings-switch input:checked + .settings-switch-track {
-  background: #4f6ef7;
-  border-color: #6a85ff;
+  background: #d94e82;
+  border-color: #e85d90;
 }
 
 .settings-switch input:checked + .settings-switch-track::after {
@@ -1422,7 +1433,7 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .settings-switch input:focus-visible + .settings-switch-track {
-  outline: 2px solid #7c96ff;
+  outline: 2px solid #e85d90;
   outline-offset: 2px;
 }
 
@@ -1430,9 +1441,9 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 .settings-segmented {
   display: inline-flex;
   align-items: center;
-  background: #171920;
-  border: 1px solid #2e3442;
-  border-radius: 8px;
+  background: #171216;
+  border: 1px solid rgba(253, 242, 246, 0.09);
+  border-radius: 10px;
   padding: 3px;
   gap: 3px;
   flex-shrink: 0;
@@ -1442,10 +1453,10 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
   appearance: none;
   border: 1px solid transparent;
   background: transparent;
-  color: #a3b1c6;
+  color: #b79ca9;
   padding: 6px 12px;
   min-height: 32px;
-  border-radius: 6px;
+  border-radius: 7px;
   font: inherit;
   font-size: 12.5px;
   font-weight: 500;
@@ -1454,13 +1465,13 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .settings-seg-btn:hover {
-  color: #f8fafc;
-  background: #232732;
+  color: #fdf2f6;
+  background: rgba(232, 93, 144, 0.12);
 }
 
 .settings-seg-btn.is-active {
-  background: #2d3446;
-  border-color: #4b5a7d;
+  background: #d94e82;
+  border-color: #e85d90;
   color: #ffffff;
 }
 
@@ -1470,7 +1481,7 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 .dash-btn-secondary:focus-visible,
 .dash-btn-danger:focus-visible,
 .dash-compact-select:focus-visible {
-  outline: 2px solid #7c96ff;
+  outline: 2px solid #e85d90;
   outline-offset: 2px;
 }
 
@@ -1609,7 +1620,7 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .dash-shell[data-theme="light"] .settings-group-head h2 {
-  color: #1e293b;
+  color: #36202a;
 }
 
 .dash-shell[data-theme="light"] .settings-subtitle,
@@ -1617,26 +1628,26 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 .dash-shell[data-theme="light"] .settings-group-meta,
 .dash-shell[data-theme="light"] .settings-kv-label,
 .dash-shell[data-theme="light"] .settings-danger-copy span {
-  color: #475569;
+  color: #7d5b6a;
 }
 
 .dash-shell[data-theme="light"] .settings-panel {
-  background: #ffffff;
-  border-color: #e2e8f0;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  background: #fffbfd;
+  border-color: rgba(54, 32, 42, 0.08);
+  box-shadow: 0 1px 3px rgba(54, 32, 42, 0.04);
 }
 
 .dash-shell[data-theme="light"] .settings-row + .settings-row {
-  border-top-color: #e2e8f0;
+  border-top-color: rgba(54, 32, 42, 0.07);
 }
 
 .dash-shell[data-theme="light"] .settings-row-interactive:hover {
-  background: #f8fafc;
+  background: rgba(232, 93, 144, 0.05);
 }
 
 .dash-shell[data-theme="light"] .settings-switch-track {
-  background: #cbd5e1;
-  border-color: #94a3b8;
+  background: #e2c8d3;
+  border-color: #d1b0be;
 }
 
 .dash-shell[data-theme="light"] .settings-switch-track::after {
@@ -1644,29 +1655,29 @@ html:not(.mode-dashboard) body::-webkit-scrollbar {
 }
 
 .dash-shell[data-theme="light"] .settings-switch input:checked + .settings-switch-track {
-  background: #4f6ef7;
-  border-color: #4338ca;
+  background: #d94e82;
+  border-color: #be185d;
 }
 
 .dash-shell[data-theme="light"] .settings-segmented {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
+  background: #f2dfe6;
+  border-color: rgba(54, 32, 42, 0.09);
 }
 
 .dash-shell[data-theme="light"] .settings-seg-btn {
-  color: #475569;
+  color: #7d5b6a;
 }
 
 .dash-shell[data-theme="light"] .settings-seg-btn:hover {
-  color: #0f172a;
-  background: #e2e8f0;
+  color: #36202a;
+  background: rgba(232, 93, 144, 0.1);
 }
 
 .dash-shell[data-theme="light"] .settings-seg-btn.is-active {
-  background: #ffffff;
-  border-color: #cbd5e1;
-  color: #1e293b;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  background: #d94e82;
+  border-color: #be185d;
+  color: #ffffff;
+  box-shadow: 0 1px 2px rgba(217, 78, 130, 0.25);
 }
 
 .dash-shell[data-theme="light"] .settings-kv-item {
