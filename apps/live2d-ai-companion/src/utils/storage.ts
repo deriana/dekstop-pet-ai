@@ -402,7 +402,7 @@ export function getLocalizedPresetPayload(
   presetName: string,
   lang: AiResponseLanguage = "auto",
 ): PersonaPayload {
-  const isEn = lang === "English";
+  const isEn = lang === "English" || lang === "auto";
   const isJp = lang === "日本語";
 
   const make = (
@@ -612,12 +612,15 @@ export function compileSystemPromptFromPayload(
   const selfP = p.speech_style.pronouns.self.trim();
   const userP = p.speech_style.pronouns.user.trim();
 
-  if (lang === "English") {
+  if (lang === "English" || lang === "auto") {
     const lines: string[] = [
       `You are ${name}${archetype ? ` (${archetype})` : ""}${role ? `, ${role}` : ""}.`,
     ];
     if (tone) {
       lines.push(`Tone: ${tone}.`);
+    }
+    if (lang === "English" && selfP && userP) {
+      lines.push(`Use "${selfP}" for yourself and "${userP}" for the user.`);
     }
     if (p.personality.core_traits.length > 0) {
       lines.push(`Core traits: ${p.personality.core_traits.join(", ")}.`);

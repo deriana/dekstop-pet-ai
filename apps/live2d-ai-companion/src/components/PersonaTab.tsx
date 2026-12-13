@@ -47,6 +47,8 @@ interface TagListEditorProps {
   hint?: string;
   items: string[];
   placeholder: string;
+  addLabel?: string;
+  emptyLabel?: string;
   onChange: (next: string[]) => void;
 }
 
@@ -55,6 +57,8 @@ function TagListEditor({
   hint,
   items,
   placeholder,
+  addLabel = "+ Tambah",
+  emptyLabel = "Belum ada item.",
   onChange,
 }: TagListEditorProps) {
   const [draft, setDraft] = useState("");
@@ -102,12 +106,12 @@ function TagListEditor({
           disabled={!draft.trim()}
           onClick={addItem}
         >
-          + Tambah
+          {addLabel}
         </button>
       </div>
       {items.length === 0 ? (
         <p className="dash-muted" style={{ fontSize: 12, margin: 0 }}>
-          Belum ada item.
+          {emptyLabel}
         </p>
       ) : (
         <div className="dash-chip-grid">
@@ -992,7 +996,9 @@ export function PersonaTab({
                   : "Sifat inti karakter (mis. ceria, gengsi, tenang, perhatian)."
             }
             items={pp.personality.core_traits}
-            placeholder={language === "English" ? "Add a trait..." : "Tambah sifat inti..."}
+            placeholder={language === "English" ? "Add a trait..." : language === "日本語" ? "性格を追加..." : "Tambah sifat inti..."}
+            addLabel={language === "English" ? "+ Add" : language === "日本語" ? "+ 追加" : "+ Tambah"}
+            emptyLabel={language === "English" ? "No items yet." : language === "日本語" ? "まだ項目がありません。" : "Belum ada item."}
             onChange={(next) =>
               updatePayload({
                 ...pp,
@@ -1087,7 +1093,9 @@ export function PersonaTab({
           <TagListEditor
             label={language === "English" ? "Boundaries / Rules (Optional)" : language === "日本語" ? "ルール・制約（任意）" : "Batasan / Aturan (Opsional)"}
             items={pp.speech_style.constraints}
-            placeholder={language === "English" ? "e.g. Keep replies concise (1-3 sentences)" : "Misal: Jaga balasan tetap ringkas (1-3 kalimat)"}
+            placeholder={language === "English" ? "e.g. Keep replies concise (1-3 sentences)" : language === "日本語" ? "例：返答は1〜3文で簡潔にする" : "Misal: Jaga balasan tetap ringkas (1-3 kalimat)"}
+            addLabel={language === "English" ? "+ Add" : language === "日本語" ? "+ 追加" : "+ Tambah"}
+            emptyLabel={language === "English" ? "No items yet." : language === "日本語" ? "まだ項目がありません。" : "Belum ada item."}
             onChange={(next) =>
               updatePayload({
                 ...pp,
