@@ -23,14 +23,14 @@ Daftar tugas lengkap hasil audit (Fase 0 – Fase 6 untuk aplikasi desktop `deks
 
 ## Fase 1 — Inti Chat (`dekstop-pet-ai`)
 
-- [ ] **1.1** Manage satu `reqwest::Client` per proses + `connect_timeout` (`src-tauri/src/ai.rs`, `src-tauri/src/lib.rs`) (`F-011`)
-- [ ] **1.2** Implementasi streaming lewat `tauri::ipc::Channel<ChatEvent>` untuk Ollama & OpenAI-compatible (`src-tauri/src/ai.rs:143-272`) (`F-010`)
-- [ ] **1.3** Tambah `ai_cancel(request_id)` (`src-tauri/src/ai.rs`, `src/services/ollama.ts`) (`F-011`)
-- [ ] **1.4** Teruskan `temperature`/`maxTokens` dari PersonaTab; kirim `num_ctx`, `keep_alive`, `think` eksplisit (`src-tauri/src/ai.rs:163-168`, `src/components/PersonaTab.tsx`) (`F-017`, `F-044`)
-- [ ] **1.5** Tambah `systemInstruction` di cabang Gemini; pindah API key ke header `x-goog-api-key`; gunakan `err.without_url()` (`src-tauri/src/ai.rs:202-219`, `:74-79`) (`F-012`, `F-013`)
-- [ ] **1.6** Buat chat controller tunggal (`src/services/chat.ts`); kirim history per karakter dari SQLite baik di overlay pet (`src/App.tsx`) maupun dashboard (`src/components/DashboardApp.tsx`) (`F-016`)
-- [ ] **1.7** Jangan simpan balasan error fallback ke tabel `chat_messages` (`src/App.tsx`, `src/components/DashboardApp.tsx`) (`F-016`)
-- [ ] **1.8** Gunakan enum `Provider` dengan ID stabil (`src-tauri/src/ai.rs`, `src/services/aiConnection.ts`)
+- [x] **1.1** Manage satu `reqwest::Client` per proses + `connect_timeout` (`src-tauri/src/ai.rs`, `src-tauri/src/lib.rs`) (`F-011`)
+- [x] **1.2** Implementasi streaming lewat `tauri::ipc::Channel<ChatEvent>` untuk Ollama & OpenAI-compatible (`src-tauri/src/ai.rs:143-272`) (`F-010`)
+- [x] **1.3** Tambah `ai_cancel(request_id)` (`src-tauri/src/ai.rs`, `src/services/ollama.ts`) (`F-011`)
+- [x] **1.4** Teruskan `temperature`/`maxTokens` dari PersonaTab; kirim `num_ctx`, `keep_alive`, `think` eksplisit (`src-tauri/src/ai.rs:163-168`, `src/components/PersonaTab.tsx`) (`F-017`, `F-044`)
+- [x] **1.5** Tambah `systemInstruction` di cabang Gemini; pindah API key ke header `x-goog-api-key`; gunakan `err.without_url()` (`src-tauri/src/ai.rs:202-219`, `:74-79`) (`F-012`, `F-013`)
+- [x] **1.6** Buat chat controller tunggal (`src/services/chat.ts`); kirim history per karakter dari SQLite baik di overlay pet (`src/App.tsx`) maupun dashboard (`src/components/DashboardApp.tsx`) (`F-016`)
+- [x] **1.7** Jangan simpan balasan error fallback ke tabel `chat_messages` (`src/App.tsx`, `src/components/DashboardApp.tsx`) (`F-016`)
+- [x] **1.8** Gunakan enum `Provider` dengan ID stabil (`src-tauri/src/ai.rs`, `src/services/aiConnection.ts`)
 
 ---
 
