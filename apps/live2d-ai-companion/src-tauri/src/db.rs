@@ -699,3 +699,33 @@ pub async fn db_backup_import(app: AppHandle) -> Result<Option<DatabaseSnapshot>
     let _ = app.emit("db-state-restored", &snapshot);
     Ok(Some(snapshot))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn loads_200_newest_messages_in_asc_order_and_exports_all() {
+        let conn = Connection::open_in_memory().expect("in-memory sqlite");
+        init_schema(&conn).expect("init_schema");
+
+        for i in 1..=205 {
+            conn.execute(
+                "INSERT INTO chat_messages (id, model_id, template_id, sender, text, created_at)
+                 VALUES (?1, 'witch', 'tpl1', 'user', ?2, ?3)",
+                params![format!("u-{i}"), format!("msg-{i}"), i as i64 * 1000],
+            )
+            .expect("insert");
+        }
+
+        let dummy_path = PathBuf::from("in-memory.db");
+        let loaded = read_snapshot_locked(&conn, &dummy_path, None, Some(200)).expect("load");
+        assert_eq!(loaded.chat_messages.len(), 200);
+        assert_eq!(loaded.chat_messages.first().unwrap().id, "u-6");
+        assert_eq!(loaded.chat_messages.last().unwrap().id, "u-205");
+
+        let exported = read_snapshot_locked(&conn, &dummy_path, None, None).expect("export");
+        assert_eq!(exported.chat_messages.len(), 205);
+    }
+}

@@ -564,3 +564,51 @@ pub async fn ai_chat(
 
     outcome
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn maps_provider_ids_and_legacy_labels() {
+        assert_eq!(Provider::from_id_or_label("ollama"), Provider::Ollama);
+        assert_eq!(
+            Provider::from_id_or_label("Ollama (Lokal)"),
+            Provider::Ollama
+        );
+        assert_eq!(Provider::from_id_or_label("Google Gemini"), Provider::Gemini);
+        assert_eq!(
+            Provider::from_id_or_label("anthropic"),
+            Provider::Anthropic
+        );
+        assert_eq!(
+            Provider::from_id_or_label("OpenRouter"),
+            Provider::Openrouter
+        );
+        assert_eq!(
+            Provider::from_id_or_label("custom"),
+            Provider::OpenaiCompatible
+        );
+    }
+
+    #[test]
+    fn normalizes_http_endpoints_with_fallback() {
+        assert_eq!(
+            normalize_endpoint("https://api.openai.com/v1/", "http://fallback"),
+            "https://api.openai.com/v1"
+        );
+        assert_eq!(
+            normalize_endpoint("ftp://bad.example", "http://localhost:11434"),
+            "http://localhost:11434"
+        );
+    }
+
+    #[test]
+    fn maps_http_errors_to_semantic_codes() {
+        assert!(map_http_error(reqwest::StatusCode::UNAUTHORIZED, "{}").starts_with("auth_error:"));
+        assert_eq!(
+            map_http_error(reqwest::StatusCode::NOT_FOUND, "{}"),
+            "model_missing"
+        );
+    }
+}

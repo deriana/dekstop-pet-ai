@@ -477,3 +477,24 @@ pub fn delete_custom_model(app: AppHandle, model_id: String) -> Result<(), Strin
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_expected_mime_types() {
+        assert_eq!(
+            mime_for_path(Path::new("model.model3.json")),
+            "application/json; charset=utf-8"
+        );
+        assert_eq!(mime_for_path(Path::new("tex.png")), "image/png");
+        assert_eq!(mime_for_path(Path::new("mesh.moc3")), "application/octet-stream");
+    }
+
+    #[test]
+    fn builds_protocol_url_with_encoded_segments() {
+        let url = build_model_protocol_url("custom-1", Path::new("sub dir/my model.model3.json"));
+        assert!(url.contains("custom-1/sub%20dir/my%20model.model3.json"));
+    }
+}

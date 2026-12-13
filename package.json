@@ -10,6 +10,8 @@
     "dev:tauri": "pnpm --filter live2d-ai-companion tauri dev",
     "build:web": "pnpm --filter live2d-ai-companion build",
     "build:tauri": "pnpm --filter live2d-ai-companion tauri build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm --filter live2d-ai-companion test",
+    "lint": "pnpm --filter live2d-ai-companion run lint"
   }
 }
