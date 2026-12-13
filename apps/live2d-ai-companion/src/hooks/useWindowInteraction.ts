@@ -18,6 +18,7 @@ export interface UseWindowInteractionOptions {
   onGlobalCursorMove?: (nx: number, ny: number) => void;
   onCharacterClick?: (localX: number, localY: number) => void;
   onCharacterDragStart?: (direction: DragDirection) => void;
+  onCharacterDragEnd?: () => void;
   onCharacterHold?: (localX: number, localY: number) => void;
   onCharacterPet?: () => void;
   isPointInsideCharacter?: (localX: number, localY: number) => boolean;
@@ -32,6 +33,7 @@ export function useWindowInteraction({
   onGlobalCursorMove,
   onCharacterClick,
   onCharacterDragStart,
+  onCharacterDragEnd,
   onCharacterHold,
   onCharacterPet,
   isPointInsideCharacter,
@@ -58,6 +60,8 @@ export function useWindowInteraction({
   clickThroughRef.current = clickThrough;
   const onCharacterPetRef = useRef(onCharacterPet);
   onCharacterPetRef.current = onCharacterPet;
+  const onCharacterDragEndRef = useRef(onCharacterDragEnd);
+  onCharacterDragEndRef.current = onCharacterDragEnd;
 
   const detectHeadPet = useCallback(
     (localX: number, localY: number, areaHeight: number, forceAllow = false) => {
@@ -397,6 +401,7 @@ export function useWindowInteraction({
             draggingRef.current = false;
             pointerDownPosRef.current = null;
             holdTriggeredRef.current = false;
+            onCharacterDragEndRef.current?.();
           });
           // Measure actual OS window displacement after drag starts so direction is accurate
           window.setTimeout(() => {

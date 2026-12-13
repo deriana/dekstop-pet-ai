@@ -21,13 +21,11 @@ import type { EmotionTag } from "./utils/emotions";
 import { getTranslations } from "./utils/i18n";
 import { getAllModels, resolveActiveModel } from "./utils/models";
 import {
-  hydrateFromSQLite,
-  loadPersistedState,
-  sanitizePersistedState,
-  savePersistedState,
-  type DatabaseSnapshot,
-  type PetOverlaySettings,
-} from "./utils/storage";
+  hydrateAppStore,
+  patchAppState,
+  useAppStore,
+} from "./store";
+import type { PetOverlaySettings } from "./utils/storage";
 
 export type { PetOverlaySettings };
 
@@ -37,26 +35,15 @@ export type { PetOverlaySettings };
  * All settings live in the separate `dashboard` Control Center window.
  */
 export function App() {
-  const initialStateRef = useRef(loadPersistedState());
-  const [settings, setSettings] = useState<PetOverlaySettings>(
-    () => initialStateRef.current.settings,
-  );
-  const [selectedModelId, setSelectedModelId] = useState<string>(
-    () => initialStateRef.current.selectedModelId,
-  );
-  const [customModels, setCustomModels] = useState<CharacterModelProfile[]>(
-    () => initialStateRef.current.customModels,
-  );
-  const [activeExpression, setActiveExpression] = useState<string | null>(
-    () => initialStateRef.current.activeExpression,
-  );
-  const [chatCollapsed, setChatCollapsed] = useState<boolean>(
-    () => initialStateRef.current.chatCollapsed,
-  );
-  const [language, setLanguage] = useState<string>(
-    () => initialStateRef.current.language,
-  );
-  const [hydrated, setHydrated] = useState<boolean>(!isTauriRuntime());
+  const { state: storeState, hydrated } = useAppStore();
+  const {
+    settings,
+    selectedModelId,
+    customModels,
+    activeExpression,
+    chatCollapsed,
+    language,
+  } = storeState;
   const restoredExpressionAppliedRef = useRef<boolean>(false);
 
   // Sync devLog language with active UI language
@@ -64,23 +51,9 @@ export function App() {
     setDevLogLanguage(language);
   }, [language]);
 
-  // Hydrate authoritative settings & custom models from SQLite on Tauri startup
+  // Hydrate authoritative settings & custom models from Rust store on startup
   useEffect(() => {
-    if (!isTauriRuntime()) return;
-    let active = true;
-    hydrateFromSQLite().then(({ state }) => {
-      if (!active) return;
-      setSettings(state.settings);
-      setSelectedModelId(state.selectedModelId);
-      setCustomModels(state.customModels);
-      setActiveExpression(state.activeExpression);
-      setChatCollapsed(state.chatCollapsed);
-      setLanguage(state.language);
-      setHydrated(true);
-    });
-    return () => {
-      active = false;
-    };
+    void hydrateAppStore();
   }, []);
 
   const allModels = getAllModels(customModels);
@@ -101,7 +74,6 @@ export function App() {
   const speakTimerRef = useRef<number | null>(null);
   const startupGreetedRef = useRef<boolean>(false);
   const initialPosAppliedRef = useRef<boolean>(false);
-  const posSaveTimerRef = useRef<number | null>(null);
   const lastDragReactionAtRef = useRef<number>(0);
   const inTauri = isTauriRuntime();
 
@@ -177,18 +149,6 @@ export function App() {
     return () => window.clearInterval(interval);
   }, [inTauri, live2d, live2d.loadState, settings.targetFps]);
 
-  // Persist overlay settings, active model & collapsed state automatically to SQLite
-  useEffect(() => {
-    if (!hydrated) return;
-    savePersistedState({
-      settings,
-      selectedModelId: activeModel.id,
-      customModels,
-      chatCollapsed,
-      activeExpression,
-    });
-  }, [hydrated, settings, activeModel.id, customModels, chatCollapsed, activeExpression]);
-
   // Reset restore flag whenever model changes
   useEffect(() => {
     restoredExpressionAppliedRef.current = false;
@@ -219,39 +179,30 @@ export function App() {
   );
 
   const handleClickThroughSync = useCallback((enabled: boolean) => {
-    setSettings((prev) =>
-      prev.clickThrough === enabled ? prev : { ...prev, clickThrough: enabled },
-    );
-  }, []);
+    patchAppState({ settings: { ...settings, clickThrough: enabled } });
+  }, [settings]);
 
   const handleAlwaysOnTopSync = useCallback((enabled: boolean) => {
-    setSettings((prev) =>
-      prev.alwaysOnTop === enabled ? prev : { ...prev, alwaysOnTop: enabled },
-    );
-  }, []);
+    patchAppState({ settings: { ...settings, alwaysOnTop: enabled } });
+  }, [settings]);
+
+  const handleCharacterDragEnd = useCallback(async () => {
+    if (!inTauri) return;
+    try {
+      const pos = settings.snapToTaskbar
+        ? await invoke<[number, number] | null>("snap_pet_to_taskbar")
+        : await invoke<[number, number] | null>("get_pet_position");
+      if (pos) {
+        const nextPos = { x: pos[0], y: pos[1] };
+        patchAppState({ settings: { ...settings, petPosition: nextPos } });
+      }
+    } catch {
+      // Ignore on Wayland/Linux
+    }
+  }, [inTauri, settings]);
 
   const handleCharacterDragStart = useCallback(
     (direction: DragDirection) => {
-      if (inTauri) {
-        if (posSaveTimerRef.current !== null) {
-          window.clearTimeout(posSaveTimerRef.current);
-        }
-        posSaveTimerRef.current = window.setTimeout(async () => {
-          try {
-            const pos = settings.snapToTaskbar
-              ? await invoke<[number, number] | null>("snap_pet_to_taskbar")
-              : await invoke<[number, number] | null>("get_pet_position");
-            if (pos) {
-              const nextPos = { x: pos[0], y: pos[1] };
-              setSettings((prev) => ({ ...prev, petPosition: nextPos }));
-              void emit(PET_EVENTS.SETTINGS_PATCH, { petPosition: nextPos }).catch(() => {});
-            }
-          } catch {
-            // Ignore on Wayland/Linux
-          }
-        }, 950);
-      }
-
       if (!settings.reactions.dragReactionEnabled) return;
       const now = Date.now();
       if (now - lastDragReactionAtRef.current < 3200) return;
@@ -328,6 +279,7 @@ export function App() {
     onGlobalCursorMove: live2d.setPointerNormalized,
     onCharacterClick: handleCharacterClick,
     onCharacterDragStart: handleCharacterDragStart,
+    onCharacterDragEnd: handleCharacterDragEnd,
     onCharacterHold: handleCharacterHold,
     onCharacterPet: handleCharacterPet,
     isPointInsideCharacter: live2d.isPointInsideCharacter,
@@ -529,6 +481,8 @@ export function App() {
   live2dRef.current = live2d;
   const speakMockRef = useRef(speakMock);
   speakMockRef.current = speakMock;
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   // Register Control Center (`dashboard`) Tauri event listeners ONCE so rapid slider updates never drop events
   useEffect(() => {
@@ -550,21 +504,18 @@ export function App() {
     };
 
     register<Partial<PetOverlaySettings>>(PET_EVENTS.SETTINGS_PATCH, (payload) => {
-      setSettings((prev) => ({ ...prev, ...payload }));
+      if (payload) {
+        patchAppState({ settings: { ...settingsRef.current, ...payload } });
+      }
     });
 
     register<{ modelId: string; customModels?: CharacterModelProfile[] }>(
       PET_EVENTS.SWITCH_MODEL,
       (payload) => {
-        if (Array.isArray(payload?.customModels)) {
-          setCustomModels(payload.customModels);
-        }
-        if (payload?.modelId) {
-          setSelectedModelId((prev) => {
-            if (prev !== payload.modelId) {
-              setActiveExpression(null);
-            }
-            return payload.modelId;
+        if (payload?.modelId || Array.isArray(payload?.customModels)) {
+          patchAppState({
+            ...(Array.isArray(payload.customModels) ? { customModels: payload.customModels } : {}),
+            ...(payload.modelId ? { selectedModelId: payload.modelId, activeExpression: null } : {}),
           });
         }
       },
@@ -572,13 +523,13 @@ export function App() {
 
     register<{ name: string }>(PET_EVENTS.TRIGGER_EXPRESSION, (payload) => {
       if (payload?.name) {
-        setActiveExpression(payload.name);
+        patchAppState({ activeExpression: payload.name });
         live2dRef.current.triggerExpression(payload.name);
       }
     });
 
     register<unknown>(PET_EVENTS.RESET_EXPRESSION, () => {
-      setActiveExpression(null);
+      patchAppState({ activeExpression: null });
       live2dRef.current.resetExpression();
     });
 
@@ -621,23 +572,11 @@ export function App() {
       }
     });
 
-    register<{ language?: string }>(PET_EVENTS.LANGUAGE_CHANGE, (payload) => {
-      if (payload?.language) {
-        setLanguage(payload.language);
-      }
-    });
-
     register<unknown>(PET_EVENTS.REQUEST_STATE, () => {
       publishStateRef.current();
     });
 
-    register<DatabaseSnapshot>("db-state-restored", (snap) => {
-      const restored = sanitizePersistedState(snap.stateJson, snap.customModels);
-      setSettings(restored.settings);
-      setSelectedModelId(restored.selectedModelId);
-      setCustomModels(restored.customModels);
-      setActiveExpression(restored.activeExpression);
-      setChatCollapsed(restored.chatCollapsed);
+    register<unknown>("db-state-restored", () => {
       restoredExpressionAppliedRef.current = false;
     });
 
@@ -725,7 +664,7 @@ export function App() {
               <button
                 type="button"
                 className="miri-bar-icon"
-                onClick={() => setChatCollapsed(false)}
+                onClick={() => patchAppState({ chatCollapsed: false })}
                 title="Buka bar pesan"
               >
                 ‹
@@ -807,7 +746,7 @@ export function App() {
               <button
                 type="button"
                 className="miri-bar-icon"
-                onClick={() => setChatCollapsed(true)}
+                onClick={() => patchAppState({ chatCollapsed: true })}
                 title="Lipat bar pesan"
               >
                 ›
