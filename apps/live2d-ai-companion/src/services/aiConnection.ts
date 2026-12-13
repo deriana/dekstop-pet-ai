@@ -1,12 +1,37 @@
 import { checkOllamaConnection } from "./ollama";
 import { logText, pushDevLog } from "../utils/devLog";
 
+export type StableProviderId =
+  | "ollama"
+  | "openai_compatible"
+  | "gemini"
+  | "anthropic"
+  | "openrouter";
+
 export type AiProviderId =
   | "Ollama (Lokal)"
   | "OpenAI Compatible"
   | "Google Gemini"
   | "Anthropic Claude"
   | "OpenRouter";
+
+export function toStableProviderId(provider: string): StableProviderId {
+  switch (provider.trim().toLowerCase()) {
+    case "ollama":
+    case "ollama (lokal)":
+      return "ollama";
+    case "gemini":
+    case "google gemini":
+      return "gemini";
+    case "anthropic":
+    case "anthropic claude":
+      return "anthropic";
+    case "openrouter":
+      return "openrouter";
+    default:
+      return "openai_compatible";
+  }
+}
 
 export interface ProviderPreset {
   id: AiProviderId;

@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { toStableProviderId } from "./aiConnection";
 import { isTauriRuntime } from "../hooks/useWindowInteraction";
 import type { CompanionMood } from "../types/character";
 import type { AiResponseLanguage, PersonaMode } from "../utils/storage";
@@ -332,8 +333,29 @@ export interface SendBasicOllamaChatParams {
   responseLanguage?: AiResponseLanguage;
   userText: string;
   history?: SimpleChatHistoryItem[];
+  temperature?: number;
+  maxTokens?: number;
+  numCtx?: number;
+  keepAlive?: string;
+  think?: boolean;
+  requestId?: string;
   onToken?: (accumulated: string) => void;
   signal?: AbortSignal;
+}
+
+type BackendChatEvent =
+  | { event: "delta"; data: { text: string } }
+  | { event: "done"; data: { text: string } }
+  | { event: "error"; data: { message: string } }
+  | { event: "cancelled" };
+
+export async function cancelAiChat(requestId: string): Promise<boolean> {
+  if (!isTauriRuntime() || !requestId) return false;
+  try {
+    return await invoke<boolean>("ai_cancel", { requestId });
+  } catch {
+    return false;
+  }
 }
 
 function buildLanguageInstruction(
@@ -401,6 +423,12 @@ export async function sendBasicOllamaChat({
   responseLanguage = "auto",
   userText,
   history = [],
+  temperature,
+  maxTokens,
+  numCtx,
+  keepAlive,
+  think,
+  requestId: providedRequestId,
   onToken,
   signal,
 }: SendBasicOllamaChatParams): Promise<AiChatResult> {
@@ -444,30 +472,80 @@ export async function sendBasicOllamaChat({
 
   let result: ChatSendResult;
   if (isTauriRuntime()) {
+    const reqId =
+      providedRequestId?.trim() ||
+      `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const stableProvider = toStableProviderId(provider);
+    let streamed = "";
+    const channel = new Channel<BackendChatEvent>();
+    channel.onmessage = (evt) => {
+      if (evt.event === "delta") {
+        streamed += evt.data.text;
+        onToken?.(streamed);
+      } else if (evt.event === "done" && evt.data.text) {
+        streamed = evt.data.text;
+        onToken?.(streamed);
+      }
+    };
+
+    const onAbort = () => {
+      void cancelAiChat(reqId);
+    };
+    if (signal) {
+      if (signal.aborted) {
+        onAbort();
+      } else {
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+    }
+
     try {
       const content = await invoke<string>("ai_chat", {
-        provider,
+        provider: stableProvider,
         endpoint,
         model: cleanModel,
         apiKey,
         messages,
+        requestId: reqId,
+        options: {
+          temperature: typeof temperature === "number" ? temperature : undefined,
+          maxTokens: typeof maxTokens === "number" ? maxTokens : undefined,
+          numCtx: typeof numCtx === "number" ? numCtx : undefined,
+          keepAlive: keepAlive?.trim() || undefined,
+          think: typeof think === "boolean" ? think : undefined,
+        },
+        onEvent: channel,
       });
-      onToken?.(content);
-      result = { content, isFallback: false };
+      if (content && content !== streamed) {
+        onToken?.(content);
+      }
+      result = { content: content || streamed, isFallback: false };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      const reason = msg.startsWith("auth_error")
-        ? "auth_error"
-        : msg === "model_missing"
-          ? "model_missing"
-          : msg === "timeout"
-            ? "timeout"
-            : "offline";
-      result = {
-        content: buildFallbackReply(userText, reason, provider),
-        isFallback: true,
-        errorReason: msg || reason,
-      };
+      if (msg === "cancelled" || signal?.aborted) {
+        result = {
+          content: streamed.trim(),
+          isFallback: true,
+          errorReason: "aborted",
+        };
+      } else {
+        const reason = msg.startsWith("auth_error")
+          ? "auth_error"
+          : msg === "model_missing"
+            ? "model_missing"
+            : msg === "timeout"
+              ? "timeout"
+              : "offline";
+        result = {
+          content: buildFallbackReply(userText, reason, provider),
+          isFallback: true,
+          errorReason: msg || reason,
+        };
+      }
+    } finally {
+      if (signal) {
+        signal.removeEventListener("abort", onAbort);
+      }
     }
   } else {
     result = await sendOllamaChatStream({

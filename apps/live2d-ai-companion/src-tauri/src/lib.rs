@@ -872,6 +872,10 @@ pub fn run() {
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
             app.manage(db_state);
 
+            let ai_state = ai::AiState::new()
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+            app.manage(ai_state);
+
             if let Some(dash_window) = app.get_webview_window("dashboard") {
                 lock_webview_zoom(&dash_window);
             }
@@ -1104,6 +1108,7 @@ pub fn run() {
             db::db_backup_import,
             ai::ollama_tags,
             ai::ai_chat,
+            ai::ai_cancel,
             apps::scan_installed_apps,
             fs_bridge::pick_allowed_folder
         ])
